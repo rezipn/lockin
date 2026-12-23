@@ -77,11 +77,11 @@ function PetaRadius({lat,lng,radius,gps,editable,onPick,height=320}:{lat:number;
       <text x="16" y="28" className="petaLabel">Radius absensi {radius} m</text>
       <text x="16" y={H-14} className="petaLabel small">{lat.toFixed(5)}, {lng.toFixed(5)}{editable?' · klik peta untuk memindah titik kantor':''}</text>
     </svg>
-    <div className="petaZoom"><button type="button" aria-label="Perbesar peta" onClick={()=>setZoom(Math.min(3,zoom*1.35))}>＋</button><button type="button" aria-label="Perkecil peta" onClick={()=>setZoom(Math.max(.45,zoom/1.35))}>−</button></div>
+    <div className="petaZoom"><button type="button" aria-label="Perbesar peta" onClick={()=>setZoom(Math.min(3,zoom*1.35))}><Icon n="plus" size={17}/></button><button type="button" aria-label="Perkecil peta" onClick={()=>setZoom(Math.max(.45,zoom/1.35))}><Icon n="minus" size={17}/></button></div>
     <div className="petaLegend"><span><em className="dot" style={{background:'#06231f'}}/>Kantor</span><span><em className="dot" style={{background:'#12a150'}}/>Radius {radius} m</span>{gps&&<span><em className="dot" style={{background:'#0b5cad'}}/>Posisi GPS</span>}</div>
   </div>;
 }
-const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z'};
+const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z',info:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13h.01M12 11v5',warn:'M12 3L2.5 20h19zM12 10v4M12 17.5h.01',dots:'M12 5h.01M12 12h.01M12 19h.01',arrowR:'M4 12h15M13 6l6 6-6 6',x:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',chevL:'M15 6l-6 6 6 6'};
 const Icon=({n,size=20}:{n:string;size?:number})=>n==='grid'?<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5,12,19].map(y=>[5,12,19].map(x=><circle key={x+'-'+y} cx={x} cy={y} r="1.9"/>))}</svg>:<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[n]||ICONS.apps}/></svg>;
 
 export default function App(){
@@ -315,7 +315,7 @@ export default function App(){
  return <div className="shell">
   <header className="topbar">
     <button className="iconBtn burger" aria-label="Menu" onClick={()=>setDrawer(!drawer)}><Icon n="menu"/></button>
-    <div className="brand"><img className="logo" src="logo.svg" alt="Logo Lockin"/><b>Lockin</b><span className="hris">HRIS ▾</span><span className={'modeTag '+(server?'server':'local')}>{modeLabel}</span><span className={'roleTag '+roleKey}>{user.role}</span></div>
+    <div className="brand"><img className="logo" src="logo.svg" alt="Logo Lockin"/><b>Lockin</b><span className="hris">HRIS<Icon n="chevD" size={14}/></span><span className={'modeTag '+(server?'server':'local')}>{modeLabel}</span><span className={'roleTag '+roleKey}>{user.role}</span></div>
     <div className="topRight">
       <button className="summarize" onClick={()=>go('recap')}><Icon n="sparkle" size={17}/> Ringkas data</button>
       <div className="popWrap"><button className={'iconBtn'+(pop==='plus'?' on':'')} aria-label="Tambah atau buat pengajuan" onClick={()=>setPop(pop==='plus'?'':'plus')}><Icon n="plus"/></button>
@@ -329,7 +329,7 @@ export default function App(){
           <button onClick={()=>request('Lembur')}><Icon n="chart" size={18}/>Lembur</button>
           <button onClick={()=>isKaryawan?request('Izin'):go('shift')}><Icon n="swap" size={18}/>Ganti shift</button>
         </div>}</div>
-      {!isKaryawan&&<div className="popWrap"><button className={'iconBtn'+(pop==='search'?' on':'')} aria-label="Cari" onClick={()=>setPop(pop==='search'?'':'search')}><Icon n="search"/></button>
+      {!isKaryawan&&<div className="popWrap searchWrap"><button className={'iconBtn'+(pop==='search'?' on':'')} aria-label="Cari" onClick={()=>setPop(pop==='search'?'':'search')}><Icon n="search"/></button>
         {pop==='search'&&<div className="popover wide searchPop"><input autoFocus placeholder="Cari karyawan…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')go('employees')}}/><button onClick={()=>go('employees')}><Icon n="search" size={17}/>Cari karyawan</button></div>}</div>}
       <button className={'iconBtn'+(view==='inbox'?' on':'')} aria-label="Pesan dan notifikasi" onClick={()=>go('inbox')}><Icon n="bell"/>{(isKaryawan?pendingSaya:pending)>0&&<em>{isKaryawan?pendingSaya:pending}</em>}</button>
       <div className="popWrap"><button className={'iconBtn gridBtn'+(pop==='apps'?' on':'')} aria-label="Ganti aplikasi" onClick={()=>setPop(pop==='apps'?'':'apps')}><Icon n="grid" size={21}/></button>
@@ -384,7 +384,7 @@ export default function App(){
   {drawer&&<div className="scrim" onClick={()=>setDrawer(false)}/>}
 
   <main className="main" key={view}>
-  {apiError&&<div className="banner error">⚠ {apiError}<button onClick={()=>setApiError('')}>Tutup</button></div>}
+  {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}
   {view==='home'&&isKaryawan&&<>
     <section className="card heroCard reveal"><div>
       <h1>Halo, {user.name.split(' ')[0]}!</h1>
@@ -410,27 +410,27 @@ export default function App(){
     </section>
   </>}
   {view==='home'&&!isKaryawan&&<>
-    <div className="banner info reveal">ⓘ Kuota karyawan <b>Unlimited</b> — {totalEmp} karyawan terdaftar, tanpa batas kuota. <button onClick={()=>go('company')}>Info perusahaan</button><span>×</span></div>
-    <div className="banner warn reveal">⚠ Ada {pending} pengajuan menunggu{isAdmin?' — keputusan oleh Super Admin / jabatan yang ditunjuk jalur approval (Admin input data saja)':' persetujuan'}. <button onClick={()=>go('approval')}>Lihat</button></div>
+    <div className="banner info reveal"><Icon n="info" size={17}/><span>Kuota karyawan <b>Unlimited</b> — {totalEmp} karyawan terdaftar, tanpa batas kuota.</span><button onClick={()=>go('company')}>Info perusahaan</button></div>
+    <div className="banner warn reveal"><Icon n="warn" size={17}/><span>Ada {pending} pengajuan menunggu{isAdmin?' — keputusan oleh Super Admin / jabatan yang ditunjuk jalur approval (Admin input data saja)':' persetujuan'}.</span><button onClick={()=>go('approval')}>Lihat</button></div>
     <section className="card heroCard reveal">
       <div><h1>Selamat siang, {user.name.split(' ')[0]}!</h1><p className="muted">{new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · {present} hadir hari ini · {late} telat</p>
       <small className="label">Pintasan</small><div className="row">
         <button className="pill" onClick={()=>request('Cuti')}>Ajukan cuti</button>
         <button className="pill" onClick={()=>request('Lembur')}>Ajukan lembur</button>
         <button className="pill" onClick={()=>go('attendance')}>Ajukan koreksi absensi</button>
-        <button className="pill" onClick={()=>request('Sakit')}>Pengajuan lain ▾</button>
+        <button className="pill" onClick={()=>request('Sakit')}>Pengajuan lain<Icon n="chevD" size={15}/></button>
       </div></div>
-      <svg className="heroArt" viewBox="0 0 300 190" aria-hidden="true"><rect x="178" y="18" width="72" height="52" rx="14" fill="#12a150"/><path d="M196 70l-4 22 28-22" fill="#12a150"/><path d="M196 44l13 13 24-27" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/><circle cx="218" cy="72" r="27" fill="#f2b28a"/><path d="M190 72c0-30 14-44 30-44s28 16 27 44l-4 34h-50z" fill="#5b3428"/><path d="M178 176c2-42 18-64 42-64s38 22 40 64z" fill="#b4233a"/><rect x="112" y="118" width="112" height="62" rx="5" fill="#344054"/><rect x="120" y="126" width="96" height="46" rx="3" fill="#dbeafe"/><path d="M96 182h150l14 8H82z" fill="#98a2b3"/><rect x="70" y="184" width="210" height="6" rx="3" fill="#d0d5dd"/></svg>
+      <svg className="heroArt" viewBox="0 0 300 190" aria-hidden="true"><rect x="212" y="10" width="72" height="52" rx="14" fill="#12a150"/><path d="M228 62l-6 20 30-20" fill="#12a150"/><path d="M228 36l13 13 24-27" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/><circle cx="218" cy="72" r="27" fill="#f2b28a"/><path d="M190 72c0-30 14-44 30-44s28 16 27 44l-4 34h-50z" fill="#5b3428"/><path d="M178 176c2-42 18-64 42-64s38 22 40 64z" fill="#b4233a"/><rect x="112" y="118" width="112" height="62" rx="5" fill="#344054"/><rect x="120" y="126" width="96" height="46" rx="3" fill="#dbeafe"/><path d="M96 182h150l14 8H82z" fill="#98a2b3"/><rect x="70" y="184" width="210" height="6" rx="3" fill="#d0d5dd"/></svg>
     </section>
     <div className="grid4 statGrid">
-      <section className="card reveal statCard"><div className="cardHead"><h3>Status Kepegawaian <span className="info">ⓘ</span></h3><button className="dots" onClick={()=>go('employees')}>⋮</button></div><div className="stackBar"><i style={{width:'4.4%',background:'#1593d1'}}/><i style={{width:'69.4%',background:'#f26d21'}}/><i style={{width:'26.2%',background:'#5b3df5'}}/></div><div className="barScale"><span>0%</span><span>100%</span></div>
+      <section className="card reveal statCard"><div className="cardHead"><h3>Status Kepegawaian <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="stackBar"><i style={{width:'4.4%',background:'#1593d1'}}/><i style={{width:'69.4%',background:'#f26d21'}}/><i style={{width:'26.2%',background:'#5b3df5'}}/></div><div className="barScale"><span>0%</span><span>100%</span></div>
         <div className="kv total"><span>Total</span><b>{totalEmp}</b></div>
-        {[['Kontrak','#1593d1'],['Percobaan','#f26d21'],['Pelatihan','#5b3df5']].map(([k,c]:any)=>{const v=hitungStatus(k);return (<div className="kv" key={k}><span><em className="dot" style={{background:c}}/>{k}</span><span className="kvNum"><b>{v}</b><small>{totalEmp?(v/totalEmp*100).toFixed(1).replace('.',',')+'%':'-'}</small></span></div>)})}<div className="cardFoot"><button className="link" onClick={()=>go('employees')}>Saring ⌄</button></div></section>
-      <section className="card reveal statCard"><div className="cardHead"><h3>Masa Kerja <span className="info">ⓘ</span></h3><button className="dots" onClick={()=>go('employees')}>⋮</button></div><div className="bars"><div className="yAxis"><span>300</span><span>200</span><span>100</span><span>0</span></div><div><i style={{height:'82%'}}/><small>&lt; 1 thn</small></div><div><i style={{height:'42%'}}/><small>1–3 thn</small></div></div><div className="cardFoot"><button className="link" onClick={()=>go('employees')}>Saring ⌄</button></div></section>
-      <section className="card reveal statCard"><div className="cardHead"><h3>Level Jabatan <span className="info">ⓘ</span></h3><button className="dots" onClick={()=>go('employees')}>⋮</button></div><div className="stackBar"><i style={{width:'1.5%',background:'#5b3df5'}}/><i style={{width:'3.9%',background:'#f26d21'}}/><i style={{width:'12.6%',background:'#1593d1'}}/><i style={{width:'82%',background:'#c81e2b'}}/></div><div className="barScale"><span>0%</span><span>100%</span></div>
+        {[['Kontrak','#1593d1'],['Percobaan','#f26d21'],['Pelatihan','#5b3df5']].map(([k,c]:any)=>{const v=hitungStatus(k);return (<div className="kv" key={k}><span><em className="dot" style={{background:c}}/>{k}</span><span className="kvNum"><b>{v}</b><small>{totalEmp?(v/totalEmp*100).toFixed(1).replace('.',',')+'%':'-'}</small></span></div>)})}<div className="cardFoot"><button className="link" onClick={()=>go('employees')}>Saring<Icon n="chevD" size={15}/></button></div></section>
+      <section className="card reveal statCard"><div className="cardHead"><h3>Masa Kerja <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="bars"><div className="yAxis"><span>300</span><span>200</span><span>100</span><span>0</span></div><div><i style={{height:'82%'}}/><small>&lt; 1 thn</small></div><div><i style={{height:'42%'}}/><small>1–3 thn</small></div></div><div className="cardFoot"><button className="link" onClick={()=>go('employees')}>Saring<Icon n="chevD" size={15}/></button></div></section>
+      <section className="card reveal statCard"><div className="cardHead"><h3>Level Jabatan <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="stackBar"><i style={{width:'1.5%',background:'#5b3df5'}}/><i style={{width:'3.9%',background:'#f26d21'}}/><i style={{width:'12.6%',background:'#1593d1'}}/><i style={{width:'82%',background:'#c81e2b'}}/></div><div className="barScale"><span>0%</span><span>100%</span></div>
         <div className="kv total"><span>Total</span><b>{totalEmp}</b></div>
-        {[['Manajer',6,'#5b3df5'],['Pemimpin',16,'#f26d21'],['Staf',52,'#1593d1'],['Operator',338,'#c81e2b']].map(([k,v0,c]:any)=>{const v=server?emps.filter(e=>e.level===k).length:v0;return (<div className="kv" key={k}><span><em className="dot" style={{background:c}}/>{k}</span><span className="kvNum"><b>{v}</b><small>{totalEmp?(v/totalEmp*100).toFixed(1).replace('.',',')+'%':'-'}</small></span></div>)})}<div className="cardFoot"><button className="link" onClick={()=>go('employees')}>Saring ⌄</button></div></section>
-      <section className="card reveal statCard"><div className="cardHead"><h3>Keragaman Gender <span className="info">ⓘ</span></h3><button className="dots" onClick={()=>go('employees')}>⋮</button></div><div className="donut"><b>{totalEmp}</b></div><div className="kv"><span><em className="dot" style={{background:'#1593d1'}}/>Perempuan</span><span className="kvNum"><b>{perempuan}</b><small>{totalEmp?Math.round(perempuan/totalEmp*100)+'%':'-'}</small></span></div><div className="kv"><span><em className="dot" style={{background:'#0b4f9e'}}/>Laki-laki</span><span className="kvNum"><b>{laki}</b><small>{totalEmp?Math.round(laki/totalEmp*100)+'%':'-'}</small></span></div><div className="cardFoot"><button className="link" onClick={()=>go('employees')}>Saring ⌄</button></div></section>
+        {[['Manajer',6,'#5b3df5'],['Pemimpin',16,'#f26d21'],['Staf',52,'#1593d1'],['Operator',338,'#c81e2b']].map(([k,v0,c]:any)=>{const v=server?emps.filter(e=>e.level===k).length:v0;return (<div className="kv" key={k}><span><em className="dot" style={{background:c}}/>{k}</span><span className="kvNum"><b>{v}</b><small>{totalEmp?(v/totalEmp*100).toFixed(1).replace('.',',')+'%':'-'}</small></span></div>)})}<div className="cardFoot"><button className="link" onClick={()=>go('employees')}>Saring<Icon n="chevD" size={15}/></button></div></section>
+      <section className="card reveal statCard"><div className="cardHead"><h3>Keragaman Gender <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="donut"><b>{totalEmp}</b></div><div className="kv"><span><em className="dot" style={{background:'#1593d1'}}/>Perempuan</span><span className="kvNum"><b>{perempuan}</b><small>{totalEmp?Math.round(perempuan/totalEmp*100)+'%':'-'}</small></span></div><div className="kv"><span><em className="dot" style={{background:'#0b4f9e'}}/>Laki-laki</span><span className="kvNum"><b>{laki}</b><small>{totalEmp?Math.round(laki/totalEmp*100)+'%':'-'}</small></span></div><div className="cardFoot"><button className="link" onClick={()=>go('employees')}>Saring<Icon n="chevD" size={15}/></button></div></section>
     </div>
     <div className="homeLower">
       <section className="card reveal sideCard"><h3>Tautan Cepat</h3>
@@ -443,8 +443,8 @@ export default function App(){
       </section>
       <div className="homeCenter">
         <section key={slide} className={'promo reveal promoIn '+(slide===0?'promoRed':'promoBlue')}>
-          {slide===0?<><div className="promoArt" aria-hidden>↗<span>✓</span></div><div><h2>Kelola absensi dan kinerja karyawan lebih transparan</h2><button className="promoLink" onClick={()=>go('recap')}>Pelajari selengkapnya →</button></div></>
-          :<><div className="promoTiles" aria-hidden><i>L</i><i>◷</i><i>✓</i><i>▦</i></div><div><small>Memperkenalkan fitur Lockin</small><h2>Absensi, shift, persetujuan, dan rekap dalam satu tempat</h2><button className="promoBtn" onClick={()=>go('apps')}>Lihat aplikasi →</button></div></>}
+          {slide===0?<><div className="promoArt" aria-hidden><Icon n="chart" size={56}/><span><Icon n="check" size={20}/></span></div><div><h2>Kelola absensi dan kinerja karyawan lebih transparan</h2><button className="promoLink" onClick={()=>go('recap')}>Pelajari selengkapnya<Icon n="arrowR" size={16}/></button></div></>
+          :<><div className="promoTiles" aria-hidden><i>L</i><i><Icon n="clock" size={28}/></i><i><Icon n="check" size={28}/></i><i><Icon n="apps" size={28}/></i></div><div><small>Memperkenalkan fitur Lockin</small><h2>Absensi, shift, persetujuan, dan rekap dalam satu tempat</h2><button className="promoBtn" onClick={()=>go('apps')}>Lihat aplikasi<Icon n="arrowR" size={16}/></button></div></>}
           <div className="promoDots">{[0,1].map(i=><button key={i} aria-label={'Banner '+(i+1)} className={slide===i?'on':''} onClick={()=>setSlide(i)}/>)}</div>
         </section>
         <section className="card reveal announceCard">
@@ -456,8 +456,8 @@ export default function App(){
         </section>
       </div>
       <div className="homeRight">
-        <section className="card reveal"><h3>Sakit Dengan Surat Dokter <span className="info">ⓘ</span><br/>Saldo</h3><p className="bigNum">3 Hari</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit dengan surat dokter →</button>
-          <h3 className="appsTitle">Sakit Rawat Inap Terpakai</h3><p className="bigNum">2 Hari</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit rawat inap →</button>
+        <section className="card reveal"><h3>Sakit Dengan Surat Dokter <span className="info"><Icon n="info" size={15}/></span><br/>Saldo</h3><p className="bigNum">3 Hari</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit dengan surat dokter<Icon n="arrowR" size={16}/></button>
+          <h3 className="appsTitle">Sakit Rawat Inap Terpakai</h3><p className="bigNum">2 Hari</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit rawat inap<Icon n="arrowR" size={16}/></button>
           <div className="cardFoot"><button className="link" onClick={()=>go('profile')}>Lihat semua</button></div></section>
         <section className="card reveal"><div className="cardHead"><h3>Yang Sedang Izin</h3><select className="miniSelect" onChange={e=>say('Menampilkan izin: '+e.target.value)}><option>Hari ini</option><option>Besok</option><option>Minggu ini</option></select></div>
           <p className="emptyNote">{reqs.filter(r=>r.status==='Disetujui').length?reqs.filter(r=>r.status==='Disetujui').length+' karyawan izin hari ini.':'Tidak ada karyawan izin hari ini'}</p></section>
@@ -486,7 +486,7 @@ export default function App(){
       </section>
     </div>
     <section className="card reveal"><h3>Riwayat absensi</h3><div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Tanggal</th><th>Tipe</th><th>Jam</th><th>Jarak</th><th>Status</th><th>Selfie</th></tr></thead>
-      <tbody>{(isKaryawan?atts.filter(a=>a.empId===user.employeeId):atts).slice(0,30).map(a=><tr key={a.id}><td>{empName(a.empId)}</td><td>{a.date}</td><td>{a.type}</td><td>{a.time}</td><td>{a.dist??'-'} m</td><td><span className={'tag '+(a.status==='Tepat waktu'?'ok':'warnTag')}>{a.status}</span></td><td>{a.selfie?<img className="thumb" src={a.selfie}/>:<span className="muted">✓</span>}</td></tr>)}</tbody></table></div></section>
+      <tbody>{(isKaryawan?atts.filter(a=>a.empId===user.employeeId):atts).slice(0,30).map(a=><tr key={a.id}><td>{empName(a.empId)}</td><td>{a.date}</td><td>{a.type}</td><td>{a.time}</td><td>{a.dist??'-'} m</td><td><span className={'tag '+(a.status==='Tepat waktu'?'ok':'warnTag')}>{a.status}</span></td><td>{a.selfie?<img className="thumb" src={a.selfie}/>:<span className="muted"><Icon n="check" size={17}/></span>}</td></tr>)}</tbody></table></div></section>
   </>}
 
 
@@ -564,7 +564,7 @@ export default function App(){
   {view==='employees'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Data semua karyawan hanya untuk Super Admin/Admin. Sebagai User (Employee), data dirimu ada di Profil Saya (ESS).</p><button className="primary" onClick={()=>go('profile')}>Ke Profil Saya</button></section>}
   {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} exportCsv={exportCsv} go={go}/>}
   {view==='shift'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Shift Saya</h1><p className="muted">{saya?`Shift ${saya.shift} · ${saya.dept} · ${saya.level}`:'Shift belum terhubung.'} Perubahan jadwal diajukan lewat pengajuan, diatur Admin/Super Admin.</p><button className="primary" onClick={()=>request('Izin')}>Ajukan perubahan</button></section>}
-  {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}>＋ Tambah shift</button></div>
+  {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}><Icon n="plus" size={17}/>Tambah shift</button></div>
     <div className="grid4">{shifts.map(s=><div className="shiftCard" key={s.id}><b>{s.name}</b><span>{s.start} – {s.end}</span><small>Toleransi telat {s.grace} menit</small><button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button></div>)}</div>
     <h3>Jadwal hari ini</h3><div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Departemen</th><th>Shift</th></tr></thead><tbody>
     {emps.slice(0,24).map(e=><tr key={e.id}><td>{e.name}</td><td>{e.dept}</td><td><select value={e.shift} onChange={ev=>ubahShiftKaryawan(e,ev.target.value)}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</select></td></tr>)}
@@ -665,7 +665,7 @@ export default function App(){
     </>}
     {cutiTab==='saldo'&&<>
       <div className="headRow"><div><h1 className="pageTitle">Riwayat Saldo</h1><p className="muted">Ringkasan, log perubahan, dan blokir cuti · DEMO · DATA DUMMY</p></div>
-      {!isKaryawan&&saldoTab==='blokir'&&<button className="primary" onClick={()=>setModal({type:'blockAdd'})}>＋ Tambah blokir cuti</button>}</div>
+      {!isKaryawan&&saldoTab==='blokir'&&<button className="primary" onClick={()=>setModal({type:'blockAdd'})}><Icon n="plus" size={17}/>Tambah blokir cuti</button>}</div>
       <div className="cutiTabs saldoTabs">{[['ringkasan','RINGKASAN'],['log','LOG'],['blokir','BLOKIR CUTI']].map(([k,l])=>
         <button key={k} className={saldoTab===k?'on':''} onClick={()=>setSaldoTab(k)}>{l}{k==='blokir'&&diblokir>0&&<em className="badge">{diblokir}</em>}</button>)}</div>
       {saldoTab==='ringkasan'&&<>
@@ -734,7 +734,7 @@ export default function App(){
       return [...reqs.filter(r=>['Cuti','Sakit'].includes(r.kind)&&r.status==='Disetujui'&&r.date<=iso&&(r.endDate||r.date)>=iso).map(r=>({label:empName(r.empId).split(' ')[0]+' cuti',cls:'evCuti'})),
         ...leaveBlocks.filter(b=>b.active&&b.start<=iso&&b.end>=iso).map(()=>({label:'Blokir cuti',cls:'evBlock'}))];};
     return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Kalender</h1><p className="muted">Cuti disetujui & blokir cuti · data dummy</p></div>
-    <div className="row"><button onClick={()=>setCalMonth(calMonth-1)}>‹ Sebelumnya</button><b className="calTitle">{namaBulan}</b><button onClick={()=>setCalMonth(calMonth+1)}>Berikutnya ›</button></div></div>
+    <div className="row"><button onClick={()=>setCalMonth(calMonth-1)}><Icon n="chevL" size={16}/>Sebelumnya</button><b className="calTitle">{namaBulan}</b><button onClick={()=>setCalMonth(calMonth+1)}>Berikutnya<Icon n="chevR" size={16}/></button></div></div>
     <div className="calGrid">{['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(d=><div key={d} className="calHead">{d}</div>)}
       {Array.from({length:startDay}).map((_,i)=><div key={'e'+i} className="calCell empty"/>)}
       {Array.from({length:days}).map((_,i)=>{const d=i+1;const ev=evOn(d);const isToday=new Date().getDate()===d&&new Date().getMonth()===m&&new Date().getFullYear()===y;
@@ -771,7 +771,7 @@ export default function App(){
         <select value={orang?.id||''} onChange={e=>setProfilEmpId(Number(e.target.value))}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>}
     </div>
     <div className="profileTabs">
-      {[['umum','INFO UMUM'],['penggajian','PENGGAJIAN'],['waktu','MANAJEMEN WAKTU ▾'],['keuangan','KEUANGAN ▾'],['riwayat','RIWAYAT'],['lainnya','LAINNYA ▾']].map(([k,l])=>
+      {[['umum','INFO UMUM'],['penggajian','PENGGAJIAN'],['waktu','MANAJEMEN WAKTU'],['keuangan','KEUANGAN'],['riwayat','RIWAYAT'],['lainnya','LAINNYA']].map(([k,l])=>
         <button key={k} className={profileTab===k?'on':''} onClick={()=>setProfileTab(k)}>{l}</button>)}
     </div>
     {profileTab==='umum'&&<div className="profileBody">
@@ -804,17 +804,17 @@ export default function App(){
         <div className="waktuWho"><span className="avatar lg">{initials(orang?.name||'?')}</span><b>{orang?.name}</b>
         <small>{(orang?.dept||'').toUpperCase()}</small><span className="tag ok">Karyawan aktif</span></div>
         <small className="label">PROFIL KARYAWAN</small>
-        <button onClick={()=>{setProfileTab('umum');setUmumTab('pribadi')}}>Umum <i>▾</i></button><div className="waktuSub"><button onClick={()=>{setProfileTab('umum');setUmumTab('pribadi')}}>Info pribadi</button><button onClick={()=>{setProfileTab('umum');setUmumTab('kepegawaian')}}>Kepegawaian</button></div>
+        <button onClick={()=>{setProfileTab('umum');setUmumTab('pribadi')}}>Umum <i><Icon n="chevD" size={15}/></i></button><div className="waktuSub"><button onClick={()=>{setProfileTab('umum');setUmumTab('pribadi')}}>Info pribadi</button><button onClick={()=>{setProfileTab('umum');setUmumTab('kepegawaian')}}>Kepegawaian</button></div>
         <button className="on">Manajemen waktu <i>▴</i></button>
         <div className="waktuSub">
           {[['absensi','Absensi'],['cuti','Cuti'],['lembur','Lembur'],['shift','Shift']].map(([k,l])=>
             <button key={k} className={waktuTab===k?'on':''} onClick={()=>setWaktuTab(k)}>{l}</button>)}
         </div>
-        <button onClick={()=>setProfileTab('penggajian')}>Penggajian <i>▾</i></button><div className="waktuSub"><button onClick={()=>setProfileTab('penggajian')}>Info penggajian{isAdmin?' (terkunci)':''}</button></div>
-        <button onClick={()=>setProfileTab('keuangan')}>Keuangan <i>▾</i></button>
+        <button onClick={()=>setProfileTab('penggajian')}>Penggajian <i><Icon n="chevD" size={15}/></i></button><div className="waktuSub"><button onClick={()=>setProfileTab('penggajian')}>Info penggajian{isAdmin?' (terkunci)':''}</button></div>
+        <button onClick={()=>setProfileTab('keuangan')}>Keuangan <i><Icon n="chevD" size={15}/></i></button>
         <button onClick={()=>setProfileTab('lainnya')}>Berkas</button>
         <button onClick={()=>setProfileTab('lainnya')}>Aset</button>
-        <button onClick={()=>setProfileTab('riwayat')}>Riwayat <i>▾</i></button>
+        <button onClick={()=>setProfileTab('riwayat')}>Riwayat <i><Icon n="chevD" size={15}/></i></button>
       </aside>
       <div className="waktuMain">
       {waktuTab==='cuti'&&<>
@@ -850,11 +850,11 @@ export default function App(){
           <td>{a.type==='Masuk'?'Clock masuk':'Clock pulang'}: {a.time}{a.dist!=null?` · ${a.dist} m`:''}</td>
           <td>{orang?.shift}<br/><small className="muted">{shiftOrang?shiftOrang.start+' - '+shiftOrang.end:''}</small></td>
           <td><span className={'tag '+(a.status==='Tepat waktu'?'ok':a.status==='Telat'?'warnTag':'bad')}>{a.status}</span></td>
-          <td><button className="small" onClick={()=>say('Aksi absensi '+a.date+' '+a.time+': '+a.status+(a.note?' · '+a.note:''))}>Aksi ▾</button></td></tr>)}
+          <td><button className="small" onClick={()=>say('Aksi absensi '+a.date+' '+a.time+': '+a.status+(a.note?' · '+a.note:''))}>Aksi<Icon n="chevD" size={15}/></button></td></tr>)}
         </tbody></table>{attOrang.length===0&&<p className="emptyNote">Belum ada data absensi bulan ini.</p>}</div>
         <div className="pagerRow"><span>Baris per halaman <select><option>10</option><option>25</option></select></span>
         <span>Menampilkan {attOrang.length?1:0} - {attOrang.length} dari {attOrang.length}</span>
-        <span><input className="pageInput" defaultValue="1"/> dari 1 halaman ‹ ›</span></div>
+        <span><input className="pageInput" defaultValue="1"/> dari 1 halaman</span></div>
         <button className="primary" onClick={()=>go('attendance')}>Clock masuk / pulang (GPS + selfie)</button>
       </>}
       {waktuTab==='lembur'&&<>
@@ -1047,7 +1047,7 @@ export default function App(){
   </nav>
 
   {modal&&<div className="modalScrim" onClick={()=>setModal(null)}><div className="modal" onClick={e=>e.stopPropagation()}>
-    <button className="modalX" onClick={()=>setModal(null)}>×</button>
+    <button className="modalX" aria-label="Tutup" onClick={()=>setModal(null)}><Icon n="x" size={19}/></button>
     {modal.type==='request'&&<form onSubmit={submitRequest}><h2>Pengajuan {modal.kind}</h2>
       {isKaryawan?<><input type="hidden" name="empId" value={user.employeeId}/><p className="muted">Pengajuan untuk dirimu sendiri ({user.name}). Diteruskan ke {labelApprover({approverType:ruteUntuk(saya?.level||'',rute).approverType,approverPosition:ruteUntuk(saya?.level||'',rute).approverPosition} as Req)}.</p></>
       :<label>Karyawan<select name="empId">{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level}</option>)}</select></label>}
@@ -1147,7 +1147,7 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,exportCsv,g
   <div className="row wrap"><input placeholder="Cari nama / NIK…" value={query} onChange={e=>setQuery(e.target.value)}/>
   <select value={dept} onChange={e=>setDept(e.target.value)}><option>Semua</option>{DEPTS.map(d=><option key={d}>{d}</option>)}</select>
   <button onClick={()=>exportCsv('karyawan.csv',[['NIK','Nama','Departemen','Jabatan','Status','Shift','Saldo cuti'],...rows.map((e:Emp)=>[e.nik,e.name,e.dept,e.level,e.status,e.shift,String(e.leaveBalance)])])}>Ekspor CSV</button>
-  <button onClick={()=>go('transfer')}>Pindah karyawan</button><button className="primary" onClick={()=>go('addEmployee')}>＋ Tambah karyawan</button></div></div>
+  <button onClick={()=>go('transfer')}>Pindah karyawan</button><button className="primary" onClick={()=>go('addEmployee')}><Icon n="plus" size={17}/>Tambah karyawan</button></div></div>
   <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>NIK</th><th>Departemen</th><th>Jabatan</th><th>Status</th><th>Shift</th><th>Saldo cuti</th><th>Aksi</th></tr></thead><tbody>
   {rows.map((e:Emp)=><tr key={e.id}><td><span className="avatar sm">{initials(e.name)}</span> {e.name}</td><td>{e.nik}</td><td>{e.dept}</td><td>{e.level}</td><td><span className="tag ok">{e.status}</span></td><td>{e.shift}</td><td>{e.leaveBalance} hari</td>
   <td><span className="row"><button className="small" onClick={()=>setModal({type:'emp',emp:e})}>Ubah</button>
@@ -1206,7 +1206,7 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
    <div className="grid3">{[['NIK perusahaan',orang?.nik||'-'],['Departemen',orang?.dept||'-'],['Jabatan',orang?.level||'-'],['Status',orang?.status||'-'],['Shift',orang?.shift||'-'],['Tanggal bergabung',orang?.join||'-']].map(([k,v])=><div className="stat" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
   </div>}
   {bagian==='keluarga'&&<div className="wizardForm">
-   <div className="headRow"><h3>Informasi keluarga</h3><button className="primary" onClick={()=>tambahBaris('keluarga')}>＋ Tambah anggota keluarga</button></div>
+   <div className="headRow"><h3>Informasi keluarga</h3><button className="primary" onClick={()=>tambahBaris('keluarga')}><Icon n="plus" size={17}/>Tambah anggota keluarga</button></div>
    {d.keluarga.length===0&&<p className="emptyNote">Belum ada data keluarga.</p>}
    {d.keluarga.map((r:any,i:number)=><div className="personalRow" key={i}>
     <div className="form2">
@@ -1220,7 +1220,7 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
    </div>)}
   </div>}
   {bagian==='darurat'&&<div className="wizardForm">
-   <div className="headRow"><h3>Kontak darurat</h3><button className="primary" onClick={()=>tambahBaris('darurat')}>＋ Tambah kontak darurat</button></div>
+   <div className="headRow"><h3>Kontak darurat</h3><button className="primary" onClick={()=>tambahBaris('darurat')}><Icon n="plus" size={17}/>Tambah kontak darurat</button></div>
    {d.darurat.length===0&&<p className="emptyNote">Belum ada kontak darurat.</p>}
    {d.darurat.map((r:any,i:number)=><div className="personalRow" key={i}>
     <div className="form2">
@@ -1526,8 +1526,8 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
     <button className="link" onClick={onCancel}>Daftar karyawan</button>
     <h1 className="pageTitle">Tambah karyawan</h1>
     <div className="stepper">{langkah.map((l,i)=><div key={l} className={'stepItem '+(step===i+1?'on':step>i+1?'done':'')}>
-      <span className="stepDot">{step>i+1?'✓':i+1}</span><small>{l}</small></div>)}</div>
-    {err&&<div className="banner error">⚠ {err}</div>}
+      <span className="stepDot">{step>i+1?<Icon n="check" size={16}/>:i+1}</span><small>{l}</small></div>)}</div>
+    {err&&<div className="banner error"><Icon n="warn" size={17}/><span>{err}</span></div>}
     {step===1&&<div className="wizardForm">
       <h2>Data pribadi</h2><p className="muted">Isi semua informasi dasar pribadi karyawan. Demo: jangan isi data asli.</p>
       <div className="form2">
@@ -1643,7 +1643,7 @@ function PindahKaryawan({emps,shifts,transfers,say,go,exportCsv,onCreate,onImpor
       <label className="fileBtn">Impor<input type="file" accept=".csv" hidden onChange={e=>{const f=e.target.files?.[0];if(f)impor(f)}}/></label>
       <button className="primary" onClick={()=>setForm(!form)}>Buat pindah</button>
     </div></div>
-  <div className="banner warn">⚠ Berdasarkan <b>UU Cipta Kerja / Putusan MK No.168/PUU-XXI/2024 Pasal 56</b>, sebagian karyawan kontrak mungkin mendekati batas maksimum kontrak 5 tahun. <button className="link" onClick={()=>say('Daftar karyawan kontrak mendekati 5 tahun (demo).')}>Lihat karyawan</button></div>
+  <div className="banner warn"><Icon n="warn" size={17}/><span>Berdasarkan <b>UU Cipta Kerja / Putusan MK No.168/PUU-XXI/2024 Pasal 56</b>, sebagian karyawan kontrak mungkin mendekati batas maksimum kontrak 5 tahun.</span><button className="link" onClick={()=>say('Daftar karyawan kontrak mendekati 5 tahun (demo).')}>Lihat karyawan</button></div>
   {form&&<div className="wizardForm transferForm">
     <h2>Buat pindah karyawan</h2>
     <div className="form2">
