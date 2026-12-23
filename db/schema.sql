@@ -2,14 +2,15 @@
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
   name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'karyawan'
-    CHECK (role IN ('admin','supervisor','karyawan')),
-  employee_id INT, created_at TIMESTAMPTZ DEFAULT now()
+    CHECK (role IN ('super_admin','admin','karyawan')),
+  employee_id INT, photo TEXT, password_changed_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS employees (
   id SERIAL PRIMARY KEY, nik TEXT UNIQUE NOT NULL, name TEXT NOT NULL, department TEXT NOT NULL,
   level TEXT NOT NULL DEFAULT 'Operator',
   status TEXT NOT NULL DEFAULT 'Tetap' CHECK (status IN ('Tetap','Percobaan','Kontrak')),
-  gender TEXT, shift_name TEXT DEFAULT 'Pagi', join_date DATE, active BOOLEAN DEFAULT true,
+  gender TEXT, shift_name TEXT DEFAULT 'Pagi', join_date DATE, leave_balance INT NOT NULL DEFAULT 12,
+  active BOOLEAN DEFAULT true,
   created_at TIMESTAMPTZ DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS shifts (
@@ -28,10 +29,29 @@ CREATE TABLE IF NOT EXISTS requests (
   id BIGSERIAL PRIMARY KEY, employee_id INT REFERENCES employees(id), kind TEXT NOT NULL,
   request_date DATE NOT NULL, reason TEXT,
   status TEXT NOT NULL DEFAULT 'Menunggu' CHECK (status IN ('Menunggu','Disetujui','Ditolak')),
+  approver_type TEXT NOT NULL DEFAULT 'super_admin' CHECK (approver_type IN ('super_admin','job_position')),
+  approver_position TEXT,
   decided_by INT REFERENCES users(id), decided_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_requests_status ON requests(status, created_at DESC);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value JSONB NOT NULL);
+
+-- 3 akses: super_admin / admin / karyawan (ESS). Migrasi role lama:
+-- admin lama (tertinggi) -> super_admin; supervisor lama -> admin (input/monitor,
+-- tanpa gaji/pajak; approval kini Super Admin atau jabatan yang ditunjuk jalur).
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+UPDATE users SET role='super_admin' WHERE role='admin';
+UPDATE users SET role='admin' WHERE role='supervisor';
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('super_admin','admin','karyawan'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS photo TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS leave_balance INT NOT NULL DEFAULT 12;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS approver_type TEXT NOT NULL DEFAULT 'super_admin';
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS approver_position TEXT;
+-- Jalur approval berdasarkan job position pemohon; jabatan tanpa jalur -> Super Admin.
+INSERT INTO settings(key,value) VALUES
+ ('approval_routes','{"Operator":"Pemimpin","Staf":"Pemimpin","Pemimpin":"Manajer"}'::jsonb)
+ON CONFLICT (key) DO NOTHING;
 
 -- Samakan data lama (bila DB sudah pernah dibuat dengan istilah Inggris).
 UPDATE employees SET status='Tetap' WHERE status='Permanent';

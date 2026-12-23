@@ -324,3 +324,45 @@ tbody tr:hover{background:#f7f9fc}
 @media(max-width:900px){.zc1{left:-14px}.zc2{right:-12px}.zc3{left:-8px}}
 .zc1{left:auto;right:-40px;top:auto;bottom:-16px}
 @media(max-width:900px){.zc1{right:-10px}}
+
+/* 3 akses: Super Admin / Admin / User (Employee) ESS */
+.roleTag{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.02em;border:1px solid #d0d5dd;background:#f2f4f7;color:#344054;white-space:nowrap}
+.roleTag.super_admin{background:#06231f;color:#b5e27a;border-color:#06231f}
+.roleTag.admin{background:#e0ebff;color:#0b4f9e;border-color:#b2ccff}
+.roleTag.karyawan{background:#e6f4ea;color:#137333;border-color:#a8dab5}
+.lockCard{max-width:760px}
+.lockIcon{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:#06231f;color:#b5e27a;margin-bottom:12px;animation:rise .7s var(--ease) both}
+.essStats{display:grid;grid-template-columns:repeat(3,minmax(120px,1fr));gap:12px;min-width:min(460px,100%)}
+.settingsFields{border:0;padding:0;margin:0;display:contents}
+.settingsFields:disabled label{opacity:.75}
+.roleCard{text-align:left;align-items:flex-start}
+.roleCard span{line-height:1.45}
+@media(max-width:760px){.essStats{grid-template-columns:1fr 1fr 1fr;min-width:0}.roleTag{display:none}}
+
+/* Pengaturan akun, info perusahaan, peta radius GPS */
+.avatarImg{object-fit:cover;background:#eef2f6}
+.accountGrid{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:8px}
+.accountCol{min-width:0}
+.primaryFile{background:#0b5cad;color:#fff;border-color:#0b5cad}
+.companyHead{display:flex;gap:18px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.companyLogo{width:92px;height:92px;object-fit:contain;border:1px solid #dde3ec;border-radius:18px;padding:10px;background:#fff;animation:rise .7s var(--ease) both}
+.quotaBar{height:12px;border-radius:999px;background:#e6f4ea;overflow:hidden;margin:10px 0 4px}
+.quotaBar i{display:block;height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#06231f,#12a150,#b5e27a);background-size:200% 100%;animation:quotaFlow 3.2s linear infinite}
+@keyframes quotaFlow{to{background-position:200% 0}}
+.signatureBox{min-height:130px;border:1.5px dashed #b6c2d2;border-radius:14px;display:grid;place-items:center;text-align:center;color:#667085;background:#fbfcfe;padding:14px;margin-bottom:12px}
+.signatureBox img{max-width:100%;max-height:150px;object-fit:contain}
+.petaWrap{position:relative;margin:8px 0}
+.peta{width:100%;border:1px solid #dde3ec;border-radius:16px;display:block;background:#eef3ea}
+.peta.editable{cursor:crosshair}
+.petaRadius{animation:petaPulse 2.6s ease-in-out infinite}
+@keyframes petaPulse{0%,100%{opacity:.85}50%{opacity:.45}}
+.petaPin{animation:floaty 3.4s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.petaLabel{font-size:15px;font-weight:700;fill:#344054}
+.petaLabel.strong{fill:#06231f}
+.petaLabel.small{font-size:12px;font-weight:600;fill:#667085}
+.petaZoom{position:absolute;top:12px;right:12px;display:grid;gap:6px}
+.petaZoom button{width:36px;height:36px;padding:0;font-size:18px;border-radius:10px;box-shadow:0 4px 14px rgba(16,24,40,.14)}
+.petaLegend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#475467;margin-top:8px}
+@media(max-width:900px){.accountGrid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.quotaBar i,.petaRadius,.petaPin{animation:none}}

@@ -2,7 +2,9 @@
 
 Absensi seperti HRIS pada umumnya: dashboard, karyawan, absensi **GPS + selfie**,
 shift/roster fleksibel, persetujuan (cuti/lembur/sakit/koreksi/luar radius), rekap + ekspor CSV,
-penggajian simulasi. Tata letak terinspirasi pola HRIS umum; logo, aset, dan data adalah dummy/original.
+penggajian simulasi, pengaturan akun (foto profil + ganti kata sandi + slip gaji),
+info perusahaan (kuota karyawan **unlimited**, logo Jumpwin, NPWP/alamat/tanda tangan dummy),
+dan peta radius GPS kantor. Tata letak terinspirasi pola HRIS umum; logo, aset, dan data adalah dummy/original.
 Seluruh tampilan dan status memakai Bahasa Indonesia (Tetap/Percobaan/Kontrak,
 Menunggu/Disetujui/Ditolak, Tepat waktu/Telat/Di luar radius).
 
@@ -25,7 +27,7 @@ tampil pesan error Bahasa Indonesia — aplikasi **tidak** diam-diam jatuh ke da
 
 Ada juga mode uji backend tanpa database (`npm run build && npm start` tanpa `DATABASE_URL`):
 data demo in-memory di server (hilang saat restart), indikatornya "Terhubung server demo".
-Akun demo (`admin@` / `supervisor@` / `karyawan@contoh.id`, kata sandi demo) **hanya** ada di
+Akun demo (`superadmin@` / `admin@` / `karyawan@contoh.id`, kata sandi demo) **hanya** ada di
 mode itu; di production (`NODE_ENV=production`) server menolak jalan tanpa `DATABASE_URL`
 dan `JWT_SECRET` asli, dan akun demo tidak berlaku.
 
@@ -45,7 +47,7 @@ npm run build && npm start     # http://localhost:3000
 1. Arahkan DNS domain/subdomain (mis. `absensi.perusahaan.id`) ke IP VPS (record A).
 2. Di VPS (Ubuntu): pasang Docker, lalu unggah folder ini.
 3. `cp .env.example .env` lalu isi `DOMAIN`, `DB_PASSWORD`, `JWT_SECRET` (acak panjang),
-   `ADMIN_EMAIL`, `ADMIN_PASSWORD` (kuat, jangan dipakai di tempat lain). Jangan commit `.env`.
+   `SUPER_ADMIN_EMAIL` (atau `ADMIN_EMAIL`), `ADMIN_PASSWORD` (kuat, jangan dipakai di tempat lain). Jangan commit `.env`.
 4. `docker compose up -d --build`
 5. Buat tabel + akun admin pertama (migrate):
    `docker compose exec app npm run db:migrate`
@@ -53,7 +55,7 @@ npm run build && npm start     # http://localhost:3000
 6. Buka `https://DOMAIN` — Caddy mengurus sertifikat HTTPS otomatis.
    HTTPS wajib agar kamera + GPS berfungsi di browser HP.
 7. Masuk sebagai admin, atur koordinat/radius kantor di Pengaturan, buat shift,
-   lalu masukkan karyawan pilot. Akun login karyawan dibuat manual di tabel `users`
+   lalu masukkan karyawan pilot. Akun login Admin/User dibuat manual di tabel `users` (role `admin`/`karyawan`)
    (kolom `employee_id` diisi id karyawan) — pembuatan akun massal belum ada di UI.
 
 ## Backup (wajib sebelum data asli)
@@ -63,31 +65,49 @@ npm run build && npm start     # http://localhost:3000
   Backup yang hanya ada di VPS yang sama bukan backup. Uji restore sekali sebelum pilot.
 
 ## Aturan & keamanan yang sudah diterapkan
-- Di luar radius GPS **tidak ditolak otomatis**: tetap tercatat, masuk persetujuan supervisor.
+- **3 akses:**
+  | Role | Wewenang |
+  |---|---|
+  | **Super Admin** (`super_admin`) | Tertinggi. Seluruh request karyawan secara default diteruskan ke Super Admin untuk disetujui, kecuali ditetapkan lain pada jalur approval berdasarkan job position. Satu-satunya yang melihat gaji & pajak semua karyawan, mengubah pengaturan perusahaan dan jalur approval. Tetap bisa memutuskan pengajuan jalur jabatan. |
+  | **Admin** (`admin`) | Hampir sama untuk operasional/input data: karyawan baru, saldo cuti, attendance, shift/jadwal, rekap. **Tanpa informasi gaji dan pajak** (`GET /api/payroll` → 403, menu Penggajian tidak tampil), tanpa keputusan approval, tanpa ubah pengaturan/jalur. |
+  | **User (Employee)** (`karyawan`) | ESS (Employee Self Service): absensi, pengajuan, rekap, profil, dan slip gaji **dirinya sendiri**. Bila jabatannya ditunjuk jalur approval, ia juga bisa memutuskan pengajuan yang diteruskan ke jabatannya (bukan pengajuannya sendiri). |
+- **Jalur approval berdasarkan job position** (diatur Super Admin di Pengaturan /
+  `PUT /api/approval-routes`): bawaan Operator→Pemimpin, Staf→Pemimpin,
+  Pemimpin→Manajer; jabatan tanpa jalur (mis. Manajer) → **Super Admin (default)**.
+  Setiap pengajuan menyimpan `approver_type` (`super_admin`/`job_position`) +
+  `approver_position`; backend menolak keputusan dari akun yang tidak berhak (403).
+- Di luar radius GPS **tidak ditolak otomatis**: tetap tercatat, masuk persetujuan
+  sesuai jalur di atas.
 - Absensi wajib login; karyawan hanya bisa absen & mengajukan untuk dirinya
-  (`employee_id` diambil dari token, bukan kiriman HP). Admin/supervisor boleh untuk karyawan lain.
-- Tulis karyawan/shift/pengaturan hanya admin. Supervisor: baca + memutuskan persetujuan.
-  Karyawan: hanya melihat data dirinya (karyawan, absensi, pengajuan, rekap).
-- Selfie wajib + GPS wajib bisa dimatikan di Pengaturan (hanya admin).
+  (`employee_id` diambil dari token, bukan kiriman HP). Super Admin/Admin boleh
+  menginput untuk karyawan lain.
+- Tulis karyawan (termasuk saldo cuti)/shift: Super Admin + Admin. Pengaturan &
+  jalur approval: Super Admin saja. Karyawan: hanya data dirinya.
+- Selfie wajib + GPS wajib bisa dimatikan di Pengaturan (hanya Super Admin).
   Selfie dibatasi ≤400 KB JPEG, nama file dibuat server; foto hanya bisa dilihat
-  admin/supervisor lewat endpoint bertoken (anti path traversal).
+  Super Admin/Admin lewat endpoint bertoken (anti path traversal).
 - Kata sandi disimpan ter-hash (scrypt); token sesi berlaku 1 hari.
+- Migrasi role lama di `db/schema.sql`: `admin` lama → `super_admin`,
+  `supervisor` lama → `admin`.
 
 ## API ringkas (semua kecuali health & login wajib `Authorization: Bearer <token>`)
-`GET /api/health` · `POST /api/auth/login` ·
+`GET /api/health` · `POST /api/auth/login` · `GET /api/auth/me` ·
+`PUT /api/auth/profile` · `PUT /api/auth/photo` · `POST /api/auth/change-password` ·
 `GET/POST /api/employees` · `PUT/DELETE /api/employees/:id` ·
 `GET/POST /api/shifts` · `DELETE /api/shifts/:id` ·
 `POST /api/attendance/clock` · `GET /api/attendance?date=&from=&to=&limit=` ·
-`GET /api/attendance/selfie/:file` (admin/supervisor) ·
+`GET /api/attendance/selfie/:file` (Super Admin/Admin) ·
 `GET/POST /api/requests` · `POST /api/requests/:id/decide` (`Disetujui`/`Ditolak`) ·
-`GET/PUT /api/settings` · `GET /api/recap?month=YYYY-MM`
+`GET/PUT /api/settings` (PUT Super Admin) · `GET/PUT /api/approval-routes` (PUT Super Admin) ·
+`GET /api/payroll` (Super Admin semua, karyawan slip sendiri, Admin 403) · `GET /api/recap?month=YYYY-MM`
 
 ## Sisa celah sebelum pilot (jujur)
 - Jalur PostgreSQL belum diuji di mesin pengembangan ini (tidak ada PostgreSQL/Docker);
   uji `db:migrate` + login + absensi sekali di VPS/staging sebelum pilot.
-- Belum ada UI pembuatan akun login karyawan (massal maupun satu-satu) dan ganti kata sandi.
+- Belum ada UI pembuatan akun login karyawan/Admin (massal maupun satu-satu).
+  Ganti kata sandi sendiri sudah ada di Pengaturan akun.
 - Penggajian masih simulasi nominal dummy; rekap alpha belum dihitung dari jadwal
   (lembur dihitung dari pengajuan lembur yang disetujui, bukan jam).
-- Belum ada audit wajah otomatis — selfie diaudit manual oleh supervisor/HR.
+- Belum ada audit wajah otomatis — selfie diaudit manual oleh Super Admin/Admin.
 - Roster per tanggal (jadwal bergilir mingguan) belum ada; yang ada shift tetap per karyawan
   yang bisa diubah admin di hari yang sama.

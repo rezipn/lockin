@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-type View = 'home'|'profile'|'employees'|'recruitment'|'attendance'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings'|'inbox';
-type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string };
+type View = 'home'|'profile'|'employees'|'recruitment'|'attendance'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings'|'inbox'|'account';
+type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number };
 type Shift = { id:number; name:string; start:string; end:string; grace:number };
 type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; status:string; selfie?:string; note:string };
-type Req = { id:number; empId:number; kind:string; date:string; reason:string; status:'Menunggu'|'Disetujui'|'Ditolak' };
+type Req = { id:number; empId:number; kind:string; date:string; reason:string; status:'Menunggu'|'Disetujui'|'Ditolak'; approverType?:string; approverPosition?:string|null };
 type Mode = 'memeriksa'|'lokal'|'server';
-const ROLE_LABEL:any={admin:'Admin HR',supervisor:'Supervisor',karyawan:'Karyawan'};
+// 3 akses: Super Admin (tertinggi, approval default + gaji/pajak),
+// Admin (input data, tanpa gaji/pajak), User/Employee = ESS.
+const ROLE_LABEL:any={super_admin:'Super Admin',admin:'Admin',karyawan:'User (Employee) · ESS'};
+const JABATAN=['Operator','Staf','Pemimpin','Manajer'];
+const RUTE_AWAL:any={Operator:'Pemimpin',Staf:'Pemimpin',Pemimpin:'Manajer'};
+const ruteUntuk=(jabatan:string,rute:any)=>{const t=(rute||RUTE_AWAL)[jabatan];return t?{approverType:'job_position',approverPosition:t}:{approverType:'super_admin',approverPosition:null}};
+const labelApprover=(r:Req)=>r.approverType==='job_position'?('Jabatan '+r.approverPosition):'Super Admin (default)';
 async function api(path:string,token:string,opts:any={}){
   let r:Response;
   try{ r=await fetch(path,{...opts,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(opts.headers||{})}}); }
@@ -15,26 +21,69 @@ async function api(path:string,token:string,opts:any={}){
   if(!r.ok) throw new Error(j?.error||('Server menjawab '+r.status+'. Coba lagi.'));
   return j;
 }
-const mapEmp=(e:any):Emp=>({id:e.id,nik:e.nik,name:e.name,dept:e.department,level:e.level,status:e.status,gender:e.gender||'',shift:e.shift_name||'Pagi',join:String(e.join_date||'').slice(0,10)});
+const mapEmp=(e:any):Emp=>({id:e.id,nik:e.nik,name:e.name,dept:e.department,level:e.level,status:e.status,gender:e.gender||'',shift:e.shift_name||'Pagi',join:String(e.join_date||'').slice(0,10),leaveBalance:e.leave_balance??12});
 const mapShift=(x:any):Shift=>({id:x.id,name:x.name,start:String(x.start_time).slice(0,5),end:String(x.end_time).slice(0,5),grace:x.grace_minutes});
 const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Date(a.clock_time).toTimeString().slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||''});
-const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),reason:r.reason||'',status:r.status});
+const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null});
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
 const NAMES=['Andi Pratama','Budi Santoso','Citra Lestari','Dewi Anggraini','Eko Wijaya','Fitri Rahmawati','Galih Permana','Hana Kusuma','Irfan Hakim','Joko Susilo','Kartika Sari','Lukman Nulhakim','Maya Putri','Nanda Rizki','Oktavia Rini','Putra Mahesa','Rina Amelia','Sigit Purnomo','Tania Dewi','Umar Faruq','Vina Melati','Wahyu Hidayat','Yuni Astuti','Zaki Ramadhan'];
-const seedEmp:Emp[]=NAMES.map((name,i)=>({id:i+1,nik:'EMP-'+String(1001+i),name,dept:DEPTS[i%DEPTS.length],level:i%9===0?'Pemimpin':i%5===0?'Staf':'Operator',status:i%7===0?'Kontrak':i%4===0?'Percobaan':'Tetap',gender:i%3===0?'Laki-laki':'Perempuan',shift:['Pagi','Siang','Malam'][i%3],join:`202${2+(i%3)}-0${1+(i%9)}-15`}));
+const seedEmp:Emp[]=NAMES.map((name,i)=>({id:i+1,nik:'EMP-'+String(1001+i),name,dept:DEPTS[i%DEPTS.length],level:i===9?'Manajer':i%9===0?'Pemimpin':i%5===0?'Staf':'Operator',status:i%7===0?'Kontrak':i%4===0?'Percobaan':'Tetap',gender:i%3===0?'Laki-laki':'Perempuan',shift:['Pagi','Siang','Malam'][i%3],join:`202${2+(i%3)}-0${1+(i%9)}-15`,leaveBalance:12-(i%5)}));
 const seedShift:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
 const today=()=>new Date().toISOString().slice(0,10);
 const seedAtt:Att[]=seedEmp.slice(0,18).map((e,i)=>({id:i+1,empId:e.id,date:today(),type:'Masuk',time:`0${6+(i%2)}:${String(42+i).padStart(2,'0')}`,lat:-6.9667,lng:110.4167,dist:40+i*7,status:i>14?'Telat':'Tepat waktu',note:'GPS + selfie'}));
-const seedReq:Req[]=[{id:1,empId:3,kind:'Cuti',date:today(),reason:'Keperluan keluarga',status:'Menunggu'},{id:2,empId:5,kind:'Lembur',date:today(),reason:'Selesaikan order prioritas',status:'Menunggu'},{id:3,empId:8,kind:'Koreksi Absensi',date:today(),reason:'HP mati saat absen masuk',status:'Menunggu'},{id:4,empId:2,kind:'Sakit',date:today(),reason:'Surat dokter terlampir',status:'Disetujui'}];
+const seedReq:Req[]=[{id:1,empId:3,kind:'Cuti',date:today(),reason:'Keperluan keluarga',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:2,empId:5,kind:'Lembur',date:today(),reason:'Selesaikan order prioritas',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:3,empId:8,kind:'Koreksi Absensi',date:today(),reason:'HP mati saat absen masuk',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:4,empId:2,kind:'Sakit',date:today(),reason:'Surat dokter terlampir',status:'Disetujui',approverType:'job_position',approverPosition:'Pemimpin'},{id:5,empId:10,kind:'Cuti',date:today(),reason:'Urusan keluarga di luar kota',status:'Menunggu',approverType:'super_admin',approverPosition:null}];
 function load<T>(k:string,fallback:T):T{try{const v=localStorage.getItem('lockin-'+k);return v?JSON.parse(v):fallback}catch{return fallback}}
 function distM(a:number,b:number,c:number,d:number){const R=6371000,t=(x:number)=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
 const initials=(n:string)=>n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
+const Avatar=({user,cls=''}:{user:any;cls?:string})=>user?.photo
+  ?<img className={'avatar avatarImg '+cls} src={user.photo} alt={'Foto profil '+user.name}/>
+  :<span className={'avatar '+cls}>{initials(user?.name||'?')}</span>;
+// Peta radius GPS orisinal (tanpa tile eksternal): lingkaran radius, pin kantor,
+// titik posisi GPS bila ada. Klik peta (mode ubah) memindah titik kantor.
+function PetaRadius({lat,lng,radius,gps,editable,onPick,height=320}:{lat:number;lng:number;radius:number;gps?:any;editable?:boolean;onPick?:(lat:number,lng:number)=>void;height?:number}){
+  const [zoom,setZoom]=useState(1);
+  const W=720,H=440,cx=W/2,cy=H/2;
+  const pxPerM=(150/Math.max(30,radius))*zoom; // lingkaran radius ±150px pada zoom 1
+  const rPx=radius*pxPerM;
+  let gx=null,gy=null;
+  if(gps){const dLat=(gps.lat-lat)*111320;const dLng=(gps.lng-lng)*111320*Math.cos(lat*Math.PI/180);gx=cx+dLng*pxPerM;gy=cy-dLat*pxPerM;}
+  const klik=(e:any)=>{if(!editable||!onPick)return;const rect=e.currentTarget.getBoundingClientRect();
+    const x=(e.clientX-rect.left)/rect.width*W, y=(e.clientY-rect.top)/rect.height*H;
+    const dLng=(x-cx)/pxPerM, dLat=(cy-y)/pxPerM;
+    onPick(Number((lat+dLat/111320).toFixed(6)),Number((lng+dLng/(111320*Math.cos(lat*Math.PI/180))).toFixed(6)));};
+  return <div className="petaWrap">
+    <svg className={'peta'+(editable?' editable':'')} viewBox={`0 0 ${W} ${H}`} style={{height}} onClick={klik} role="img" aria-label={`Peta radius GPS ${radius} meter dari kantor`}>
+      <rect width={W} height={H} fill="#eef3ea"/>
+      {[70,150,235,320,405].map(y=><g key={'h'+y}><rect x="0" y={y} width={W} height="16" fill="#fff"/><rect x="0" y={y+7} width={W} height="2" fill="#d8e2d0"/></g>)}
+      {[90,210,330,450,570].map(x=><g key={'v'+x}><rect x={x} y="0" width="16" height={H} fill="#fff"/><rect x={x+7} y="0" width="2" height={H} fill="#d8e2d0"/></g>)}
+      <path d="M0 390 C180 340 300 430 470 385 C590 355 660 400 720 375 L720 440 L0 440 Z" fill="#cfe6f5"/>
+      <rect x="478" y="34" width="150" height="92" rx="18" fill="#cfe8c9"/><rect x="36" y="250" width="120" height="66" rx="16" fill="#d9ecd2"/>
+      <g fill="#dde5d8">{[[120,36],[252,96],[492,258],[612,180],[150,338],[540,330]].map(([x,y],i)=><rect key={i} x={x} y={y} width="54" height="34" rx="6"/>)}</g>
+      <circle cx={cx} cy={cy} r={rPx} fill="rgba(18,161,80,.14)" stroke="#12a150" strokeWidth="2.5" strokeDasharray="8 6" className="petaRadius"/>
+      <circle cx={cx} cy={cy} r={Math.max(4,rPx/5)} fill="none" stroke="rgba(18,161,80,.35)" strokeWidth="1.5"/>
+      {gx!=null&&gy!=null&&gx>-40&&gx<W+40&&gy>-40&&gy<H+40&&<g><circle cx={gx} cy={gy} r="17" fill="rgba(11,92,173,.18)"/><circle cx={gx} cy={gy} r="8" fill="#0b5cad" stroke="#fff" strokeWidth="3"/><text x={gx+14} y={gy+4} className="petaLabel">Posisi kamu{gps.dist!=null?` · ${gps.dist} m`:''}</text></g>}
+      <g className="petaPin"><path d={`M${cx} ${cy+6} c-16-18-22-28-22-40 a22 22 0 1 1 44 0 c0 12-6 22-22 40z`} fill="#06231f"/><circle cx={cx} cy={cy-34} r="10" fill="#b5e27a"/><text x={cx} y={cy+30} textAnchor="middle" className="petaLabel strong">Kantor</text></g>
+      <text x="16" y="28" className="petaLabel">Radius absensi {radius} m</text>
+      <text x="16" y={H-14} className="petaLabel small">{lat.toFixed(5)}, {lng.toFixed(5)}{editable?' · klik peta untuk memindah titik kantor':''}</text>
+    </svg>
+    <div className="petaZoom"><button type="button" aria-label="Perbesar peta" onClick={()=>setZoom(Math.min(3,zoom*1.35))}>＋</button><button type="button" aria-label="Perkecil peta" onClick={()=>setZoom(Math.max(.45,zoom/1.35))}>−</button></div>
+    <div className="petaLegend"><span><em className="dot" style={{background:'#06231f'}}/>Kantor</span><span><em className="dot" style={{background:'#12a150'}}/>Radius {radius} m</span>{gps&&<span><em className="dot" style={{background:'#0b5cad'}}/>Posisi GPS</span>}</div>
+  </div>;
+}
 const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z'};
 const Icon=({n,size=20}:{n:string;size?:number})=>n==='grid'?<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5,12,19].map(y=>[5,12,19].map(x=><circle key={x+'-'+y} cx={x} cy={y} r="1.9"/>))}</svg>:<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[n]||ICONS.apps}/></svg>;
 
 export default function App(){
- const [user,setUser]=useState(()=>{const q=new URLSearchParams(location.search);return q.has('demo')?{name:'Admin HR',role:'Admin HR'}:load<any>('user',null)});
+ const [user,setUser]=useState(()=>{const q=new URLSearchParams(location.search);
+   if(q.has('demo')){const r=q.get('role');
+     if(r==='admin')return{name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',email:'admin@contoh.id'};
+     if(r==='karyawan')return{name:'Andi Pratama',role:ROLE_LABEL.karyawan,roleKey:'karyawan',employeeId:1,email:'karyawan@contoh.id'};
+     return{name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',email:'superadmin@contoh.id'};}
+   const lama=load<any>('user',null);
+   if(lama&&!lama.roleKey)lama.roleKey=lama.role==='Supervisor'?'admin':lama.role==='Karyawan'?'karyawan':'super_admin';
+   if(lama)lama.role=ROLE_LABEL[lama.roleKey]||lama.role;
+   return lama});
  const [view,setView]=useState<View>(()=>(new URLSearchParams(location.search).get('view') as View)||'home');
  const [emps,setEmps]=useState<Emp[]>(()=>load('emps',seedEmp));
  const [shifts,setShifts]=useState<Shift[]>(()=>load('shifts',seedShift));
@@ -43,7 +92,7 @@ export default function App(){
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
  const [timeOpen,setTimeOpen]=useState(true); const [slide,setSlide]=useState(0); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false);
- const [settings,setSettings]=useState(()=>load('settings',{company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true}));
+ const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
  const [mode,setMode]=useState<Mode>(forceLocal?'lokal':'memeriksa');
@@ -51,7 +100,9 @@ export default function App(){
  const [token,setToken]=useState(()=>localStorage.getItem('lockin-token')||'');
  const [apiError,setApiError]=useState('');
  const [recapApi,setRecapApi]=useState<any[]|null>(null);
- const [loginEmail,setLoginEmail]=useState('admin@contoh.id');
+ const [loginEmail,setLoginEmail]=useState('superadmin@contoh.id');
+ const [rute,setRute]=useState<any>(()=>load('rute',RUTE_AWAL));
+ const [payrollApi,setPayrollApi]=useState<any[]|null>(null);
  const [loginPw,setLoginPw]=useState('demo123');
  const server=mode==='server';
  const modeLabel=server?(dbMode==='postgresql-ok'?'Terhubung VPS':'Terhubung server demo'):'Demo lokal';
@@ -61,24 +112,28 @@ export default function App(){
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-atts',JSON.stringify(atts))},[atts,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-reqs',JSON.stringify(reqs))},[reqs,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-settings',JSON.stringify(settings))},[settings,mode]);
+ useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-rute',JSON.stringify(rute))},[rute,mode]);
  useEffect(()=>{localStorage.setItem('lockin-user',JSON.stringify(user))},[user]);
  useEffect(()=>{if(token)localStorage.setItem('lockin-token',token);else localStorage.removeItem('lockin-token')},[token]);
  useEffect(()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const t=setInterval(()=>setSlide(s=>(s+1)%2),5000);return ()=>clearInterval(t)},[]);
  const say=(m:string)=>{setToast(m);setTimeout(()=>setToast(''),3200)};
+ const roleKey=user?.roleKey||'super_admin'; const isSuper=roleKey==='super_admin'; const isAdmin=roleKey==='admin'; const isKaryawan=roleKey==='karyawan'; const bisaInput=isSuper||isAdmin;
  const go=(v:View)=>{setView(v);setDrawer(false);setPop('');window.scrollTo({top:0,behavior:'smooth'})};
  const gagal=(e:any)=>{const m=e?.message||'Terjadi kesalahan. Coba lagi.';setApiError(m);say(m)};
  const muatServer=async(tk:string)=>{
-   const [e,sh,at,rq,st,rc]=await Promise.all([
+   const [e,sh,at,rq,st,rc,rt]=await Promise.all([
      api('/api/employees',tk),api('/api/shifts',tk),api('/api/attendance?limit=300',tk),
-     api('/api/requests',tk),api('/api/settings',tk),api('/api/recap',tk)]);
+     api('/api/requests',tk),api('/api/settings',tk),api('/api/recap',tk),api('/api/approval-routes',tk)]);
+   setRute(rt.routes||{});
+   try{const py=await api('/api/payroll',tk);setPayrollApi(py.rows||[])}catch{setPayrollApi(null)} // Admin: 403 gaji/pajak
    const attList:Att[]=at.map(mapAtt);
-   // Thumbnail selfie butuh token: ambil sebagai blob (hanya admin/supervisor yang diberi URL).
+   // Thumbnail selfie butuh token: ambil sebagai blob (hanya Super Admin/Admin yang diberi URL).
    await Promise.all(attList.slice(0,30).map(async(a)=>{
      if(a.selfie&&a.selfie.startsWith('/api/')){
        try{const r=await fetch(a.selfie,{headers:{Authorization:'Bearer '+tk}});if(r.ok)a.selfie=URL.createObjectURL(await r.blob());else a.selfie=undefined}catch{a.selfie=undefined}
      }}));
    setEmps(e.map(mapEmp));setShifts(sh.map(mapShift));setAtts(attList);setReqs(rq.map(mapReq));
-   setSettings({company:st.company||'PT Contoh Manufaktur',lat:st.lat,lng:st.lng,radius:st.radius,selfie:st.selfie!==false,gps:st.gps!==false});
+   setSettings((lama:any)=>({...lama,...st,selfie:st.selfie!==false,gps:st.gps!==false,quota:'unlimited'}));
    setRecapApi(rc);setApiError('');
  };
  useEffect(()=>{ if(forceLocal)return; let hidup=true;
@@ -96,15 +151,23 @@ export default function App(){
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  const masuk=async()=>{
-   if(!server){setUser({name:'Admin HR',role:'Admin HR',roleKey:'admin',email:loginEmail});return}
+   if(!server){const rk=loginEmail.startsWith('admin@')?'admin':loginEmail.startsWith('karyawan@')?'karyawan':'super_admin';setUser({name:rk==='admin'?'Admin HR':rk==='karyawan'?'Andi Pratama':'Super Admin',role:ROLE_LABEL[rk],roleKey:rk,email:loginEmail,employeeId:rk==='karyawan'?1:undefined});return}
    try{
      const j=await api('/api/auth/login','',{method:'POST',body:JSON.stringify({email:loginEmail,password:loginPw})});
      setToken(j.token);
-     setUser({name:j.user.name,role:ROLE_LABEL[j.user.role]||j.user.role,roleKey:j.user.role,email:j.user.email,employeeId:j.user.employee_id});
+     setUser({name:j.user.name,role:ROLE_LABEL[j.user.role]||j.user.role,roleKey:j.user.role,email:j.user.email,employeeId:j.user.employee_id,photo:j.user.photo||'',passwordChangedAt:j.user.password_changed_at||''});
      await muatServer(j.token); say('Berhasil masuk. Data dimuat dari server.');
    }catch(e){gagal(e)}
  };
- const keluar=()=>{setToken('');setUser(null);setRecapApi(null)};
+ const keluar=()=>{setToken('');setUser(null);setRecapApi(null);setPayrollApi(null)};
+ const kompresFoto=(f:File,ukuran:number,cb:(d:string)=>void)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=ukuran;c.height=ukuran;const sisi=Math.min(img.width,img.height);c.getContext('2d')?.drawImage(img,(img.width-sisi)/2,(img.height-sisi)/2,sisi,sisi,0,0,ukuran,ukuran);cb(c.toDataURL('image/jpeg',0.82))};img.src=URL.createObjectURL(f)};
+ const simpanFotoProfil=async(photo:string)=>{
+   if(server){try{await api('/api/auth/photo',token,{method:'PUT',body:JSON.stringify({photo})})}catch(err){return gagal(err)}}
+   setUser({...user,photo});say(photo?'Foto profil tersimpan.':'Foto profil dihapus.');};
+ const simpanInfoPerusahaan=async(baru:any)=>{
+   if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
+   else setSettings(baru);
+   say('Info perusahaan tersimpan.');};
  const empName=(id:number)=>emps.find(e=>e.id===id)?.name||'-';
  const pending=reqs.filter(r=>r.status==='Menunggu').length;
  const present=new Set(atts.filter(a=>a.date===today()&&a.type==='Masuk').map(a=>a.empId)).size;
@@ -112,36 +175,45 @@ export default function App(){
 
  if(!user) return <div className="login"><div className="loginCard reveal">
    <div className="brand"><img className="logo" src="logo.svg" alt="Logo Lockin"/><div><b>Lockin</b><small>HRIS & Absensi</small></div></div>
-   <h1>Selamat datang</h1><p>Masuk untuk mengelola karyawan, absensi GPS + selfie, shift, persetujuan, dan rekap.</p>
+   <h1>Selamat datang</h1><p>Masuk sesuai aksesmu: <b>Super Admin</b> (approval & gaji/pajak), <b>Admin</b> (input data, tanpa gaji/pajak), atau <b>User (Employee)</b> lewat ESS.</p>
    <p><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?'Memeriksa server…':modeLabel}</span></p>
    {apiError&&<div className="banner error">{apiError}</div>}
    <label>Email<input value={loginEmail} onChange={e=>setLoginEmail(e.target.value)}/></label>
    <label>Kata sandi<input type="password" value={loginPw} onChange={e=>setLoginPw(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/></label>
    <button className="primary big" onClick={masuk}>Masuk</button>
    {!server&&<div className="demoRow">
-     <button onClick={()=>setUser({name:'Admin HR',role:'Admin HR',roleKey:'admin'})}>Demo HR</button>
-     <button onClick={()=>setUser({name:'Supervisor Produksi',role:'Supervisor',roleKey:'supervisor'})}>Demo Supervisor</button>
-     <button onClick={()=>setUser({name:'Andi Pratama',role:'Karyawan',roleKey:'karyawan',employeeId:1})}>Demo Karyawan</button>
+     <button onClick={()=>setUser({name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',email:'superadmin@contoh.id'})}>Demo Super Admin</button>
+     <button onClick={()=>setUser({name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',email:'admin@contoh.id'})}>Demo Admin</button>
+     <button onClick={()=>setUser({name:'Andi Pratama',role:ROLE_LABEL.karyawan,roleKey:'karyawan',employeeId:1,email:'karyawan@contoh.id'})}>Demo Karyawan (ESS)</button>
    </div>}
    <small className="muted">{server?'Data bersama dari server — semua HP melihat data yang sama.':'DEMO LOKAL · DATA DUMMY di browser ini saja — deploy VPS untuk data bersama.'}</small>
  </div></div>;
 
- const nav:[View,string,string][]=[['home','home','Beranda'],['profile','user','Profil Karyawan'],['employees','users','Karyawan'],['recruitment','flag','Rekrutmen']];
- const nav2:[View,string,string][]=[['finance','wallet','Keuangan'],['payroll','pay','Penggajian'],['productivity','task','Produktivitas'],['company','building','Perusahaan']];
+ const nav:[View,string,string][]=isKaryawan
+   ?[['home','home','Beranda ESS'],['profile','user','Profil Saya'],['payroll','pay','Slip Gaji Saya']]
+   :[['home','home','Beranda'],['profile','user','Profil Karyawan'],['employees','users','Karyawan'],['recruitment','flag','Rekrutmen']];
+ const nav2:[View,string,string][]=isKaryawan?[]
+   :isAdmin?[['finance','wallet','Keuangan'],['productivity','task','Produktivitas'],['company','building','Perusahaan']]
+   :[['finance','wallet','Keuangan'],['payroll','pay','Penggajian'],['productivity','task','Produktivitas'],['company','building','Perusahaan']];
+ const saya=emps.find(e=>e.id===user.employeeId);
+ const bisaMemutuskan=(r:Req)=>isSuper||(isKaryawan&&r.approverType==='job_position'&&!!saya&&saya.level===r.approverPosition&&r.empId!==user.employeeId);
+ const reqTampil=isKaryawan?reqs.filter(r=>r.empId===user.employeeId||bisaMemutuskan(r)):reqs;
+ const pendingSaya=reqTampil.filter(r=>r.status==='Menunggu'&&(isSuper||bisaMemutuskan(r))).length;
 
  const request=(kind:string)=>setModal({type:'request',kind});
  const submitRequest=async(e:any)=>{e.preventDefault();const f=new FormData(e.currentTarget);
    const payload={empId:Number(f.get('empId')),kind:String(f.get('kind')),date:String(f.get('date')),reason:String(f.get('reason'))};
    if(server){ try{await api('/api/requests',token,{method:'POST',body:JSON.stringify({employee_id:payload.empId,kind:payload.kind,request_date:payload.date,reason:payload.reason})});await muatServer(token)}catch(err){return gagal(err)} }
-   else setReqs([{id:Date.now(),...payload,status:'Menunggu'},...reqs]);
-   setModal(null);say('Pengajuan terkirim, menunggu persetujuan.')};
+   else setReqs([{id:Date.now(),...payload,status:'Menunggu',...ruteUntuk(emps.find(e=>e.id===payload.empId)?.level||'',rute)},...reqs]);
+   setModal(null);say('Pengajuan terkirim — diteruskan ke '+(ruteUntuk(emps.find(e=>e.id===payload.empId)?.level||'',rute).approverType==='job_position'?('jabatan '+ruteUntuk(emps.find(e=>e.id===payload.empId)?.level||'',rute).approverPosition):'Super Admin (default)')+'.')};
  const putuskan=async(r:Req,keputusan:'Disetujui'|'Ditolak')=>{
+   if(!server&&!bisaMemutuskan(r))return say('Pengajuan ini diteruskan ke '+labelApprover(r)+'. Akunmu tidak bisa memutuskannya.');
    if(server){ try{await api(`/api/requests/${r.id}/decide`,token,{method:'POST',body:JSON.stringify({decision:keputusan})});await muatServer(token)}catch(err){return gagal(err)} }
    else setReqs(reqs.map(x=>x.id===r.id?{...x,status:keputusan}:x));
    say(keputusan==='Disetujui'?'Pengajuan disetujui.':'Pengajuan ditolak.')};
  const simpanKaryawan=async(emp:Emp,editId?:number)=>{
    if(server){ try{
-     const body={nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:emp.shift,join_date:emp.join||null};
+     const body={nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:emp.shift,join_date:emp.join||null,leave_balance:emp.leaveBalance};
      if(editId)await api(`/api/employees/${editId}`,token,{method:'PUT',body:JSON.stringify(body)});
      else await api('/api/employees',token,{method:'POST',body:JSON.stringify(body)});
      await muatServer(token);
@@ -154,7 +226,7 @@ export default function App(){
    say('Karyawan dihapus.')};
  const ubahShiftKaryawan=async(emp:Emp,shiftBaru:string)=>{
    if(server){ try{
-     await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify({nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:shiftBaru,join_date:emp.join||null})});
+     await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify({nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:shiftBaru,join_date:emp.join||null,leave_balance:emp.leaveBalance})});
      await muatServer(token);
    }catch(err){return gagal(err)} }
    else setEmps(emps.map(x=>x.id===emp.id?{...x,shift:shiftBaru}:x));
@@ -168,7 +240,7 @@ export default function App(){
    else setShifts(shifts.filter(x=>x.id!==s.id));
    say('Shift '+s.name+' dihapus.')};;
 
- const getGps=()=>{if(!navigator.geolocation)return say('GPS tidak didukung browser ini.');navigator.geolocation.getCurrentPosition(p=>{const d=distM(settings.lat,settings.lng,p.coords.latitude,p.coords.longitude);setGps({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),dist:d});say(d<=settings.radius?'Lokasi di dalam radius kantor.':'Di luar radius — clock tetap bisa, masuk persetujuan supervisor.')},()=>say('Izin lokasi ditolak. Aktifkan GPS lalu coba lagi.'),{enableHighAccuracy:true,timeout:10000})};
+ const getGps=()=>{if(!navigator.geolocation)return say('GPS tidak didukung browser ini.');navigator.geolocation.getCurrentPosition(p=>{const d=distM(settings.lat,settings.lng,p.coords.latitude,p.coords.longitude);setGps({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),dist:d});say(d<=settings.radius?'Lokasi di dalam radius kantor.':'Di luar radius — clock tetap bisa, masuk persetujuan.')},()=>say('Izin lokasi ditolak. Aktifkan GPS lalu coba lagi.'),{enableHighAccuracy:true,timeout:10000})};
  const startCam=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});streamRef.current=s;setCamOn(true);setTimeout(()=>{if(videoRef.current)videoRef.current.srcObject=s},50)}catch{say('Kamera tidak bisa dibuka. Pakai tombol upload foto.')}};
  const stopCam=()=>{streamRef.current?.getTracks().forEach(t=>t.stop());setCamOn(false)};
  const capture=()=>{const v=videoRef.current;if(!v)return;const c=document.createElement('canvas');const w=640;c.width=w;c.height=Math.round(w*v.videoHeight/Math.max(1,v.videoWidth));c.getContext('2d')?.drawImage(v,0,0,c.width,c.height);setSelfie(c.toDataURL('image/jpeg',0.72));stopCam();say('Selfie terambil & terkompres (±80–120 KB).')};
@@ -183,13 +255,13 @@ export default function App(){
      try{
        const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:empId,type,lat:gps?.lat,lng:gps?.lng,selfie})});
        await muatServer(token); setSelfie('');
-       say(`Absen ${type} tercatat pukul ${time} · ${j.status}${j.status==='Di luar radius'?' — menunggu persetujuan supervisor':''}.`);
+       say(`Absen ${type} tercatat pukul ${time} · ${j.status}${j.status==='Di luar radius'?' — menunggu persetujuan':''}.`);
      }catch(err){gagal(err)}
      return;
    }
-   const rec:Att={id:Date.now(),empId:empId||1,date:today(),type,time,lat:gps?.lat,lng:gps?.lng,dist:gps?.dist,status:outside?'Di luar radius':(type==='Masuk'&&time>'07:10'?'Telat':'Tepat waktu'),selfie,note:outside?'Menunggu persetujuan supervisor':'GPS + selfie'};
+   const rec:Att={id:Date.now(),empId:empId||1,date:today(),type,time,lat:gps?.lat,lng:gps?.lng,dist:gps?.dist,status:outside?'Di luar radius':(type==='Masuk'&&time>'07:10'?'Telat':'Tepat waktu'),selfie,note:outside?'Menunggu persetujuan':'GPS + selfie'};
    setAtts([rec,...atts]);
-   if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius (${gps.dist} m)`,status:'Menunggu'},...reqs]);
+   if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius (${gps.dist} m)`,status:'Menunggu',...ruteUntuk(emps.find(e=>e.id===rec.empId)?.level||'',rute)},...reqs]);
    setSelfie('');say(`Absen ${type} tercatat pukul ${time}.`);
  };
 
@@ -204,26 +276,26 @@ export default function App(){
  return <div className="shell">
   <header className="topbar">
     <button className="iconBtn burger" aria-label="Menu" onClick={()=>setDrawer(!drawer)}><Icon n="menu"/></button>
-    <div className="brand"><img className="logo" src="logo.svg" alt="Logo Lockin"/><b>Lockin</b><span className="hris">HRIS ▾</span><span className={'modeTag '+(server?'server':'local')}>{modeLabel}</span></div>
+    <div className="brand"><img className="logo" src="logo.svg" alt="Logo Lockin"/><b>Lockin</b><span className="hris">HRIS ▾</span><span className={'modeTag '+(server?'server':'local')}>{modeLabel}</span><span className={'roleTag '+roleKey}>{user.role}</span></div>
     <div className="topRight">
       <button className="summarize" onClick={()=>go('recap')}><Icon n="sparkle" size={17}/> Ringkas data</button>
       <div className="popWrap"><button className={'iconBtn'+(pop==='plus'?' on':'')} aria-label="Tambah atau buat pengajuan" onClick={()=>setPop(pop==='plus'?'':'plus')}><Icon n="plus"/></button>
         {pop==='plus'&&<div className="popover plusMenu">
-          <small>TAMBAH / BUAT</small>
+          {bisaInput&&<><small>TAMBAH / BUAT</small>
           <button onClick={()=>{setModal({type:'emp'});setPop('')}}><Icon n="users" size={18}/>Karyawan baru</button>
           <button onClick={()=>go('shift')}><Icon n="swap" size={18}/>Pindah karyawan</button>
-          <div className="plusSep"/><small>PENGAJUAN</small>
+          <div className="plusSep"/></>}<small>PENGAJUAN</small>
           <button onClick={()=>request('Cuti')}><Icon n="calendar" size={18}/>Cuti</button>
           <button onClick={()=>{setPop('');go('attendance')}}><Icon n="clock" size={18}/>Absensi</button>
           <button onClick={()=>request('Lembur')}><Icon n="chart" size={18}/>Lembur</button>
-          <button onClick={()=>go('shift')}><Icon n="swap" size={18}/>Ganti shift</button>
+          <button onClick={()=>isKaryawan?request('Izin'):go('shift')}><Icon n="swap" size={18}/>Ganti shift</button>
         </div>}</div>
-      <div className="popWrap"><button className={'iconBtn'+(pop==='search'?' on':'')} aria-label="Cari" onClick={()=>setPop(pop==='search'?'':'search')}><Icon n="search"/></button>
-        {pop==='search'&&<div className="popover wide searchPop"><input autoFocus placeholder="Cari karyawan…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')go('employees')}}/><button onClick={()=>go('employees')}><Icon n="search" size={17}/>Cari karyawan</button></div>}</div>
-      <button className={'iconBtn'+(view==='inbox'?' on':'')} aria-label="Pesan dan notifikasi" onClick={()=>go('inbox')}><Icon n="bell"/>{pending>0&&<em>{pending}</em>}</button>
+      {!isKaryawan&&<div className="popWrap"><button className={'iconBtn'+(pop==='search'?' on':'')} aria-label="Cari" onClick={()=>setPop(pop==='search'?'':'search')}><Icon n="search"/></button>
+        {pop==='search'&&<div className="popover wide searchPop"><input autoFocus placeholder="Cari karyawan…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')go('employees')}}/><button onClick={()=>go('employees')}><Icon n="search" size={17}/>Cari karyawan</button></div>}</div>}
+      <button className={'iconBtn'+(view==='inbox'?' on':'')} aria-label="Pesan dan notifikasi" onClick={()=>go('inbox')}><Icon n="bell"/>{(isKaryawan?pendingSaya:pending)>0&&<em>{isKaryawan?pendingSaya:pending}</em>}</button>
       <div className="popWrap"><button className={'iconBtn gridBtn'+(pop==='apps'?' on':'')} aria-label="Ganti aplikasi" onClick={()=>setPop(pop==='apps'?'':'apps')}><Icon n="grid" size={21}/></button>
-        {pop==='apps'&&<div className="popover appsMenu"><button onClick={()=>go('home')}><Icon n="home" size={18}/>HRIS</button><button onClick={()=>go('attendance')}><Icon n="clock" size={18}/>Absensi</button><button onClick={()=>go('payroll')}><Icon n="pay" size={18}/>Penggajian</button><button onClick={()=>go('apps')}><Icon n="apps" size={18}/>Semua aplikasi</button></div>}</div>
-      <div className="popWrap"><button className={'userChip'+(pop==='user'?' on':'')} onClick={()=>setPop(pop==='user'?'':'user')}><span className="avatar">{initials(user.name)}</span><span className="userText"><b>{user.name}</b><small>{settings.company}</small></span></button>
+        {pop==='apps'&&<div className="popover appsMenu"><button onClick={()=>go('home')}><Icon n="home" size={18}/>HRIS</button><button onClick={()=>go('attendance')}><Icon n="clock" size={18}/>Absensi</button>{!isAdmin&&<button onClick={()=>go('payroll')}><Icon n="pay" size={18}/>{isKaryawan?'Slip Gaji Saya':'Penggajian'}</button>}<button onClick={()=>go('apps')}><Icon n="apps" size={18}/>Semua aplikasi</button></div>}</div>
+      <div className="popWrap"><button className={'userChip'+(pop==='user'?' on':'')} onClick={()=>setPop(pop==='user'?'':'user')}><Avatar user={user}/><span className="userText"><b>{user.name}</b><small>{settings.company}</small></span></button>
         {pop==='user'&&<div className="accountPanel">
           {!hideZeerp&&<div className="zeerpPromo">
             <div className="zeerpArt" aria-hidden="true"><div className="zeerpGlow"/><div className="zeerpScene"><div className="zeerpDash"><div className="zdHead"><span className="zdLogo">Z</span><b>zeerp</b><em>LIVE EFF</em></div><div className="zdEff"><span>Produksi Per Jam</span><b>86%</b></div><div className="zdBars"><i style={{height:'38%'}}/><i style={{height:'55%'}}/><i style={{height:'46%'}}/><i style={{height:'72%'}}/><i style={{height:'64%'}}/><i style={{height:'88%'}}/><i style={{height:'100%'}}/></div><div className="zdRows"><span>PPIC · Order berjalan</span><b>12</b></div><div className="zdRows"><span>Inventori fabric</span><b>aman</b></div></div><div className="zeerpCard zc1"><Icon n="chart" size={16}/><span>Dashboard</span></div><div className="zeerpCard zc2"><Icon n="apps" size={16}/><span>Inventori</span></div><div className="zeerpCard zc3"><Icon n="clock" size={16}/><span>PPIC</span></div></div><div className="zeerpBase"/></div>
@@ -231,17 +303,17 @@ export default function App(){
             <p>Atasi tantangan pengelolaan produksi, inventori, dan operasional pabrik dengan sistem ERP yang terhubung langsung dengan data karyawan di Lockin.</p>
             <button className="link" onClick={()=>say('zeerp: ERP garment untuk produksi, inventori, PPIC, dan laporan operasional.')}>Lihat selengkapnya</button>
             <div className="zeerpFoot"><label className="check"><input type="checkbox" onChange={e=>{if(e.target.checked){setHideZeerp(true);say('Promo zeerp disembunyikan untuk sesi ini.')}}}/> Jangan tampilkan lagi</label>
-            <button className="primary" onClick={()=>say('Jadwal diskusi zeerp dicatat (demo). Tim akan menghubungi Admin HR.')}>Jadwalkan diskusi</button></div>
+            <button className="primary" onClick={()=>say('Jadwal diskusi zeerp dicatat (demo). Tim akan menghubungi Super Admin.')}>Jadwalkan diskusi</button></div>
           </div>}
           <div className="accountMenu">
-            <div className="accountHead"><span className="avatar lg">{initials(user.name)}</span><b>{user.name}</b><small>{settings.company}</small></div>
-            <button onClick={()=>go('settings')}><Icon n="gear" size={18}/>Pengaturan akun</button>
+            <div className="accountHead"><Avatar user={user} cls="lg"/><b>{user.name}</b><small>{settings.company}</small></div>
+            <button onClick={()=>go('account')}><Icon n="gear" size={18}/>Pengaturan akun</button>
             <button onClick={()=>go('company')}><Icon n="building" size={18}/>Info perusahaan</button>
             <div className="plusSep"/>
             <button onClick={()=>say('Permintaan kontak PIC terkirim (demo).')}><Icon n="users" size={18}/>Minta kontak PIC</button>
             <button onClick={()=>say('Pusat bantuan Lockin (demo): panduan absensi, shift, dan persetujuan.')}><Icon n="help" size={18}/>Pusat bantuan<em className="newTag">Baru</em><span className="ext"><Icon n="external" size={15}/></span></button>
             <button onClick={()=>say('Yang baru: panel akun, kotak pesan, dan menu tambah yang lebih rapi.')}><Icon n="sparkle" size={18}/>Yang baru<span className="ext"><Icon n="external" size={15}/></span></button>
-            <button onClick={()=>say('Bantuan: hubungi Admin HR perusahaan untuk kendala akun dan absensi.')}><Icon n="help" size={18}/>Bantuan</button>
+            <button onClick={()=>say('Bantuan: hubungi Admin perusahaan untuk kendala akun dan absensi.')}><Icon n="help" size={18}/>Bantuan</button>
             <button onClick={keluar}><Icon n="logout" size={18}/>Keluar</button>
             <div className="accountLegal"><button onClick={()=>say('Kebijakan privasi Lockin (demo).')}>Privasi</button><button onClick={()=>say('Syarat penggunaan Lockin (demo).')}>Syarat</button><button onClick={()=>say('Tentang akun Lockin (demo).')}>Tentang Akun Lockin</button><small>Lockin © 2026 · DEMO · DATA DUMMY</small></div>
           </div>
@@ -253,23 +325,47 @@ export default function App(){
     {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}{(v==='employees'||v==='recruitment')&&<i><Icon n="chevR" size={15}/></i>}</button>)}
     <button className={['attendance','shift','approval','recap'].includes(view)?'active':''} onClick={()=>setTimeOpen(!timeOpen)}><span><Icon n="clock" size={19}/></span>Waktu<i><Icon n={timeOpen?'chevD':'chevR'} size={15}/></i></button>
     {timeOpen&&<div className="subNav">
-    {([['attendance','clock','Absensi'],['shift','calendar','Shift & Jadwal'],['approval','check','Persetujuan'],['recap','report','Rekap']] as [View,string,string][]).map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{label}{v==='approval'&&pending>0&&<em className="badge">{pending}</em>}</button>)}
+    {(isKaryawan?[['attendance','clock','Absensi Saya'],['approval','check','Pengajuan Saya'],['recap','report','Rekap Saya']] as [View,string,string][]:[['attendance','clock','Absensi'],['shift','calendar','Shift & Jadwal'],['approval','check','Persetujuan'],['recap','report','Rekap']] as [View,string,string][]).map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{label}{v==='approval'&&(isKaryawan?pendingSaya:pending)>0&&<em className="badge">{isKaryawan?pendingSaya:pending}</em>}</button>)}
     </div>}
     {nav2.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}<i><Icon n="chevR" size={15}/></i></button>)}
-    <div className="sideSep"/>
+    {!isKaryawan&&<><div className="sideSep"/>
     <button className={view==='apps'?'active':''} onClick={()=>go('apps')}><span><Icon n="apps" size={19}/></span>Aplikasi<i><Icon n="chevR" size={15}/></i></button>
     <button className={view==='integrations'?'active':''} onClick={()=>go('integrations')}><span><Icon n="link" size={19}/></span>Integrasi</button>
     <div className="sideSep"/>
-    <button className={view==='settings'?'active':''} onClick={()=>go('settings')}><span><Icon n="gear" size={19}/></span>Pengaturan</button>
-    <div className="sideFoot">{server?modeLabel+' · data bersama':<>DEMO LOKAL · DATA DUMMY<br/>Produksi: VPS + PostgreSQL</>}</div>
+    <button className={view==='settings'?'active':''} onClick={()=>go('settings')}><span><Icon n="gear" size={19}/></span>Pengaturan</button></>}
+    <div className="sideFoot"><b>{user.role}</b><br/>{isSuper?'Approval default + gaji/pajak':isAdmin?'Input data · tanpa gaji/pajak':'ESS · data sendiri'}{server?' · '+modeLabel:<> · DEMO LOKAL</>}</div>
   </aside>
   {drawer&&<div className="scrim" onClick={()=>setDrawer(false)}/>}
 
   <main className="main" key={view}>
   {apiError&&<div className="banner error">⚠ {apiError}<button onClick={()=>setApiError('')}>Tutup</button></div>}
-  {view==='home'&&<>
-    <div className="banner info reveal">ⓘ Kuota karyawan demo hampir penuh. <button onClick={()=>go('settings')}>Tambah kuota</button><span>×</span></div>
-    <div className="banner warn reveal">⚠ Ada {pending} pengajuan yang perlu diproses. <button onClick={()=>go('approval')}>Lihat</button></div>
+  {view==='home'&&isKaryawan&&<>
+    <section className="card heroCard reveal"><div>
+      <h1>Halo, {user.name.split(' ')[0]}!</h1>
+      <p className="muted">ESS (Employee Self Service) · {saya?`${saya.dept} · ${saya.level} · Shift ${saya.shift}`:settings.company} · {new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}</p>
+      <small className="label">Pintasan ESS</small><div className="row wrap">
+        <button className="pill" onClick={()=>go('attendance')}>Absen masuk/pulang</button>
+        <button className="pill" onClick={()=>request('Cuti')}>Ajukan cuti</button>
+        <button className="pill" onClick={()=>request('Lembur')}>Ajukan lembur</button>
+        <button className="pill" onClick={()=>go('payroll')}>Slip gaji saya</button>
+      </div></div>
+      <div className="essStats">
+        <div className="stat"><b>{saya?.leaveBalance??12} hari</b><span>Sisa saldo cuti</span></div>
+        <div className="stat"><b>{reqs.filter(r=>r.empId===user.employeeId&&r.status==='Menunggu').length}</b><span>Pengajuan saya menunggu</span></div>
+        <div className="stat"><b>{pendingSaya}</b><span>Menunggu persetujuan saya{saya?` (${saya.level})`:''}</span></div>
+      </div>
+    </section>
+    <section className="card reveal"><h3>Pengajuan saya</h3>
+      {reqs.filter(r=>r.empId===user.employeeId).length===0?<p className="emptyNote">Belum ada pengajuan. Ajukan cuti/lembur dari pintasan di atas — diteruskan ke Super Admin, kecuali ada jalur approval berdasarkan jabatanmu.</p>
+      :<div className="tableWrap"><table><thead><tr><th>Jenis</th><th>Tanggal</th><th>Diteruskan ke</th><th>Status</th></tr></thead><tbody>
+      {reqs.filter(r=>r.empId===user.employeeId).map(r=><tr key={r.id}><td>{r.kind}</td><td>{r.date}</td><td>{labelApprover(r)}</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td></tr>)}
+      </tbody></table></div>}
+      <div className="row wrap"><button className="primary" onClick={()=>go('approval')}>Lihat pengajuan & persetujuan</button><button onClick={()=>go('recap')}>Rekap saya</button><button onClick={()=>go('profile')}>Profil saya</button></div>
+    </section>
+  </>}
+  {view==='home'&&!isKaryawan&&<>
+    <div className="banner info reveal">ⓘ Kuota karyawan <b>Unlimited</b> — {totalEmp} karyawan terdaftar, tanpa batas kuota. <button onClick={()=>go('company')}>Info perusahaan</button><span>×</span></div>
+    <div className="banner warn reveal">⚠ Ada {pending} pengajuan menunggu{isAdmin?' — keputusan oleh Super Admin / jabatan yang ditunjuk jalur approval (Admin input data saja)':' persetujuan'}. <button onClick={()=>go('approval')}>Lihat</button></div>
     <section className="card heroCard reveal">
       <div><h1>Selamat siang, {user.name.split(' ')[0]}!</h1><p className="muted">{new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · {present} hadir hari ini · {late} telat</p>
       <small className="label">Pintasan</small><div className="row">
@@ -324,7 +420,7 @@ export default function App(){
   </>}
 
   {view==='attendance'&&<>
-    <h1 className="pageTitle">Absensi</h1><p className="muted">Absen masuk/pulang dengan GPS + selfie. Di luar radius tetap tercatat, lalu masuk persetujuan supervisor (bukan penolakan otomatis).</p>
+    <h1 className="pageTitle">Absensi</h1><p className="muted">Absen masuk/pulang dengan GPS + selfie. Di luar radius tetap tercatat, lalu diteruskan ke Super Admin — kecuali ada jalur approval berdasarkan jabatanmu (bukan penolakan otomatis).</p>
     <div className="grid2">
       <section className="card reveal"><h3>Absen Masuk / Pulang — {user.name}</h3>
         <div className="camBox">{camOn?<video ref={videoRef} autoPlay playsInline muted/>:selfie?<img src={selfie} alt="Selfie"/>:<div className="camEmpty">📷<span>Selfie belum diambil</span></div>}</div>
@@ -336,17 +432,19 @@ export default function App(){
         <p className="muted">{gps?`Lokasi ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} · akurasi ±${gps.acc} m · jarak kantor ${gps.dist} m (radius ${settings.radius} m)`:'Lokasi belum diambil.'}</p>
         <div className="row"><button className="primary big" onClick={()=>clock('Masuk')}>Absen Masuk</button><button className="big" onClick={()=>clock('Pulang')}>Absen Pulang</button></div>
       </section>
-      <section className="card reveal"><h3>Ringkasan hari ini</h3>
+      <section className="card reveal"><h3>{isKaryawan?'Absensi saya hari ini':'Ringkasan hari ini'}</h3>
         <div className="grid2 mini"><div className="stat"><b>{present}</b><span>Hadir</span></div><div className="stat"><b>{late}</b><span>Telat</span></div><div className="stat"><b>{pending}</b><span>Menunggu persetujuan</span></div><div className="stat"><b>{emps.length-present}</b><span>Belum absen masuk</span></div></div>
         <button className="primary" onClick={()=>go('recap')}>Lihat rekap</button>
+        <h3 className="appsTitle">Peta radius GPS kantor</h3>
+        <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={260}/>
       </section>
     </div>
     <section className="card reveal"><h3>Riwayat absensi</h3><div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Tanggal</th><th>Tipe</th><th>Jam</th><th>Jarak</th><th>Status</th><th>Selfie</th></tr></thead>
-      <tbody>{atts.slice(0,30).map(a=><tr key={a.id}><td>{empName(a.empId)}</td><td>{a.date}</td><td>{a.type}</td><td>{a.time}</td><td>{a.dist??'-'} m</td><td><span className={'tag '+(a.status==='Tepat waktu'?'ok':'warnTag')}>{a.status}</span></td><td>{a.selfie?<img className="thumb" src={a.selfie}/>:<span className="muted">✓</span>}</td></tr>)}</tbody></table></div></section>
+      <tbody>{(isKaryawan?atts.filter(a=>a.empId===user.employeeId):atts).slice(0,30).map(a=><tr key={a.id}><td>{empName(a.empId)}</td><td>{a.date}</td><td>{a.type}</td><td>{a.time}</td><td>{a.dist??'-'} m</td><td><span className={'tag '+(a.status==='Tepat waktu'?'ok':'warnTag')}>{a.status}</span></td><td>{a.selfie?<img className="thumb" src={a.selfie}/>:<span className="muted">✓</span>}</td></tr>)}</tbody></table></div></section>
   </>}
 
 
-  {view==='inbox'&&(()=>{const cats=['Kotak Masuk','Lembur','Cuti','Pembuat Laporan','Delegasi','Ganti Shift','Absensi','Ganti Data','Penggantian Biaya','Tambah Karyawan','Pindah Karyawan','MPP','Tujuan','Ulasan','Formulir','Lembar Waktu','Tugas','Penggajian','Pengingat','Terkirim'];
+  {view==='inbox'&&(()=>{const cats=['Kotak Masuk','Lembur','Cuti','Pembuat Laporan','Delegasi','Ganti Shift','Absensi','Ganti Data','Penggantian Biaya','Tambah Karyawan','Pindah Karyawan','MPP','Tujuan','Ulasan','Formulir','Lembar Waktu','Tugas',...(isAdmin?[]:['Penggajian']),'Pengingat','Terkirim'];
     const msgs=[
       {id:1,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'Hari ini',isNew:true},
       {id:2,cat:'Penggajian',from:'LOCKIN',title:'Unduh Laporan Detail Gaji XLS',when:'Hari ini',isNew:true},
@@ -358,7 +456,7 @@ export default function App(){
       {id:8,cat:'Karyawan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'17-12-2026'},
       {id:9,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'11-12-2026'},
       ...reqs.map((r,i)=>({id:100+r.id,cat:r.kind==='Lembur'?'Lembur':r.kind==='Cuti'?'Cuti':'Absensi',from:empName(r.empId),title:'Pengajuan '+r.kind+' — '+r.status,when:r.date,isNew:r.status==='Menunggu'}))];
-    const visible=msgs.filter(m=>!inboxGone.includes(m.id)&&(inboxCat==='Kotak Masuk'||m.cat===inboxCat)&&(m.from+m.title).toLowerCase().includes(inboxQ.toLowerCase()));
+    const visible=msgs.filter(m=>!(isAdmin&&m.cat==='Penggajian')).filter(m=>!inboxGone.includes(m.id)&&(inboxCat==='Kotak Masuk'||m.cat===inboxCat)&&(m.from+m.title).toLowerCase().includes(inboxQ.toLowerCase()));
     const perPage=8;const pages=Math.max(1,Math.ceil(visible.length/perPage));const page=Math.min(inboxPage,pages);
     const rows=visible.slice((page-1)*perPage,page*perPage);
     const unread=msgs.filter(m=>m.isNew&&!inboxRead.includes(m.id)&&!inboxGone.includes(m.id)).length;
@@ -388,86 +486,225 @@ export default function App(){
             <div className="inboxPager"><button disabled={page<=1} onClick={()=>setInboxPage(page-1)}>«</button>
               {Array.from({length:pages},(_,i)=>i+1).map(n=><button key={n} className={n===page?'on':''} onClick={()=>setInboxPage(n)}>{n}</button>)}
               <button disabled={page>=pages} onClick={()=>setInboxPage(page+1)}>»</button></div>
-            <p className="inboxNote"><Icon n="help" size={15}/> Kamu hanya bisa mengakses data 2 tahun terakhir. Untuk data lebih lama, hubungi Admin HR perusahaan. · DEMO · DATA DUMMY</p>
+            <p className="inboxNote"><Icon n="help" size={15}/> Kamu hanya bisa mengakses data 2 tahun terakhir. Untuk data lebih lama, hubungi Admin perusahaan. · DEMO · DATA DUMMY</p>
           </div>
         </div>
       </section>
     </div>})()}
 
-  {view==='employees'&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} exportCsv={exportCsv}/>}
-  {view==='shift'&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}>＋ Tambah shift</button></div>
+  {view==='employees'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Data semua karyawan hanya untuk Super Admin/Admin. Sebagai User (Employee), data dirimu ada di Profil Saya (ESS).</p><button className="primary" onClick={()=>go('profile')}>Ke Profil Saya</button></section>}
+  {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} exportCsv={exportCsv}/>}
+  {view==='shift'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Shift Saya</h1><p className="muted">{saya?`Shift ${saya.shift} · ${saya.dept} · ${saya.level}`:'Shift belum terhubung.'} Perubahan jadwal diajukan lewat pengajuan, diatur Admin/Super Admin.</p><button className="primary" onClick={()=>request('Izin')}>Ajukan perubahan</button></section>}
+  {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}>＋ Tambah shift</button></div>
     <div className="grid4">{shifts.map(s=><div className="shiftCard" key={s.id}><b>{s.name}</b><span>{s.start} – {s.end}</span><small>Toleransi telat {s.grace} menit</small><button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button></div>)}</div>
     <h3>Jadwal hari ini</h3><div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Departemen</th><th>Shift</th></tr></thead><tbody>
     {emps.slice(0,24).map(e=><tr key={e.id}><td>{e.name}</td><td>{e.dept}</td><td><select value={e.shift} onChange={ev=>ubahShiftKaryawan(e,ev.target.value)}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</select></td></tr>)}
     </tbody></table></div></section>}
 
-  {view==='approval'&&<section className="card reveal"><h1 className="pageTitle">Persetujuan</h1><p className="muted">Cuti, lembur, sakit, koreksi absensi & absensi luar radius.</p>
-    <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Jenis</th><th>Tanggal</th><th>Alasan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
-    {reqs.map(r=><tr key={r.id}><td>{empName(r.empId)}</td><td>{r.kind}</td><td>{r.date}</td><td>{r.reason}</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td>
-    <td>{r.status==='Menunggu'?<span className="row"><button className="primary small" onClick={()=>putuskan(r,'Disetujui')}>Setujui</button><button className="small" onClick={()=>putuskan(r,'Ditolak')}>Tolak</button></span>:'-'}</td></tr>)}
-    </tbody></table></div></section>}
+  {view==='approval'&&<section className="card reveal"><h1 className="pageTitle">{isKaryawan?'Pengajuan & Persetujuan Saya':'Persetujuan'}</h1>
+    <p className="muted">{isSuper?'Kamu Super Admin: semua pengajuan diteruskan ke kamu secara default, kecuali jalur approval berdasarkan job position — kamu tetap bisa memutuskan semuanya.'
+      :isAdmin?'Admin menginput & memantau data. Keputusan persetujuan oleh Super Admin, kecuali jalur approval berdasarkan job position pemohon.'
+      :'Pengajuanmu diteruskan ke Super Admin, kecuali ada jalur approval berdasarkan jabatanmu. Kamu hanya bisa memutuskan pengajuan yang diteruskan ke jabatanmu.'}</p>
+    <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Jenis</th><th>Tanggal</th><th>Alasan</th><th>Diteruskan ke</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+    {reqTampil.map(r=><tr key={r.id}><td>{empName(r.empId)}{r.empId===user.employeeId?' (saya)':''}</td><td>{r.kind}</td><td>{r.date}</td><td>{r.reason}</td><td><span className="tag">{labelApprover(r)}</span></td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td>
+    <td>{r.status==='Menunggu'?(bisaMemutuskan(r)?<span className="row"><button className="primary small" onClick={()=>putuskan(r,'Disetujui')}>Setujui</button><button className="small" onClick={()=>putuskan(r,'Ditolak')}>Tolak</button></span>:<span className="muted">Menunggu {labelApprover(r)}</span>):'-'}</td></tr>)}
+    </tbody></table></div>
+    {reqTampil.length===0&&<p className="emptyNote">Belum ada pengajuan.</p>}</section>}
 
-  {view==='recap'&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Rekap Kehadiran</h1><p className="muted">Periode bulan berjalan{server?' · dari server':' · data dummy'}</p></div>
+  {view==='recap'&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Rekap Saya':'Rekap Kehadiran'}</h1><p className="muted">Periode bulan berjalan{server?' · dari server':' · data dummy'}</p></div>
     <div className="row"><button onClick={()=>window.print()}>Cetak</button><button className="primary" onClick={()=>exportCsv('rekap-lockin.csv',[['NIK','Nama','Departemen','Hadir','Telat','Izin','Sakit','Alpha','Lembur (jam)'],...recapRows.map(r=>[r.e.nik,r.e.name,r.e.dept,String(r.hadir),String(r.telat),String(r.izin),String(r.sakit),String(r.alpha),String(r.lembur)])])}>Ekspor Excel (CSV)</button></div></div>
     <div className="tableWrap"><table><thead><tr><th>NIK</th><th>Nama</th><th>Departemen</th><th>Hadir</th><th>Telat</th><th>Izin</th><th>Sakit</th><th>Alpha</th><th>Lembur</th></tr></thead><tbody>
-    {recapRows.map(r=><tr key={r.e.id}><td>{r.e.nik}</td><td>{r.e.name}</td><td>{r.e.dept}</td><td>{r.hadir}</td><td>{r.telat}</td><td>{r.izin}</td><td>{r.sakit}</td><td>{r.alpha}</td><td>{r.lembur} jam</td></tr>)}
+    {(isKaryawan?recapRows.filter(r=>r.e.id===user.employeeId):recapRows).map(r=><tr key={r.e.id}><td>{r.e.nik}</td><td>{r.e.name}</td><td>{r.e.dept}</td><td>{r.hadir}</td><td>{r.telat}</td><td>{r.izin}</td><td>{r.sakit}</td><td>{r.alpha}</td><td>{r.lembur} jam</td></tr>)}
     </tbody></table></div></section>}
 
-  {view==='profile'&&<section className="card reveal"><h1 className="pageTitle">Profil Karyawan</h1><div className="profileHead"><span className="avatar xl">{initials(user.name)}</span><div><h2>{user.name}</h2><p className="muted">{user.role} · {settings.company}</p></div></div>
-    <div className="grid3">{[['NIK','EMP-1001'],['Departemen','HR & GA'],['Shift','Kantor 08:00–17:00'],['Sisa cuti','9 hari'],['Sakit surat dokter','3 hari'],['Status','Tetap']].map(([k,v])=><div className="stat" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
-    <div className="row"><button className="primary" onClick={()=>go('attendance')}>Absensi saya</button><button onClick={()=>request('Cuti')}>Ajukan cuti</button></div></section>}
+  {view==='profile'&&<section className="card reveal"><h1 className="pageTitle">{isKaryawan?'Profil Saya (ESS)':'Profil Karyawan'}</h1><div className="profileHead"><Avatar user={user} cls="xl"/><div><h2>{user.name}</h2><p className="muted">{user.role} · {settings.company}</p></div></div>
+    <div className="grid3">{[[ 'NIK',saya?.nik||'-'],['Departemen',saya?.dept||'HR & GA'],['Jabatan',saya?.level||user.role],['Shift',saya?.shift||'Kantor'],['Sisa saldo cuti',(saya?.leaveBalance??12)+' hari'],['Status',saya?.status||'Tetap']].map(([k,v])=><div className="stat" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
+    <p className="muted">{isSuper?'Akses tertinggi: approval default semua pengajuan, gaji & pajak, pengaturan perusahaan, dan jalur approval.'
+      :isAdmin?'Akses Admin: input karyawan baru, saldo cuti, absensi & jadwal. Informasi gaji dan pajak tidak ditampilkan untuk Admin.'
+      :'Akses User (Employee) + ESS: absensi, pengajuan, rekap, profil, dan slip gaji sendiri.'}</p>
+    <div className="row wrap"><button className="primary" onClick={()=>go('attendance')}>Absensi saya</button><button onClick={()=>request('Cuti')}>Ajukan cuti</button>{!isAdmin&&<button onClick={()=>go('payroll')}>{isKaryawan?'Slip gaji saya':'Penggajian'}</button>}</div></section>}
 
-  {view==='payroll'&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Penggajian</h1><p className="muted">Simulasi dari rekap — nominal dummy, bukan gaji asli.</p></div>
-    <button className="primary" onClick={()=>exportCsv('penggajian-dummy.csv',[['Nama','Hadir','Lembur','Estimasi'],...recapRows.map(r=>[r.e.name,String(r.hadir),String(r.lembur),String(4500000+r.lembur*25000-r.alpha*150000)])])}>Ekspor CSV</button></div>
-    <div className="tableWrap"><table><thead><tr><th>Nama</th><th>Hadir</th><th>Lembur</th><th>Potongan alpha</th><th>Estimasi gaji bersih</th></tr></thead><tbody>
-    {recapRows.slice(0,15).map(r=><tr key={r.e.id}><td>{r.e.name}</td><td>{r.hadir}</td><td>{r.lembur} jam</td><td>Rp{(r.alpha*150000).toLocaleString('id-ID')}</td><td>Rp{(4500000+r.lembur*25000-r.alpha*150000).toLocaleString('id-ID')}</td></tr>)}
-    </tbody></table></div></section>}
+  {view==='payroll'&&isAdmin&&<section className="card reveal lockCard"><div className="lockIcon"><Icon n="eye" size={30}/></div>
+    <h1 className="pageTitle">Gaji & Pajak Khusus Super Admin</h1>
+    <p className="muted">Akses Admin sama seperti Super Admin untuk input data — karyawan baru, saldo cuti, absensi, jadwal — <b>kecuali informasi gaji dan pajak</b>. Nominal, potongan, dan PPh tidak ditampilkan untuk akun Admin.</p>
+    <div className="row wrap"><button className="primary" onClick={()=>go('employees')}>Input data karyawan</button><button onClick={()=>go('recap')}>Lihat rekap kehadiran</button></div></section>}
+  {view==='payroll'&&!isAdmin&&(()=>{const rows=server&&payrollApi?payrollApi.map((r:any)=>({id:r.employee_id,name:r.name,hadir:'-',lembur:r.lembur,potongan:r.potongan,pajak:r.pajak,bersih:r.gaji_bersih}))
+      :recapRows.filter(r=>!isKaryawan||r.e.id===user.employeeId).slice(0,15).map(r=>{const bruto=4500000+r.lembur*25000-r.alpha*150000;const pajak=Math.round(bruto*0.05);return{id:r.e.id,name:r.e.name,hadir:r.hadir,lembur:r.lembur*25000,potongan:r.alpha*150000,pajak,bersih:bruto-pajak}});
+    return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Simulasi dummy — nominal & PPh 21 bukan hitungan resmi.</p></div>
+    <button className="primary" onClick={()=>exportCsv('penggajian-dummy.csv',[['Nama','Lembur','Potongan','Pajak (PPh 21 simulasi)','Gaji bersih'],...rows.map((r:any)=>[r.name,String(r.lembur),String(r.potongan),String(r.pajak),String(r.bersih)])])}>Ekspor CSV</button></div>
+    <div className="tableWrap"><table><thead><tr><th>Nama</th><th>Hadir</th><th>Lembur</th><th>Potongan</th><th>Pajak (simulasi)</th><th>Gaji bersih</th></tr></thead><tbody>
+    {rows.map((r:any)=><tr key={r.id}><td>{r.name}</td><td>{r.hadir}</td><td>Rp{Number(r.lembur).toLocaleString('id-ID')}</td><td>Rp{Number(r.potongan).toLocaleString('id-ID')}</td><td>Rp{Number(r.pajak).toLocaleString('id-ID')}</td><td><b>Rp{Number(r.bersih).toLocaleString('id-ID')}</b></td></tr>)}
+    </tbody></table></div></section>})()}
 
-  {(['recruitment','finance','productivity','company','apps','integrations'] as View[]).includes(view)&&<section className="card reveal">
-    <h1 className="pageTitle">{{recruitment:'Rekrutmen',finance:'Keuangan',productivity:'Produktivitas',company:'Perusahaan',apps:'Aplikasi',integrations:'Integrasi'}[view as string]}</h1>
+  {(['recruitment','finance','productivity','apps','integrations'] as View[]).includes(view)&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Di Luar Akses ESS</h1><p className="muted">Menu ini untuk Super Admin/Admin. Sebagai User (Employee), gunakan Beranda ESS, Absensi Saya, Pengajuan Saya, Rekap Saya, dan Slip Gaji Saya.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>}
+  {(['recruitment','finance','productivity','apps','integrations'] as View[]).includes(view)&&!isKaryawan&&<section className="card reveal">
+    <h1 className="pageTitle">{{recruitment:'Rekrutmen',finance:'Keuangan',productivity:'Produktivitas',apps:'Aplikasi',integrations:'Integrasi'}[view as string]}</h1>
     <p className="muted">{view==='recruitment'?'Lowongan & pipeline kandidat.':view==='finance'?'Klaim, reimbursement, dan kasbon karyawan.':view==='productivity'?'Tugas, formulir, dan penilaian kinerja.':view==='apps'?'Formulir, pembelajaran, analitik, dan pasar aplikasi.':view==='integrations'?'Hubungkan Lockin dengan sistem perusahaan lain.':'Struktur perusahaan dan unit kerja.'}</p>
     <div className="grid3">{[['Total karyawan',String(totalEmp)],['Departemen',String(server?new Set(emps.map(e=>e.dept)).size:8)],['Menunggu persetujuan',String(pending)]].map(([k,v])=><div className="stat" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
     <div className="row wrap"><button className="primary" onClick={()=>say('Formulir dibuka (demo).')}>Buat baru</button><button onClick={()=>go('employees')}>Lihat karyawan</button><button onClick={()=>go('recap')}>Lihat rekap</button></div>
   </section>}
 
+  {view==='account'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan Akun</h1>
+    <div className="accountGrid">
+      <div className="accountCol">
+        <h3>Foto profil</h3>
+        <div className="profileHead"><Avatar user={user} cls="xl"/><div><b>{user.name}</b><p className="muted">{user.role}<br/>{user.email||'—'}</p></div></div>
+        <div className="row wrap">
+          <label className="fileBtn primaryFile">Unggah foto profil<input type="file" accept="image/*" hidden onChange={e=>{const f=e.target.files?.[0];if(f)kompresFoto(f,256,d=>simpanFotoProfil(d))}}/></label>
+          {user.photo&&<button className="danger" onClick={()=>simpanFotoProfil('')}>Hapus foto</button>}
+        </div>
+        <p className="muted">Foto dipotong persegi & dikompres otomatis. Tampil di bilah atas, panel akun, dan profil.</p>
+        <h3 className="appsTitle">Data akun</h3>
+        <form className="formGrid" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const name=String(f.get('name')).trim();if(!name)return say('Nama wajib diisi.');
+          if(server){try{await api('/api/auth/profile',token,{method:'PUT',body:JSON.stringify({name})})}catch(err){return gagal(err)}}
+          setUser({...user,name});say('Nama akun tersimpan.');}}>
+          <label>Nama<input name="name" defaultValue={user.name} required/></label>
+          <label>Email<input value={user.email||''} disabled/></label>
+          <label>Akses<input value={user.role} disabled/></label>
+          {saya&&<label>Jabatan · Departemen<input value={`${saya.level} · ${saya.dept}`} disabled/></label>}
+          <button className="primary">Simpan data akun</button>
+        </form>
+      </div>
+      <div className="accountCol">
+        <h3>Kata sandi</h3>
+        <div className="kv"><span>Kata sandi saat ini</span><b>••••••••</b></div>
+        <div className="kv"><span>Terakhir diubah</span><b>{user.passwordChangedAt?new Date(user.passwordChangedAt).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'Belum pernah (demo)'}</b></div>
+        <form className="formGrid" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
+          const saatIni=String(f.get('saatIni')),baru=String(f.get('baru')),konfirmasi=String(f.get('konfirmasi'));
+          if(baru.length<8)return say('Kata sandi baru minimal 8 karakter.');
+          if(baru!==konfirmasi)return say('Konfirmasi kata sandi baru tidak sama.');
+          if(server){try{const j=await api('/api/auth/change-password',token,{method:'POST',body:JSON.stringify({current_password:saatIni,new_password:baru})});
+            setUser({...user,passwordChangedAt:j.password_changed_at});}catch(err){return gagal(err)}}
+          else{const tersimpan=localStorage.getItem('lockin-demo-pw')||'demo123';
+            if(saatIni!==tersimpan)return say('Kata sandi saat ini salah. (Demo lokal: demo123)');
+            localStorage.setItem('lockin-demo-pw',baru);setUser({...user,passwordChangedAt:new Date().toISOString()});}
+          (e.target as HTMLFormElement).reset();say('Kata sandi berhasil diganti.');}}>
+          <label>Kata sandi saat ini<input name="saatIni" type="password" autoComplete="current-password" required/></label>
+          <label>Kata sandi baru<input name="baru" type="password" autoComplete="new-password" minLength={8} required placeholder="Minimal 8 karakter"/></label>
+          <label>Konfirmasi kata sandi baru<input name="konfirmasi" type="password" autoComplete="new-password" minLength={8} required/></label>
+          <button className="primary">Ganti kata sandi</button>
+        </form>
+        <h3 className="appsTitle">Slip gaji</h3>
+        {isAdmin?<div className="banner warn">Informasi gaji & pajak khusus Super Admin — slip gaji tidak ditampilkan untuk Admin.</div>
+        :<><p className="muted">{isKaryawan?'Slip gaji dirimu sendiri (ESS), simulasi dummy.':'Penggajian & pajak semua karyawan, simulasi dummy.'}</p>
+          <button className="primary" onClick={()=>go('payroll')}>{isKaryawan?'Lihat slip gaji saya':'Lihat penggajian & pajak'}</button></>}
+        <h3 className="appsTitle">Sesi</h3>
+        <p className="muted">Mode: {modeLabel} · {settings.company}</p>
+        <button onClick={keluar}><Icon n="logout" size={17}/> Keluar</button>
+      </div>
+    </div>
+  </section>}
+
+  {view==='company'&&<section className="card reveal">
+    <div className="companyHead"><img className="companyLogo" src="logo.svg" alt="Logo Jumpwin"/>
+      <div><h1 className="pageTitle">Info Perusahaan</h1><p className="muted">{settings.company} · {settings.industry}</p>
+      <span className="tag ok">Kuota karyawan: Unlimited ∞</span></div></div>
+    <div className="grid3">
+      <div className="stat"><span>Kuota karyawan</span><b>Unlimited ∞</b></div>
+      <div className="stat"><span>Karyawan terdaftar</span><b>{totalEmp}</b></div>
+      <div className="stat"><span>Sisa kuota</span><b>Tanpa batas</b></div>
+    </div>
+    <div className="quotaBar" aria-label="Kuota unlimited"><i/></div>
+    <p className="muted">Semua data di halaman ini <b>dummy/contoh</b> — NPWP, alamat, dan tanda tangan asli tidak disalin. Super Admin bisa menggantinya dengan data perusahaan sendiri.</p>
+    <div className="accountGrid">
+      <form className="formGrid" onSubmit={e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah info perusahaan.');
+        const f=new FormData(e.currentTarget);
+        simpanInfoPerusahaan({...settings,company:String(f.get('company')),industry:String(f.get('industry')),company_email:String(f.get('company_email')),company_phone:String(f.get('company_phone')),address:String(f.get('address')),npwp:String(f.get('npwp'))});}}>
+        <fieldset disabled={!isSuper} className="settingsFields">
+        <label>Nama perusahaan<input name="company" defaultValue={settings.company}/></label>
+        <label>Industri<input name="industry" defaultValue={settings.industry}/></label>
+        <label>Email perusahaan<input name="company_email" defaultValue={settings.company_email}/></label>
+        <label>Telepon<input name="company_phone" defaultValue={settings.company_phone}/></label>
+        <label>Alamat (dummy)<textarea name="address" defaultValue={settings.address}/></label>
+        <label>NPWP (dummy)<input name="npwp" defaultValue={settings.npwp}/></label>
+        </fieldset>
+        {isSuper?<button className="primary">Simpan info perusahaan</button>:<p className="muted">Hanya Super Admin yang bisa mengubah info perusahaan.</p>}
+      </form>
+      <div>
+        <h3>Tanda tangan perusahaan</h3>
+        <div className="signatureBox">{settings.signature?<img src={settings.signature} alt="Tanda tangan perusahaan"/>:<span>Tanda tangan belum diunggah<br/><small>(dummy — bukan tanda tangan asli)</small></span>}</div>
+        {isSuper&&<div className="row wrap">
+          <label className="fileBtn">Unggah tanda tangan<input type="file" accept="image/*" hidden onChange={e=>{const f=e.target.files?.[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const w=Math.min(640,img.width);c.width=w;c.height=Math.round(w*img.height/img.width);const ctx=c.getContext('2d');if(ctx){ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height)}simpanInfoPerusahaan({...settings,signature:c.toDataURL('image/jpeg',0.85)})};img.src=URL.createObjectURL(f)}}/></label>
+          {settings.signature&&<button className="danger" onClick={()=>simpanInfoPerusahaan({...settings,signature:''})}>Hapus tanda tangan</button>}
+        </div>}
+        <h3 className="appsTitle">Lokasi & radius GPS kantor</h3>
+        <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={300}
+          editable={isSuper} onPick={(la,ln)=>simpanInfoPerusahaan({...settings,lat:la,lng:ln})}/>
+        <p className="muted">Koordinat {settings.lat.toFixed(5)}, {settings.lng.toFixed(5)} · radius absensi {settings.radius} m{isSuper?' · klik peta untuk memindah titik kantor':''}</p>
+      </div>
+    </div>
+  </section>}
+
   {view==='settings'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan</h1>
-    <form className="formGrid" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const baru={company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),selfie:f.get('selfie')==='on',gps:f.get('gps')==='on'};
+    {!isSuper&&<div className="banner warn">Pengaturan perusahaan & jalur approval hanya diubah Super Admin. {isAdmin?'Admin tetap bisa input karyawan, saldo cuti, absensi, dan jadwal.':''}</div>}
+    <form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),selfie:f.get('selfie')==='on',gps:f.get('gps')==='on'};
       if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
       else setSettings(baru);
       say('Pengaturan tersimpan.')}}>
+      <fieldset disabled={!isSuper} className="settingsFields">
       <label>Nama perusahaan<input name="company" defaultValue={settings.company}/></label>
       <label>Garis lintang kantor<input name="lat" type="number" step="any" defaultValue={settings.lat}/></label>
       <label>Garis bujur kantor<input name="lng" type="number" step="any" defaultValue={settings.lng}/></label>
       <label>Radius GPS (meter)<input name="radius" type="number" defaultValue={settings.radius}/></label>
       <label className="check"><input name="selfie" type="checkbox" defaultChecked={settings.selfie}/> Wajib selfie</label>
       <label className="check"><input name="gps" type="checkbox" defaultChecked={settings.gps}/> Wajib GPS</label>
-      <div className="row"><button className="primary">Simpan</button>
+      </fieldset>
+      <div className="row wrap">{isSuper&&<button className="primary">Simpan</button>}
       <button type="button" onClick={async()=>{try{const r=await fetch('/api/health');const j=await r.json();say('Backend: '+j.status+' · DB: '+j.database+' · mode: '+modeLabel)}catch{say('Backend belum terhubung — mode demo lokal. Deploy VPS untuk API + PostgreSQL.')}}}>Cek backend</button>
       {!server&&<button type="button" onClick={()=>{if(confirm('Reset semua data dummy?')){localStorage.clear();location.reload()}}}>Reset data dummy</button>}</div>
-    </form></section>}
+    </form>
+    <h3 className="appsTitle">Peta Radius GPS Kantor</h3>
+    <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={320}
+      editable={isSuper} onPick={(la,ln)=>simpanInfoPerusahaan({...settings,lat:la,lng:ln})}/>
+    <p className="muted">Lingkaran hijau = area absensi dalam radius {settings.radius} m. Di luar radius tetap tercatat dan masuk persetujuan sesuai jalur approval.</p>
+    <h3 className="appsTitle">Jalur Approval Berdasarkan Job Position</h3>
+    <p className="muted">Secara default semua request karyawan diteruskan ke <b>Super Admin</b>. Bila jabatan pemohon punya jalur di bawah, request diteruskan ke jabatan tersebut (Super Admin tetap bisa memutuskan).</p>
+    <form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah jalur approval.');const f=new FormData(e.currentTarget);const baru:any={};
+      JABATAN.forEach(j=>{const v=String(f.get('rute-'+j)||'');if(v)baru[j]=v});
+      if(server){try{const j=await api('/api/approval-routes',token,{method:'PUT',body:JSON.stringify({routes:baru})});setRute(j.routes)}catch(err){return gagal(err)}}
+      else setRute(baru);
+      say('Jalur approval tersimpan. Pengajuan baru mengikuti jalur ini.')}}>
+      <fieldset disabled={!isSuper} className="settingsFields">
+      {JABATAN.map(j=><label key={j}>Pemohon jabatan {j} diteruskan ke
+        <select name={'rute-'+j} defaultValue={rute[j]||''} key={j+(rute[j]||'')}>
+          <option value="">Super Admin (default)</option>
+          {JABATAN.filter(t=>t!==j).map(t=><option key={t} value={t}>Jabatan {t}</option>)}
+        </select></label>)}
+      </fieldset>
+      {isSuper&&<button className="primary">Simpan jalur approval</button>}
+    </form>
+    <h3 className="appsTitle">3 Akses Lockin</h3>
+    <div className="grid3">
+      <div className="stat roleCard"><b>Super Admin</b><span>Wewenang tertinggi. Approval default, gaji & pajak, pengaturan, jalur approval.</span></div>
+      <div className="stat roleCard"><b>Admin</b><span>Input karyawan baru, saldo cuti, absensi, jadwal. Tanpa gaji & pajak.</span></div>
+      <div className="stat roleCard"><b>User (Employee)</b><span>ESS: absensi, pengajuan, rekap, profil & slip gaji sendiri.</span></div>
+    </div>
+  </section>}
   </main>
 
   <nav className="bottomNav">
-    {([['home','home','Beranda'],['attendance','clock','Absensi'],['approval','check','Persetujuan'],['recap','report','Rekap'],['profile','user','Profil']] as [View,string,string][]).map(([v,ic,l])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={20}/></span>{l}</button>)}
+    {(isKaryawan?[['home','home','ESS'],['attendance','clock','Absensi'],['approval','check','Pengajuan'],['payroll','pay','Slip Gaji'],['profile','user','Profil']] as [View,string,string][]:[['home','home','Beranda'],['attendance','clock','Absensi'],['approval','check','Persetujuan'],['recap','report','Rekap'],['profile','user','Profil']] as [View,string,string][]).map(([v,ic,l])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={20}/></span>{l}</button>)}
   </nav>
 
   {modal&&<div className="modalScrim" onClick={()=>setModal(null)}><div className="modal" onClick={e=>e.stopPropagation()}>
     <button className="modalX" onClick={()=>setModal(null)}>×</button>
     {modal.type==='request'&&<form onSubmit={submitRequest}><h2>Pengajuan {modal.kind}</h2>
-      <label>Karyawan<select name="empId">{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>
+      {isKaryawan?<><input type="hidden" name="empId" value={user.employeeId}/><p className="muted">Pengajuan untuk dirimu sendiri ({user.name}). Diteruskan ke {labelApprover({approverType:ruteUntuk(saya?.level||'',rute).approverType,approverPosition:ruteUntuk(saya?.level||'',rute).approverPosition} as Req)}.</p></>
+      :<label>Karyawan<select name="empId">{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level}</option>)}</select></label>}
       <label>Jenis<select name="kind" defaultValue={modal.kind}><option>Cuti</option><option>Lembur</option><option>Sakit</option><option>Koreksi Absensi</option><option>Izin</option></select></label>
       <label>Tanggal<input name="date" type="date" defaultValue={today()} required/></label>
       <label>Alasan<textarea name="reason" required placeholder="Tulis alasan…"/></label>
       <button className="primary big">Kirim pengajuan</button></form>}
-    {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={id:Date.now(),nik:String(f.get('nik')),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today()};simpanKaryawan(emp,modal.emp?.id)}}>
+    {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={id:Date.now(),nik:String(f.get('nik')),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today(),leaveBalance:Number(f.get('leaveBalance')||12)};simpanKaryawan(emp,modal.emp?.id)}}>
       <h2>{modal.emp?'Edit':'Tambah'} karyawan</h2>
       <label>Nama<input name="name" defaultValue={modal.emp?.name||''} required/></label>
       <label>NIK<input name="nik" defaultValue={modal.emp?.nik||'EMP-'+(1000+emps.length+1)} required/></label>
       <label>Departemen<select name="dept" defaultValue={modal.emp?.dept}>{DEPTS.map(d=><option key={d}>{d}</option>)}</select></label>
-      <label>Tingkatan<select name="level" defaultValue={modal.emp?.level}><option>Operator</option><option>Staf</option><option>Pemimpin</option><option>Manajer</option></select></label>
+      <label>Jabatan (job position)<select name="level" defaultValue={modal.emp?.level}><option>Operator</option><option>Staf</option><option>Pemimpin</option><option>Manajer</option></select></label>
       <label>Status<select name="status" defaultValue={modal.emp?.status}><option>Tetap</option><option>Percobaan</option><option>Kontrak</option></select></label>
       <label>Jenis kelamin<select name="gender" defaultValue={modal.emp?.gender}><option>Perempuan</option><option>Laki-laki</option></select></label>
       <label>Shift<select name="shift" defaultValue={modal.emp?.shift}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</select></label>
+      <label>Saldo cuti (hari)<input name="leaveBalance" type="number" min="0" max="365" defaultValue={modal.emp?.leaveBalance??12}/></label>
       <button className="primary big">Simpan</button></form>}
     {modal.type==='shift'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);tambahShift({id:Date.now(),name:String(f.get('name')),start:String(f.get('start')),end:String(f.get('end')),grace:Number(f.get('grace'))})}}>
       <h2>Tambah shift</h2><label>Nama shift<input name="name" required placeholder="cth. Shift 1"/></label>
@@ -488,10 +725,10 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,exportCsv}:
  return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Karyawan</h1><p className="muted">{rows.length} karyawan ditampilkan{server?' · dari server':' · data dummy'}</p></div>
   <div className="row wrap"><input placeholder="Cari nama / NIK…" value={query} onChange={e=>setQuery(e.target.value)}/>
   <select value={dept} onChange={e=>setDept(e.target.value)}><option>Semua</option>{DEPTS.map(d=><option key={d}>{d}</option>)}</select>
-  <button onClick={()=>exportCsv('karyawan.csv',[['NIK','Nama','Departemen','Tingkatan','Status','Shift'],...rows.map((e:Emp)=>[e.nik,e.name,e.dept,e.level,e.status,e.shift])])}>Ekspor CSV</button>
+  <button onClick={()=>exportCsv('karyawan.csv',[['NIK','Nama','Departemen','Jabatan','Status','Shift','Saldo cuti'],...rows.map((e:Emp)=>[e.nik,e.name,e.dept,e.level,e.status,e.shift,String(e.leaveBalance)])])}>Ekspor CSV</button>
   <button className="primary" onClick={()=>setModal({type:'emp'})}>＋ Tambah karyawan</button></div></div>
-  <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>NIK</th><th>Departemen</th><th>Tingkatan</th><th>Status</th><th>Shift</th><th>Aksi</th></tr></thead><tbody>
-  {rows.map((e:Emp)=><tr key={e.id}><td><span className="avatar sm">{initials(e.name)}</span> {e.name}</td><td>{e.nik}</td><td>{e.dept}</td><td>{e.level}</td><td><span className="tag ok">{e.status}</span></td><td>{e.shift}</td>
+  <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>NIK</th><th>Departemen</th><th>Jabatan</th><th>Status</th><th>Shift</th><th>Saldo cuti</th><th>Aksi</th></tr></thead><tbody>
+  {rows.map((e:Emp)=><tr key={e.id}><td><span className="avatar sm">{initials(e.name)}</span> {e.name}</td><td>{e.nik}</td><td>{e.dept}</td><td>{e.level}</td><td><span className="tag ok">{e.status}</span></td><td>{e.shift}</td><td>{e.leaveBalance} hari</td>
   <td><span className="row"><button className="small" onClick={()=>setModal({type:'emp',emp:e})}>Ubah</button>
   <button className="small danger" onClick={()=>{if(confirm('Hapus '+e.name+'?'))onDelete(e)}}>Hapus</button></span></td></tr>)}
   </tbody></table></div></section>;
