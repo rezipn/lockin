@@ -366,3 +366,69 @@ tbody tr:hover{background:#f7f9fc}
 .petaLegend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#475467;margin-top:8px}
 @media(max-width:900px){.accountGrid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.quotaBar i,.petaRadius,.petaPin{animation:none}}
+
+/* Wizard tambah karyawan + pindah + profil manajemen waktu */
+.wizardWrap{display:grid;grid-template-columns:230px 1fr;gap:18px;align-items:start}
+.wizardSide{background:#eef2f8;border-radius:14px;padding:18px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:86px}
+.wizardSide button{text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:9px;color:#344054}
+.wizardSide button.on{background:#dbe7ff;color:#0b4f9e;font-weight:700}
+.wizardSide .label{color:#0b4f9e;letter-spacing:.14em;font-size:11px;padding:0 12px 8px}
+.wizardMain{max-width:980px}
+.stepper{display:flex;justify-content:center;gap:0;margin:26px 0 34px;flex-wrap:wrap}
+.stepItem{display:flex;flex-direction:column;align-items:center;gap:8px;width:170px;position:relative;color:#98a2b3;text-align:center}
+.stepItem:not(:last-child)::after{content:"";position:absolute;top:16px;left:calc(50% + 24px);width:calc(100% - 48px);height:2px;background:#d0d5dd}
+.stepItem.done:not(:last-child)::after{background:#12a150}
+.stepDot{width:32px;height:32px;border-radius:50%;border:2px solid #d0d5dd;display:grid;place-items:center;background:#fff;font-weight:700;z-index:1;transition:all .35s var(--ease)}
+.stepItem.on{color:#101828;font-weight:700}.stepItem.on .stepDot{background:#c81e2b;border-color:#c81e2b;color:#fff;transform:scale(1.12)}
+.stepItem.done{color:#067647}.stepItem.done .stepDot{background:#12a150;border-color:#12a150;color:#fff}
+.wizardForm{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px;animation:rise .5s var(--ease) both}
+.wizardForm h2{margin:6px 0 0}.wizardForm label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.wizardForm input,.wizardForm select,.wizardForm textarea{font-weight:400}
+.form2{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
+.form2.inner{margin:0}
+.wizardSep{border:0;border-top:1px solid #eaecf0;margin:14px 0 4px;width:100%}
+.wizardFoot{display:flex;justify-content:flex-end;gap:12px;max-width:760px;margin:30px auto 0}
+.transferForm{max-width:none;background:#f8fafc;border:1px solid #eaecf0;border-radius:14px;padding:20px;margin-bottom:18px}
+.filterRow{display:flex;gap:16px;flex-wrap:wrap;align-items:end;margin:16px 0}
+.filterRow label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:13px}
+.filterRow .grow{flex:1;min-width:200px}
+.emptyFolder{text-align:center;padding:44px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;animation:rise .5s var(--ease) both}
+.emptyFolder svg{width:190px;height:auto;filter:drop-shadow(0 16px 18px rgba(21,147,209,.25));animation:floaty 4.5s ease-in-out infinite}
+.profileCard{padding:0;overflow:hidden}
+.profileHero{display:flex;gap:20px;align-items:center;padding:26px 28px 20px;flex-wrap:wrap}
+.profileName{color:#8f1220;margin:0}.profileDept{letter-spacing:.08em;font-weight:700;margin:4px 0 8px}
+.profilePick{margin-left:auto;display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:13px}
+.profileTabs{display:flex;gap:6px;background:#f2f4f7;padding:0 18px;overflow-x:auto;border-top:1px solid #eaecf0}
+.profileTabs button{border:0;background:transparent;border-radius:0;padding:15px 14px;color:#475467;font-weight:700;font-size:13px;letter-spacing:.04em;white-space:nowrap}
+.profileTabs button.on{background:#fff;color:#101828;box-shadow:inset 0 3px 0 #8f1220}
+.profileBody{padding:26px 28px;animation:rise .45s var(--ease) both}
+.waktuWrap{display:grid;grid-template-columns:230px 1fr;gap:0;padding:0}
+.waktuSide{background:#f8fafc;border-right:1px solid #eaecf0;padding:22px 16px;display:flex;flex-direction:column;gap:3px}
+.waktuSide>button,.waktuSub button{text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:9px;color:#344054;width:100%}
+.waktuSide>button{display:flex;justify-content:space-between}
+.waktuSide>button.on{background:#dbe7ff;color:#0b4f9e;font-weight:700}
+.waktuSub{margin-left:14px;display:flex;flex-direction:column}
+.waktuSub button.on{font-weight:800;color:#101828}
+.waktuSide .label{color:#0b4f9e;letter-spacing:.14em;font-size:11px;padding:14px 12px 6px}
+.waktuWho{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;padding-bottom:14px;border-bottom:1px solid #eaecf0}
+.waktuMain{padding:26px 28px;min-width:0;animation:rise .45s var(--ease) both}
+.waktuTitle{font-size:28px;margin:0 0 8px;font-weight:650}
+.outlineBtn{border:1.5px solid #98a2b3;background:#fff;letter-spacing:.05em;font-weight:700;padding:11px 20px}
+.cutiBalance{text-align:center;padding:30px 0 10px;display:flex;flex-direction:column;gap:2px;align-items:center}
+.cutiBalance small:first-child{color:#8f1220;font-weight:800;letter-spacing:.1em}
+.cutiBalance b{font-size:58px;line-height:1.05;font-weight:500}
+.cutiBalance b span{font-size:17px}
+.cutiDots{display:flex;gap:7px;margin-top:12px}.cutiDots i{width:8px;height:8px;border-radius:50%;background:#d0d5dd}.cutiDots i.on{background:#8f1220}
+.cutiTabs{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid #eaecf0;margin:22px 0 6px}
+.cutiTabs button{border:0;background:transparent;border-radius:0;padding:14px;color:#98a2b3;font-weight:800;letter-spacing:.05em}
+.cutiTabs button.on{color:#8f1220;box-shadow:inset 0 -2px 0 #8f1220}
+.pagerRow{display:flex;gap:26px;flex-wrap:wrap;align-items:center;color:#475467;padding:14px 2px}
+.pageInput{width:56px!important;text-align:center}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(max-width:900px){.wizardWrap{grid-template-columns:1fr}.wizardSide{position:static;flex-direction:row;flex-wrap:wrap}.wizardSide .label{width:100%}
+.waktuWrap{grid-template-columns:1fr}.waktuSide{border-right:0;border-bottom:1px solid #eaecf0}.form2{grid-template-columns:1fr}
+.stepItem{width:25%}.stepItem small{font-size:11px}.profilePick{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.emptyFolder svg,.wizardForm,.profileBody,.waktuMain{animation:none!important}.stepDot{transition:none}}
+.wizardForm label.check{flex-direction:row;align-items:center}
+.banner.warn{display:block;line-height:1.55}
+.banner.warn .link{margin-left:6px}
