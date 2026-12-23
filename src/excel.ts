@@ -1,0 +1,354 @@
+// Ekspor/impor karyawan format Excel 54 kolom (urutan sama dengan file
+// ekspor HRIS yang dicek 2026-12-23) + hasil ekspor masuk Inbox.
+// Tanpa library tambahan: XLSX ditulis/dibaca manual (zip store + XML).
+// Kolom sensitif (NPWP/NIK KTP/bank/BPJS/pajak) hanya untuk Super Admin;
+// Admin mengekspor/mengimpor tanpa kolom itu (sesuai 3 akses Lockin).
+
+export const EMPLOYEE_HEADERS = [
+  'Employee ID','Full Name','Barcode','Organization','Job Position','Job Level',
+  'Join Date','Resign Date','Status Employee','End Date','Sign Date','Email',
+  'Birth Date','Age','Birth Place','Citizen ID Address','Residential Address',
+  'NPWP','PTKP Status','Employee Tax Status','Tax Config','Bank Name',
+  'Bank Account','Bank Account Holder','BPJS Ketenagakerjaan','BPJS Kesehatan',
+  'NIK (NPWP 16 Digit)','Mobile Phone','Phone','Branch Name','Parent Branch Name',
+  'Religion','Gender','Marital Status','Blood Type','Nationality Code','Currency',
+  'Length Of Service','Payment Schedule','Approval Line','Manager','Grade','Class',
+  'Profile Picture','Cost Center','Cost Center Category','SBU',
+  'NPWP 16 digit (new)','Passport','Passport Expiration Date',
+  'Jenis Dok. Referensi Bukti Potong','Nomor Dok. Referensi Bukti Potong',
+  'Tanggal Dok. Referensi Bukti Potong','TIN (Taxpayer Identification Number)',
+];
+
+export const SENSITIVE_HEADERS = new Set([
+  'NPWP','PTKP Status','Employee Tax Status','Tax Config','Bank Name',
+  'Bank Account','Bank Account Holder','BPJS Ketenagakerjaan','BPJS Kesehatan',
+  'NIK (NPWP 16 Digit)','NPWP 16 digit (new)','Passport','Passport Expiration Date',
+  'Jenis Dok. Referensi Bukti Potong','Nomor Dok. Referensi Bukti Potong',
+  'Tanggal Dok. Referensi Bukti Potong','TIN (Taxpayer Identification Number)',
+]);
+
+const STATUS_KE_ID: Record<string,string> = {
+  Probation:'Percobaan', TRAINING:'Pelatihan', Training:'Pelatihan',
+  Contract:'Kontrak', Permanent:'Tetap',
+  Percobaan:'Percobaan', Pelatihan:'Pelatihan', Kontrak:'Kontrak', Tetap:'Tetap', Resign:'Resign',
+};
+const STATUS_KE_EN: Record<string,string> = {
+  Percobaan:'Probation', Pelatihan:'TRAINING', Kontrak:'Contract', Tetap:'Permanent',
+};
+export const statusKeId = (s:string)=>STATUS_KE_ID[String(s||'').trim()]||String(s||'').trim();
+export const statusKeEn = (s:string,raw?:string)=>raw||STATUS_KE_EN[s]||s;
+
+// Job Level file (14 varian) -> level Lockin untuk jalur approval.
+// Nilai asli disimpan di levelRaw agar ekspor kembali sama.
+export function levelKeLockin(raw:string):string{
+  const s=String(raw||'').trim().toLowerCase();
+  if(!s) return 'Operator';
+  if(s==='operator') return 'Operator';
+  if(s==='staff'||s==='staf'||s.startsWith('adm')) return 'Staf';
+  if(s.includes('manager')||s.includes('chief')||s.includes('director')) return 'Manajer';
+  if(s.includes('leader')||s.includes('supervisor')||s.startsWith('spv')) return 'Pemimpin';
+  return 'Staf';
+}
+export const genderKeId=(g:string)=>/female|perempuan/i.test(g||'')?'Perempuan':/male|laki/i.test(g||'')?'Laki-laki':String(g||'').trim();
+export const genderKeEn=(g:string)=>g==='Perempuan'?'Female':g==='Laki-laki'?'Male':g||'';
+export const maritalKeId=(m:string)=>({Married:'Menikah',Single:'Belum menikah',Widow:'Cerai',Widower:'Cerai'} as any)[String(m||'').trim()]||String(m||'').trim();
+export const maritalKeEn=(m:string)=>({Menikah:'Married','Belum menikah':'Single',Cerai:'Widow'} as any)[m]||m||'';
+export const religionKeId=(r:string)=>({Christian:'Kristen',Catholic:'Katolik',Buddha:'Buddha',Hindu:'Hindu',Islam:'Islam'} as any)[String(r||'').trim()]||String(r||'').trim();
+export const religionKeEn=(r:string)=>({Kristen:'Christian',Katolik:'Catholic'} as any)[r]||r||'';
+
+// ---------- tanggal ----------
+export function tanggalValid(v:string):boolean{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v||'')) return false;
+  const d=new Date(v+'T00:00:00Z');
+  return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
+}
+export function normalTanggal(v:string):string{
+  const s=String(v||'').trim();
+  if(!s) return '';
+  if(tanggalValid(s.slice(0,10))) return s.slice(0,10);
+  const m=s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if(m){const iso=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return tanggalValid(iso)?iso:'';}
+  if(/^\d+(\.\d+)?$/.test(s)){ // serial Excel
+    const d=new Date(Date.UTC(1899,11,30)+Math.floor(Number(s))*86400000);
+    const iso=d.toISOString().slice(0,10);return tanggalValid(iso)?iso:'';
+  }
+  return '';
+}
+function selisihTahunBulanHari(dari:string,sampai:string):string{
+  if(!tanggalValid(dari)||!tanggalValid(sampai)) return '';
+  let a=new Date(dari+'T00:00:00Z'), b=new Date(sampai+'T00:00:00Z');
+  if(b<a) return '';
+  let y=b.getUTCFullYear()-a.getUTCFullYear(), mo=b.getUTCMonth()-a.getUTCMonth(), d=b.getUTCDate()-a.getUTCDate();
+  if(d<0){mo--;d+=new Date(Date.UTC(b.getUTCFullYear(),b.getUTCMonth(),0)).getUTCDate();}
+  if(mo<0){y--;mo+=12;}
+  return `${y} Year ${mo} Month ${d} Day`;
+}
+
+// ---------- baris ekspor dari data karyawan Lockin ----------
+export function empKeBaris(e:any,opts:{superAdmin:boolean;company:string;hariIni:string}):string[]{
+  const sens=(v:any)=>opts.superAdmin?String(v??''):'';
+  const resign=e.resignDate||(e.status==='Resign'?e.join:'');
+  const nilai:Record<string,string>={
+    'Employee ID':e.nik||'','Full Name':e.name||'','Barcode':e.barcode||'',
+    'Organization':e.dept||'','Job Position':e.position||e.level||'',
+    'Job Level':e.levelRaw||e.level||'','Join Date':e.join||'','Resign Date':resign||'',
+    'Status Employee':statusKeEn(e.status,e.statusRaw),'End Date':e.endDate||'',
+    'Sign Date':e.signDate||'','Email':e.email||'','Birth Date':e.birthDate||'',
+    'Age':selisihTahunBulanHari(e.birthDate||'',opts.hariIni),'Birth Place':e.birthPlace||'',
+    'Citizen ID Address':e.addressKtp||e.address||'','Residential Address':e.addressDomisili||e.address||'',
+    'NPWP':sens(e.npwp),'PTKP Status':sens(e.ptkp),'Employee Tax Status':sens(e.taxStatus),
+    'Tax Config':sens(e.taxConfig),'Bank Name':sens(e.bankName),'Bank Account':sens(e.bankAccount),
+    'Bank Account Holder':sens(e.bankHolder),'BPJS Ketenagakerjaan':sens(e.bpjsTk),
+    'BPJS Kesehatan':sens(e.bpjsKes),'NIK (NPWP 16 Digit)':sens(e.nikKtp),
+    'Mobile Phone':e.phone||'','Phone':e.phoneAlt||'','Branch Name':e.branch||opts.company||'',
+    'Parent Branch Name':'','Religion':religionKeEn(e.religion||''),'Gender':genderKeEn(e.gender||''),
+    'Marital Status':maritalKeEn(e.marital||''),'Blood Type':e.blood||'',
+    'Nationality Code':'','Currency':'',
+    'Length Of Service':selisihTahunBulanHari(e.join||'',resign||opts.hariIni),
+    'Payment Schedule':'','Approval Line':e.approvalLine||'','Manager':e.manager||'',
+    'Grade':e.grade||'','Class':e.kelas||'','Profile Picture':e.photo?'true':'false',
+    'Cost Center':'','Cost Center Category':'','SBU':'',
+    'NPWP 16 digit (new)':sens(e.nikKtp),'Passport':sens(e.passport),
+    'Passport Expiration Date':sens(e.passportExp),
+    'Jenis Dok. Referensi Bukti Potong':'','Nomor Dok. Referensi Bukti Potong':'',
+    'Tanggal Dok. Referensi Bukti Potong':'','TIN (Taxpayer Identification Number)':'',
+  };
+  return EMPLOYEE_HEADERS.map(h=>nilai[h]??'');
+}
+
+// ---------- analisis kualitas file impor (tanpa menampilkan isi pribadi) ----------
+export type AnalisisImpor={
+  total:number;aktif:number;resign:number;kolomDikenal:number;kolomTotal:number;
+  kolomTakDikenal:string[];kolomKosong:string[];duplikatId:number;duplikatEmail:number;
+  duplikatNikKtp:number;intiKurang:number;tanggalRusak:number;status:Record<string,number>;
+  organisasi:number;
+};
+export function analisisImpor(headers:string[],rows:Record<string,string>[]):AnalisisImpor{
+  const dikenal=new Set(EMPLOYEE_HEADERS.map(h=>h.toLowerCase()));
+  const dup=(k:string)=>{const c=new Map<string,number>();
+    rows.forEach(r=>{const v=String(r[k]||'').trim().toLowerCase();if(v)c.set(v,(c.get(v)||0)+1)});
+    return [...c.values()].filter(n=>n>1).length;};
+  const status:Record<string,number>={};
+  rows.forEach(r=>{const s=statusKeId(r['Status Employee']||'')||'(kosong)';status[s]=(status[s]||0)+1});
+  const inti=['Employee ID','Full Name','Organization','Job Position','Join Date','Email'];
+  let tanggalRusak=0;
+  rows.forEach(r=>{['Join Date','Resign Date','End Date','Birth Date'].forEach(k=>{
+    const v=String(r[k]||'').trim();if(v&&!normalTanggal(v))tanggalRusak++;});});
+  return {
+    total:rows.length,
+    resign:rows.filter(r=>String(r['Resign Date']||'').trim()).length,
+    aktif:rows.filter(r=>!String(r['Resign Date']||'').trim()).length,
+    kolomDikenal:headers.filter(h=>dikenal.has(h.trim().toLowerCase())).length,
+    kolomTotal:headers.length,
+    kolomTakDikenal:headers.filter(h=>h.trim()&&!dikenal.has(h.trim().toLowerCase())),
+    kolomKosong:headers.filter(h=>h.trim()&&rows.every(r=>!String(r[h]||'').trim())),
+    duplikatId:dup('Employee ID'),duplikatEmail:dup('Email'),duplikatNikKtp:dup('NIK (NPWP 16 Digit)'),
+    intiKurang:rows.filter(r=>inti.some(k=>!String(r[k]||'').trim())).length,
+    tanggalRusak,status,
+    organisasi:new Set(rows.map(r=>String(r['Organization']||'').trim()).filter(Boolean)).size,
+  };
+}
+
+// Baris file -> data karyawan Lockin (sebagian; id/shift/saldo diisi pemanggil).
+export function barisKeEmp(r:Record<string,string>,superAdmin:boolean):any{
+  const g=(k:string)=>String(r[k]||'').trim();
+  const sens=(k:string)=>superAdmin?g(k):'';
+  const resignDate=normalTanggal(g('Resign Date'));
+  const statusRaw=g('Status Employee');
+  return {
+    nik:g('Employee ID'),name:g('Full Name'),dept:g('Organization'),
+    position:g('Job Position'),levelRaw:g('Job Level'),level:levelKeLockin(g('Job Level')),
+    join:normalTanggal(g('Join Date')),resignDate,endDate:normalTanggal(g('End Date')),
+    signDate:normalTanggal(g('Sign Date')),
+    status:resignDate?'Resign':(statusKeId(statusRaw)||'Percobaan'),statusRaw,
+    email:g('Email'),phone:g('Mobile Phone'),phoneAlt:g('Phone'),
+    birthDate:normalTanggal(g('Birth Date')),birthPlace:g('Birth Place'),
+    addressKtp:g('Citizen ID Address'),addressDomisili:g('Residential Address'),
+    address:g('Residential Address')||g('Citizen ID Address'),
+    gender:genderKeId(g('Gender')),marital:maritalKeId(g('Marital Status')),
+    religion:religionKeId(g('Religion')),blood:g('Blood Type'),
+    barcode:g('Barcode'),branch:g('Branch Name'),approvalLine:g('Approval Line'),
+    manager:g('Manager'),grade:g('Grade'),kelas:g('Class'),
+    // sensitif: Admin tidak menyimpan gaji/pajak/bank/BPJS/NIK KTP
+    nikKtp:sens('NIK (NPWP 16 Digit)')||sens('NPWP 16 digit (new)'),
+    npwp:sens('NPWP'),ptkp:sens('PTKP Status'),taxStatus:sens('Employee Tax Status'),
+    taxConfig:sens('Tax Config'),bankName:sens('Bank Name'),bankAccount:sens('Bank Account'),
+    bankHolder:sens('Bank Account Holder'),bpjsTk:sens('BPJS Ketenagakerjaan'),
+    bpjsKes:sens('BPJS Kesehatan'),passport:sens('Passport'),
+    passportExp:normalTanggal(sens('Passport Expiration Date')),
+  };
+}
+
+// ---------- XLSX tulis (zip store, tanpa kompresi) ----------
+const CRC_TABLE=(()=>{const t=new Int32Array(256);
+  for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c;}
+  return t;})();
+function crc32(data:Uint8Array):number{
+  let c=0xFFFFFFFF;
+  for(let i=0;i<data.length;i++)c=CRC_TABLE[(c^data[i])&0xFF]^(c>>>8);
+  return (c^0xFFFFFFFF)>>>0;
+}
+async function deflateRaw(data:Uint8Array):Promise<Uint8Array|null>{
+  const CS=(globalThis as any).CompressionStream;
+  if(!CS) return null;
+  try{
+    const stream=new Blob([data as BlobPart]).stream().pipeThrough(new CS('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }catch{return null;}
+}
+async function zipStore(files:{name:string;data:Uint8Array}[]):Promise<Blob>{
+  const enc=new TextEncoder();const chunks:Uint8Array[]=[];const central:Uint8Array[]=[];
+  let offset=0;
+  const u16=(v:number)=>new Uint8Array([v&255,(v>>8)&255]);
+  const u32=(v:number)=>new Uint8Array([v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255]);
+  const gabung=(...arrs:Uint8Array[])=>{const t=new Uint8Array(arrs.reduce((a,x)=>a+x.length,0));
+    let p=0;arrs.forEach(x=>{t.set(x,p);p+=x.length});return t;};
+  for(const f of files){
+    const name=enc.encode(f.name),crc=crc32(f.data);
+    const padat=await deflateRaw(f.data);
+    const metode=padat&&padat.length<f.data.length?8:0;
+    const isi=metode===8?padat!:f.data;
+    const local=gabung(u32(0x04034b50),u16(20),u16(0x0800),u16(metode),u16(0),u16(0),
+      u32(crc),u32(isi.length),u32(f.data.length),u16(name.length),u16(0),name,isi);
+    chunks.push(local);
+    central.push(gabung(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(metode),u16(0),u16(0),
+      u32(crc),u32(isi.length),u32(f.data.length),u16(name.length),u16(0),u16(0),u16(0),u16(0),
+      u32(0),u32(offset),name));
+    offset+=local.length;
+  }
+  const cd=gabung(...central);
+  const end=gabung(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),
+    u32(cd.length),u32(offset),u16(0));
+  return new Blob([gabung(...chunks,cd,end) as BlobPart],
+    {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const escXml=(s:string)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const kolomHuruf=(i:number)=>{let s='';let n=i+1;
+  while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;};
+
+export async function buatXlsx(headers:string[],rows:string[][]):Promise<Blob>{
+  const enc=new TextEncoder();
+  const barisXml=(sel:string[],r:number,tebal:boolean)=>
+    `<row r="${r}">`+sel.map((v,c)=>v===''?''
+      :`<c r="${kolomHuruf(c)}${r}" t="inlineStr"${tebal?' s="1"':''}><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join('')+'</row>';
+  const lebar=headers.map(h=>Math.min(34,Math.max(12,h.length+3)));
+  const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`+
+    '<cols>'+lebar.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>'+
+    '<sheetData>'+barisXml(headers,1,true)+rows.map((r,i)=>barisXml(r,i+2,false)).join('')+'</sheetData>'+
+    `<autoFilter ref="A1:${kolomHuruf(headers.length-1)}${rows.length+1}"/></worksheet>`;
+  const files=[
+    {name:'[Content_Types].xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>')},
+    {name:'_rels/.rels',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')},
+    {name:'xl/workbook.xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Worksheet" sheetId="1" r:id="rId1"/></sheets></workbook>')},
+    {name:'xl/_rels/workbook.xml.rels',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')},
+    {name:'xl/styles.xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')},
+    {name:'xl/worksheets/sheet1.xml',data:enc.encode(sheet)},
+  ];
+  return zipStore(files);
+}
+
+// ---------- XLSX / CSV baca ----------
+async function inflateRaw(data:Uint8Array):Promise<Uint8Array>{
+  const DS=(globalThis as any).DecompressionStream;
+  if(!DS) throw new Error('Browser ini belum mendukung baca .xlsx. Pakai Chrome/Edge terbaru, atau simpan file sebagai CSV lalu impor CSV.');
+  const stream=new Blob([data as BlobPart]).stream().pipeThrough(new DS('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function bacaZip(buf:ArrayBuffer):Promise<Map<string,Uint8Array>>{
+  const u8=new Uint8Array(buf);const dv=new DataView(buf);
+  let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--)
+    if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  if(eocd<0) throw new Error('File bukan .xlsx yang valid (zip tidak ditemukan).');
+  const jumlah=dv.getUint16(eocd+10,true);let p=dv.getUint32(eocd+16,true);
+  const out=new Map<string,Uint8Array>();const dec=new TextDecoder();
+  for(let n=0;n<jumlah;n++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const metode=dv.getUint16(p+10,true),ukuran=dv.getUint32(p+20,true);
+    const namaLen=dv.getUint16(p+28,true),extraLen=dv.getUint16(p+30,true),komenLen=dv.getUint16(p+32,true);
+    const localOff=dv.getUint32(p+42,true);
+    const nama=dec.decode(u8.slice(p+46,p+46+namaLen));
+    const lNamaLen=dv.getUint16(localOff+26,true),lExtraLen=dv.getUint16(localOff+28,true);
+    const mulai=localOff+30+lNamaLen+lExtraLen;
+    const mentah=u8.slice(mulai,mulai+ukuran);
+    out.set(nama,metode===8?await inflateRaw(mentah):mentah);
+    p+=46+namaLen+extraLen+komenLen;
+  }
+  return out;
+}
+const teksXml=(u8:Uint8Array)=>new TextDecoder().decode(u8);
+function parseSheetXml(xml:string,shared:string[]):string[][]{
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  const rows:string[][]=[];
+  doc.querySelectorAll('sheetData > row').forEach(rowEl=>{
+    const rIdx=Number(rowEl.getAttribute('r')||rows.length+1)-1;
+    const sel:string[]=[];
+    rowEl.querySelectorAll(':scope > c').forEach(c=>{
+      const ref=c.getAttribute('r')||'';
+      const huruf=(ref.match(/^[A-Z]+/)||[''])[0];
+      let col=0;for(const ch of huruf)col=col*26+(ch.charCodeAt(0)-64);
+      col=Math.max(0,col-1);
+      const t=c.getAttribute('t');
+      let v='';
+      if(t==='inlineStr') v=[...c.querySelectorAll('t')].map(x=>x.textContent||'').join('');
+      else{
+        const vEl=c.querySelector('v');const mentah=vEl?vEl.textContent||'':'';
+        v=t==='s'?(shared[Number(mentah)]??''):mentah;
+      }
+      sel[col]=v;
+    });
+    rows[rIdx]=sel;
+  });
+  return rows.map(r=>r||[]);
+}
+export function parseCsv(teks:string):string[][]{
+  const rows:string[][]=[];let row:string[]=[],sel='',kutip=false;
+  const s=teks.replace(/^\uFEFF/,'');
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(kutip){
+      if(ch==='"'){if(s[i+1]==='"'){sel+='"';i++;}else kutip=false;}
+      else sel+=ch;
+    }else if(ch==='"') kutip=true;
+    else if(ch===','){row.push(sel);sel='';}
+    else if(ch==='\n'||ch==='\r'){
+      if(ch==='\r'&&s[i+1]==='\n')i++;
+      row.push(sel);sel='';rows.push(row);row=[];
+    }else sel+=ch;
+  }
+  if(sel!==''||row.length){row.push(sel);rows.push(row);}
+  return rows.filter(r=>r.some(c=>String(c).trim()!==''));
+}
+export type HasilBaca={headers:string[];rows:Record<string,string>[];namaFile:string};
+export async function bacaFileKaryawan(f:File):Promise<HasilBaca>{
+  let grid:string[][];
+  if(/\.csv$/i.test(f.name)) grid=parseCsv(await f.text());
+  else if(/\.xlsx$/i.test(f.name)){
+    const zip=await bacaZip(await f.arrayBuffer());
+    let shared:string[]=[];
+    const ss=zip.get('xl/sharedStrings.xml');
+    if(ss){
+      const doc=new DOMParser().parseFromString(teksXml(ss),'application/xml');
+      shared=[...doc.querySelectorAll('sst > si')].map(si=>
+        [...si.querySelectorAll('t')].map(t=>t.textContent||'').join(''));
+    }
+    const namaSheet=[...zip.keys()].find(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k));
+    if(!namaSheet) throw new Error('Sheet tidak ditemukan di file .xlsx ini.');
+    grid=parseSheetXml(teksXml(zip.get(namaSheet)!),shared);
+  }else throw new Error('Format belum didukung. Pakai file .xlsx atau .csv hasil ekspor karyawan.');
+  grid=grid.filter(r=>r&&r.some(c=>String(c??'').trim()!==''));
+  if(grid.length<2) throw new Error('File kosong / hanya berisi header.');
+  const headers=grid[0].map(h=>String(h??'').trim());
+  // samakan kapitalisasi header yang dikenal agar pemetaan stabil
+  const resmi=new Map(EMPLOYEE_HEADERS.map(h=>[h.toLowerCase(),h]));
+  const headersResmi=headers.map(h=>resmi.get(h.toLowerCase())||h);
+  const rows=grid.slice(1).map(r=>{
+    const o:Record<string,string>={};
+    headersResmi.forEach((h,i)=>{if(h)o[h]=String(r[i]??'').trim();});
+    return o;
+  }).filter(r=>Object.values(r).some(v=>v!==''));
+  return {headers:headersResmi,rows,namaFile:f.name};
+}

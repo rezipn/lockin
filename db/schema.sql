@@ -70,3 +70,44 @@ ON CONFLICT (name) DO NOTHING;
 INSERT INTO settings(key,value) VALUES
  ('office','{"company":"PT Contoh Manufaktur","lat":-6.9667,"lng":110.4167,"radius":200,"selfie":true,"gps":true}'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+
+-- Ekspor/impor karyawan 54 kolom (2026-12-23): kolom tambahan hasil impor
+-- Excel HRIS. Status ditambah Pelatihan & Resign (Resign Date terisi).
+ALTER TABLE employees DROP CONSTRAINT IF EXISTS employees_status_check;
+ALTER TABLE employees ADD CONSTRAINT employees_status_check
+  CHECK (status IN ('Tetap','Percobaan','Kontrak','Pelatihan','Resign'));
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS position TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS level_raw TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS status_raw TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS resign_date DATE;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS end_date DATE;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS sign_date DATE;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS phone_alt TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS birth_place TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS birth_date DATE;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS marital TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS religion TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS blood TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS address_ktp TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS address_domisili TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS barcode TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS branch TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS approval_line TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS manager TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS grade TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS kelas TEXT;
+-- Sensitif (gaji/pajak/bank/BPJS/NIK KTP): hanya Super Admin via API.
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS nik_ktp TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS npwp TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS ptkp TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS tax_status TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS tax_config TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS bank_name TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS bank_account TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS bank_holder TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS bpjs_tk TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS bpjs_kes TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS passport TEXT;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS passport_exp DATE;

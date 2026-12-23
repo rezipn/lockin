@@ -66,7 +66,7 @@ const distM = (a, b, c, d) => {
   return Math.round(2 * R * Math.asin(Math.sqrt(h)));
 };
 const teks = (v, maks = 120) => (typeof v === 'string' ? v.trim().slice(0, maks) : '');
-const STATUS_KARYAWAN = ['Tetap', 'Percobaan', 'Kontrak'];
+const STATUS_KARYAWAN = ['Tetap', 'Percobaan', 'Kontrak', 'Pelatihan', 'Resign'];
 const JENIS_PENGAJUAN = ['Cuti', 'Lembur', 'Sakit', 'Koreksi Absensi', 'Izin'];
 const hariIni = () => new Date().toLocaleDateString('sv-SE', { timeZone: process.env.TZ || 'Asia/Jakarta' });
 // 3 akses Lockin: super_admin (tertinggi, approval default + gaji/pajak),
@@ -265,44 +265,88 @@ app.post('/api/auth/change-password', auth, bungkus(async (req, res) => {
 }));
 
 // ---------- karyawan ----------
+// Ekspor/impor Excel 54 kolom: kolom tambahan disimpan apa adanya.
+// Kolom sensitif (NPWP/NIK KTP/bank/BPJS/pajak) hanya Super Admin:
+// Admin tidak menerima (GET disaring) dan tidak bisa menulis/menghapusnya.
+const KOLOM_SENSITIF = ['nik_ktp','npwp','ptkp','tax_status','tax_config','bank_name',
+  'bank_account','bank_holder','bpjs_tk','bpjs_kes','passport','passport_exp'];
+const KOLOM_EMP = ['nik','name','department','level','status','gender','shift_name','join_date',
+  'leave_balance','position','level_raw','status_raw','resign_date','end_date','sign_date',
+  'email','phone','phone_alt','birth_place','birth_date','marital','religion','blood',
+  'address_ktp','address_domisili','barcode','branch','approval_line','manager','grade','kelas',
+  ...KOLOM_SENSITIF];
+const saringSensitif = (row, role) => {
+  if (!row || role === 'super_admin') return row;
+  const salin = { ...row };
+  KOLOM_SENSITIF.forEach((k) => { salin[k] = null; });
+  return salin;
+};
+
 app.get('/api/employees', auth, bungkus(async (req, res) => {
+  // Default: karyawan aktif saja. ?semua=1 (Super Admin/Admin): termasuk resign,
+  // dipakai ekspor karyawan dengan filter aktif/resign.
+  const semua = req.query.semua === '1' && req.user.role !== 'karyawan';
   let rows;
-  if (!pool) rows = demo.employees.filter((e) => e.active);
-  else rows = (await pool.query('SELECT * FROM employees WHERE active ORDER BY name')).rows;
+  if (!pool) rows = demo.employees.filter((e) => e.active && (semua || e.status !== 'Resign'));
+  else rows = (await pool.query(
+    `SELECT * FROM employees WHERE active ${semua ? '' : "AND status <> 'Resign'"} ORDER BY name`)).rows;
   if (req.user.role === 'karyawan') rows = rows.filter((e) => e.id === req.user.employee_id);
-  res.json(rows);
+  res.json(rows.map((r) => saringSensitif(r, req.user.role)));
 }));
 
 function validasiKaryawan(body) {
+  const tgl = (v) => { const x = teks(v, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null; };
   const d = {
     nik: teks(body?.nik, 40), name: teks(body?.name), department: teks(body?.department, 60),
     level: teks(body?.level, 40) || 'Operator', status: teks(body?.status, 20) || 'Tetap',
     gender: teks(body?.gender, 20) || null, shift_name: teks(body?.shift_name ?? body?.shift, 40) || 'Pagi',
-    join_date: teks(body?.join_date ?? body?.join, 10) || null,
+    join_date: tgl(body?.join_date ?? body?.join),
     leave_balance: body?.leave_balance == null || body?.leave_balance === '' ? 12 : Number(body.leave_balance),
+    position: teks(body?.position, 80), level_raw: teks(body?.level_raw, 40),
+    status_raw: teks(body?.status_raw, 40), resign_date: tgl(body?.resign_date),
+    end_date: tgl(body?.end_date), sign_date: tgl(body?.sign_date),
+    email: teks(body?.email, 120), phone: teks(body?.phone, 30), phone_alt: teks(body?.phone_alt, 30),
+    birth_place: teks(body?.birth_place, 60), birth_date: tgl(body?.birth_date),
+    marital: teks(body?.marital, 30), religion: teks(body?.religion, 30), blood: teks(body?.blood, 10),
+    address_ktp: teks(body?.address_ktp, 300), address_domisili: teks(body?.address_domisili, 300),
+    barcode: teks(body?.barcode, 60), branch: teks(body?.branch, 120),
+    approval_line: teks(body?.approval_line, 120), manager: teks(body?.manager, 120),
+    grade: teks(body?.grade, 40), kelas: teks(body?.kelas, 40),
+    nik_ktp: teks(body?.nik_ktp, 20), npwp: teks(body?.npwp, 20), ptkp: teks(body?.ptkp, 10),
+    tax_status: teks(body?.tax_status, 60), tax_config: teks(body?.tax_config, 60),
+    bank_name: teks(body?.bank_name, 60), bank_account: teks(body?.bank_account, 30),
+    bank_holder: teks(body?.bank_holder, 120), bpjs_tk: teks(body?.bpjs_tk, 20),
+    bpjs_kes: teks(body?.bpjs_kes, 20), passport: teks(body?.passport, 30),
+    passport_exp: tgl(body?.passport_exp),
   };
   if (!d.nik || !d.name || !d.department) return { error: 'NIK, nama, dan departemen wajib diisi.' };
-  if (!STATUS_KARYAWAN.includes(d.status)) return { error: 'Status harus Tetap, Percobaan, atau Kontrak.' };
+  if (!STATUS_KARYAWAN.includes(d.status)) return { error: 'Status harus Tetap, Percobaan, Kontrak, Pelatihan, atau Resign.' };
   if (d.gender && !['Laki-laki', 'Perempuan'].includes(d.gender)) return { error: 'Jenis kelamin harus Laki-laki atau Perempuan.' };
-  if (d.join_date && !/^\d{4}-\d{2}-\d{2}$/.test(d.join_date)) return { error: 'Tanggal masuk harus format YYYY-MM-DD.' };
   if (!Number.isInteger(d.leave_balance) || d.leave_balance < 0 || d.leave_balance > 365)
     return { error: 'Saldo cuti harus bilangan bulat 0–365 hari.' };
   return { d };
 }
+// Admin tidak menulis kolom sensitif; saat ubah, nilai lama dipertahankan.
+function jagaSensitif(d, role, lama) {
+  if (role === 'super_admin') return d;
+  KOLOM_SENSITIF.forEach((k) => { d[k] = lama ? (lama[k] ?? null) : null; });
+  return d;
+}
+const sqlInsertEmp = `INSERT INTO employees(${KOLOM_EMP.join(',')}) VALUES(${KOLOM_EMP.map((_, i) => '$' + (i + 1)).join(',')}) RETURNING *`;
+const nilaiEmp = (d) => KOLOM_EMP.map((k) => d[k] ?? null);
 
 app.post('/api/employees', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {
   const { d, error } = validasiKaryawan(req.body);
   if (error) return res.status(400).json({ error });
+  jagaSensitif(d, req.user.role, null);
   if (!pool) {
     if (demo.employees.some((e) => e.active && e.nik === d.nik)) return res.status(409).json({ error: 'NIK sudah dipakai karyawan lain.' });
     const emp = { id: ++demo.seq, ...d, active: true };
     demo.employees.push(emp);
-    return res.status(201).json(emp);
+    return res.status(201).json(saringSensitif(emp, req.user.role));
   }
-  const { rows } = await pool.query(
-    'INSERT INTO employees(nik,name,department,level,status,gender,shift_name,join_date,leave_balance) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',
-    [d.nik, d.name, d.department, d.level, d.status, d.gender, d.shift_name, d.join_date, d.leave_balance]);
-  res.status(201).json(rows[0]);
+  const { rows } = await pool.query(sqlInsertEmp, nilaiEmp(d));
+  res.status(201).json(saringSensitif(rows[0], req.user.role));
 }));
 
 app.put('/api/employees/:id', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {
@@ -312,14 +356,77 @@ app.put('/api/employees/:id', auth, hanya('super_admin', 'admin'), bungkus(async
     const emp = demo.employees.find((e) => e.id === Number(req.params.id) && e.active);
     if (!emp) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
     if (demo.employees.some((e) => e.active && e.id !== emp.id && e.nik === d.nik)) return res.status(409).json({ error: 'NIK sudah dipakai karyawan lain.' });
+    jagaSensitif(d, req.user.role, emp);
     Object.assign(emp, d);
-    return res.json(emp);
+    return res.json(saringSensitif(emp, req.user.role));
   }
+  const lama = (await pool.query('SELECT * FROM employees WHERE id=$1 AND active', [req.params.id])).rows[0];
+  if (!lama) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
+  jagaSensitif(d, req.user.role, lama);
+  const setSql = KOLOM_EMP.map((k, i) => `${k}=$${i + 1}`).join(',');
   const { rows } = await pool.query(
-    'UPDATE employees SET nik=$1,name=$2,department=$3,level=$4,status=$5,gender=$6,shift_name=$7,join_date=$8,leave_balance=$9 WHERE id=$10 AND active RETURNING *',
-    [d.nik, d.name, d.department, d.level, d.status, d.gender, d.shift_name, d.join_date, d.leave_balance, req.params.id]);
-  if (!rows[0]) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
-  res.json(rows[0]);
+    `UPDATE employees SET ${setSql} WHERE id=$${KOLOM_EMP.length + 1} AND active RETURNING *`,
+    [...nilaiEmp(d), req.params.id]);
+  res.json(saringSensitif(rows[0], req.user.role));
+}));
+
+// Impor massal hasil baca Excel di frontend. mode 'perbarui': Employee ID
+// (nik) sama diperbarui, shift & saldo cuti lama dipertahankan.
+// mode 'tambah': yang sudah ada dilewati. Baris tidak valid dilewati.
+app.post('/api/employees/import', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {
+  const rowsIn = Array.isArray(req.body?.rows) ? req.body.rows : [];
+  const mode = req.body?.mode === 'tambah' ? 'tambah' : 'perbarui';
+  if (!rowsIn.length) return res.status(400).json({ error: 'Tidak ada baris untuk diimpor.' });
+  if (rowsIn.length > 5000) return res.status(400).json({ error: 'Maksimal 5.000 baris per impor.' });
+  let baru = 0, diperbarui = 0, dilewati = 0;
+  const siap = [];
+  for (const r of rowsIn) {
+    const { d, error } = validasiKaryawan(r);
+    if (error) { dilewati++; continue; }
+    siap.push(d);
+  }
+  if (!pool) {
+    for (const d of siap) {
+      const lama = demo.employees.find((e) => e.active && e.nik === d.nik);
+      if (lama) {
+        if (mode !== 'perbarui') { dilewati++; continue; }
+        jagaSensitif(d, req.user.role, lama);
+        Object.assign(lama, d, { shift_name: lama.shift_name, leave_balance: lama.leave_balance });
+        diperbarui++;
+      } else {
+        jagaSensitif(d, req.user.role, null);
+        demo.employees.push({ id: ++demo.seq, ...d, shift_name: 'Pagi', leave_balance: 12, active: true });
+        baru++;
+      }
+    }
+    return res.json({ baru, diperbarui, dilewati });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const d of siap) {
+      const lama = (await client.query('SELECT * FROM employees WHERE nik=$1 AND active', [d.nik])).rows[0];
+      if (lama) {
+        if (mode !== 'perbarui') { dilewati++; continue; }
+        jagaSensitif(d, req.user.role, lama);
+        d.shift_name = lama.shift_name; d.leave_balance = lama.leave_balance;
+        const setSql = KOLOM_EMP.map((k, i) => `${k}=$${i + 1}`).join(',');
+        await client.query(`UPDATE employees SET ${setSql} WHERE id=$${KOLOM_EMP.length + 1}`,
+          [...nilaiEmp(d), lama.id]);
+        diperbarui++;
+      } else {
+        jagaSensitif(d, req.user.role, null);
+        d.shift_name = 'Pagi'; d.leave_balance = 12;
+        await client.query(sqlInsertEmp, nilaiEmp(d));
+        baru++;
+      }
+    }
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally { client.release(); }
+  res.json({ baru, diperbarui, dilewati });
 }));
 
 app.delete('/api/employees/:id', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {

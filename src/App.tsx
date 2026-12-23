@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { EMPLOYEE_HEADERS, analisisImpor, bacaFileKaryawan, barisKeEmp, buatXlsx, empKeBaris } from './excel';
 
 type View = 'home'|'profile'|'employees'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'recruitment'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings'|'inbox'|'account';
-type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number; email?:string; phone?:string; birthPlace?:string; birthDate?:string; marital?:string; religion?:string; blood?:string; address?:string };
+type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number; email?:string; phone?:string; birthPlace?:string; birthDate?:string; marital?:string; religion?:string; blood?:string; address?:string;
+  // hasil impor/ekspor Excel 54 kolom (opsional; sensitif hanya Super Admin)
+  position?:string; levelRaw?:string; statusRaw?:string; resignDate?:string; endDate?:string; signDate?:string;
+  phoneAlt?:string; addressKtp?:string; addressDomisili?:string; barcode?:string; branch?:string;
+  approvalLine?:string; manager?:string; grade?:string; kelas?:string; photo?:string;
+  nikKtp?:string; npwp?:string; ptkp?:string; taxStatus?:string; taxConfig?:string;
+  bankName?:string; bankAccount?:string; bankHolder?:string; bpjsTk?:string; bpjsKes?:string;
+  passport?:string; passportExp?:string };
 type Shift = { id:number; name:string; start:string; end:string; grace:number };
 type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; status:string; selfie?:string; note:string };
 type Req = { id:number; empId:number; kind:string; date:string; reason:string; status:'Menunggu'|'Disetujui'|'Ditolak'|'Dibatalkan'; approverType?:string; approverPosition?:string|null; policy?:string; policyCode?:string; endDate?:string; days?:number; attachment?:boolean };
@@ -21,7 +29,14 @@ async function api(path:string,token:string,opts:any={}){
   if(!r.ok) throw new Error(j?.error||('Server menjawab '+r.status+'. Coba lagi.'));
   return j;
 }
-const mapEmp=(e:any):Emp=>({id:e.id,nik:e.nik,name:e.name,dept:e.department,level:e.level,status:e.status,gender:e.gender||'',shift:e.shift_name||'Pagi',join:String(e.join_date||'').slice(0,10),leaveBalance:e.leave_balance??12});
+const mapEmp=(e:any):Emp=>({id:e.id,nik:e.nik,name:e.name,dept:e.department,level:e.level,status:e.status,gender:e.gender||'',shift:e.shift_name||'Pagi',join:String(e.join_date||'').slice(0,10),leaveBalance:e.leave_balance??12,
+  position:e.position||'',levelRaw:e.level_raw||'',statusRaw:e.status_raw||'',resignDate:String(e.resign_date||'').slice(0,10),endDate:String(e.end_date||'').slice(0,10),signDate:String(e.sign_date||'').slice(0,10),
+  email:e.email||'',phone:e.phone||'',phoneAlt:e.phone_alt||'',birthPlace:e.birth_place||'',birthDate:String(e.birth_date||'').slice(0,10),
+  marital:e.marital||'',religion:e.religion||'',blood:e.blood||'',addressKtp:e.address_ktp||'',addressDomisili:e.address_domisili||'',
+  barcode:e.barcode||'',branch:e.branch||'',approvalLine:e.approval_line||'',manager:e.manager||'',grade:e.grade||'',kelas:e.kelas||'',
+  nikKtp:e.nik_ktp||'',npwp:e.npwp||'',ptkp:e.ptkp||'',taxStatus:e.tax_status||'',taxConfig:e.tax_config||'',
+  bankName:e.bank_name||'',bankAccount:e.bank_account||'',bankHolder:e.bank_holder||'',bpjsTk:e.bpjs_tk||'',bpjsKes:e.bpjs_kes||'',
+  passport:e.passport||'',passportExp:String(e.passport_exp||'').slice(0,10)});
 const mapShift=(x:any):Shift=>({id:x.id,name:x.name,start:String(x.start_time).slice(0,5),end:String(x.end_time).slice(0,5),grace:x.grace_minutes});
 const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Date(a.clock_time).toTimeString().slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||''});
 const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null});
@@ -101,7 +116,7 @@ export default function App(){
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',seedReq));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [timeOpen,setTimeOpen]=useState(false); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false);
+ const [timeOpen,setTimeOpen]=useState(false); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[]));
  const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
@@ -140,6 +155,7 @@ export default function App(){
  useEffect(()=>{localStorage.setItem('lockin-leaveTx',JSON.stringify(leaveTx))},[leaveTx]);
  useEffect(()=>{localStorage.setItem('lockin-leaveBlocks',JSON.stringify(leaveBlocks))},[leaveBlocks]);
  useEffect(()=>{localStorage.setItem('lockin-user',JSON.stringify(user))},[user]);
+ useEffect(()=>{try{localStorage.setItem('lockin-exports',JSON.stringify(exportJobs.slice(0,10)))}catch{/* file ekspor besar: tetap di memori sesi ini */}},[exportJobs]);
  useEffect(()=>{if(token)localStorage.setItem('lockin-token',token);else localStorage.removeItem('lockin-token')},[token]);
  useEffect(()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const t=setInterval(()=>setSlide(s=>(s+1)%2),5000);return ()=>clearInterval(t)},[]);
  const say=(m:string)=>{setToast(m);setTimeout(()=>setToast(''),3200)};
@@ -247,7 +263,7 @@ export default function App(){
    }};
  const simpanKaryawan=async(emp:Emp,editId?:number,diam=false)=>{
    if(server){ try{
-     const body={nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:emp.shift,join_date:emp.join||null,leave_balance:emp.leaveBalance};
+     const body={...empKeBody(emp)};
      if(editId)await api(`/api/employees/${editId}`,token,{method:'PUT',body:JSON.stringify(body)});
      else await api('/api/employees',token,{method:'POST',body:JSON.stringify(body)});
      await muatServer(token);
@@ -261,7 +277,7 @@ export default function App(){
  const prosesResignMassal=async(ids:number[])=>{
    const target=emps.filter(x=>ids.includes(x.id));
    if(server){ try{ for(const emp of target){ await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify({nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:'Resign',gender:emp.gender,shift_name:emp.shift,join_date:emp.join||null,leave_balance:emp.leaveBalance})}); } await muatServer(token); }catch(err){return gagal(err)} }
-   else setEmps(emps.map(x=>ids.includes(x.id)?{...x,status:'Resign'}:x));
+   else setEmps(emps.map(x=>ids.includes(x.id)?{...x,status:'Resign',resignDate:today()}:x));
    say(target.length+' karyawan diproses pengunduran dirinya.'); return true};
  const ubahShiftKaryawan=async(emp:Emp,shiftBaru:string)=>{
    if(server){ try{
@@ -304,6 +320,73 @@ export default function App(){
    setSelfie('');say(`Absen ${type} tercatat pukul ${time}.`);
  };
 
+ const empKeBody=(emp:Emp)=>({nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:emp.shift,join_date:emp.join||null,leave_balance:emp.leaveBalance,
+   position:emp.position||'',level_raw:emp.levelRaw||'',status_raw:emp.statusRaw||'',resign_date:emp.resignDate||null,end_date:emp.endDate||null,sign_date:emp.signDate||null,
+   email:emp.email||'',phone:emp.phone||'',phone_alt:emp.phoneAlt||'',birth_place:emp.birthPlace||'',birth_date:emp.birthDate||null,
+   marital:emp.marital||'',religion:emp.religion||'',blood:emp.blood||'',address_ktp:emp.addressKtp||'',address_domisili:emp.addressDomisili||'',
+   barcode:emp.barcode||'',branch:emp.branch||'',approval_line:emp.approvalLine||'',manager:emp.manager||'',grade:emp.grade||'',kelas:emp.kelas||'',
+   nik_ktp:emp.nikKtp||'',npwp:emp.npwp||'',ptkp:emp.ptkp||'',tax_status:emp.taxStatus||'',tax_config:emp.taxConfig||'',
+   bank_name:emp.bankName||'',bank_account:emp.bankAccount||'',bank_holder:emp.bankHolder||'',bpjs_tk:emp.bpjsTk||'',bpjs_kes:emp.bpjsKes||'',
+   passport:emp.passport||'',passport_exp:emp.passportExp||null});
+ // Ekspor karyawan: pilih filter (aktif / aktif+resign / resign) -> Oke ->
+ // file .xlsx 54 kolom dibuat, hasilnya muncul di Inbox (Pembuat Laporan)
+ // untuk diunduh, sama seperti alur ekspor HRIS.
+ const buatEksporKaryawan=async(cakupan:string)=>{
+   let sumber=emps;
+   if(server){try{const semua=await api('/api/employees?semua=1',token);sumber=semua.map(mapEmp);}catch(err){return gagal(err)}}
+   const resign=(e:Emp)=>!!e.resignDate||e.status==='Resign';
+   const terpilih=sumber.filter(e=>cakupan==='aktif'?!resign(e):cakupan==='resign'?resign(e):true)
+     .sort((a,b)=>a.name.localeCompare(b.name));
+   if(!terpilih.length)return say('Tidak ada karyawan pada filter itu, ekspor dibatalkan.');
+   const blob=await buatXlsx(EMPLOYEE_HEADERS,terpilih.map(e=>empKeBaris(e,{superAdmin:isSuper,company:settings.company,hariIni:today()})));
+   const cap=new Date();const pad=(n:number)=>String(n).padStart(2,'0');
+   const namaFile=`Employee_${cap.getFullYear()}${pad(cap.getMonth()+1)}${pad(cap.getDate())}${pad(cap.getHours())}${pad(cap.getMinutes())}${pad(cap.getSeconds())}.xlsx`;
+   const dataUrl=await new Promise<string>(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result));fr.readAsDataURL(blob);});
+   const label=cakupan==='aktif'?'Karyawan aktif saja':cakupan==='resign'?'Karyawan resign saja':'Aktif + resign (semua)';
+   setExportJobs([{id:Date.now(),namaFile,jumlah:terpilih.length,filter:label,ukuran:blob.size,
+     waktu:cap.toLocaleString('id-ID'),dataUrl,oleh:user.name},...exportJobs]);
+   say(`Ekspor ${terpilih.length} karyawan selesai — hasilnya ada di Inbox (lonceng) untuk diunduh.`);
+ };
+ const hitungEkspor=async()=>{
+   if(!server)return null;
+   try{const semua=(await api('/api/employees?semua=1',token)).map(mapEmp);
+     const r=semua.filter((e:Emp)=>!!e.resignDate||e.status==='Resign').length;
+     return {aktif:semua.length-r,resign:r,semua:semua.length};}catch{return null}};
+ const unduhEkspor=(job:any)=>{
+   const a=document.createElement('a');a.href=job.dataUrl;a.download=job.namaFile;a.click();
+   say(job.namaFile+' terunduh ('+job.jumlah+' karyawan, filter: '+job.filter+').');};
+ // Impor karyawan dari .xlsx/.csv 54 kolom. Mode 'perbarui': Employee ID sama
+ // diperbarui (shift & saldo cuti lama dipertahankan); mode 'tambah': yang
+ // sudah ada dilewati. Admin: kolom sensitif tidak disimpan.
+ const imporKaryawan=async(rows:Record<string,string>[],modeImpor:string)=>{
+   const masuk=rows.map(r=>barisKeEmp(r,isSuper)).filter((e:any)=>e.nik&&e.name&&e.dept);
+   const dilewati=rows.length-masuk.length;
+   if(server){
+     try{
+       const j=await api('/api/employees/import',token,{method:'POST',body:JSON.stringify({mode:modeImpor,rows:masuk.map((e:any)=>empKeBody(e))})});
+       await muatServer(token);
+       say(`Impor selesai: ${j.baru} baru, ${j.diperbarui} diperbarui, ${j.dilewati+dilewati} dilewati.`);
+       return true;
+     }catch(err){gagal(err);return false}
+   }
+   const byNik=new Map(emps.map(e=>[e.nik,e]));let nextId=Math.max(0,...emps.map(e=>e.id))+1;
+   let baru=0,diperbarui=0,lewat=dilewati;const hasil=[...emps];
+   for(const e of masuk){
+     const lama=byNik.get(e.nik);
+     if(lama){
+       if(modeImpor!=='perbarui'){lewat++;continue;}
+       const i=hasil.findIndex(x=>x.id===lama.id);
+       hasil[i]={...lama,...e,id:lama.id,shift:lama.shift,leaveBalance:lama.leaveBalance};
+       diperbarui++;
+     }else{
+       const emp:Emp={...e,id:nextId++,shift:'Pagi',leaveBalance:12};
+       hasil.push(emp);byNik.set(e.nik,emp);baru++;
+     }
+   }
+   setEmps(hasil);
+   say(`Impor selesai: ${baru} baru, ${diperbarui} diperbarui, ${lewat} dilewati.${isAdmin?' Kolom NPWP/bank/BPJS/pajak tidak disimpan (akses Admin).':''}`);
+   return true;
+ };
  const exportCsv=(name:string,rows:string[][])=>{const csv=rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;a.click();say('File CSV terunduh, bisa dibuka di Excel.')};
  const recapRows=server&&recapApi?recapApi.map((r:any)=>({e:{id:r.employee_id,nik:r.nik,name:r.name,dept:r.department} as Emp,hadir:r.hadir,telat:r.telat,izin:r.izin,sakit:r.sakit,alpha:r.alpha,lembur:r.lembur}))
    :emps.map((e,i)=>{const mine=atts.filter(a=>a.empId===e.id);return{e,hadir:20+(i%5),telat:mine.filter(a=>a.status==='Telat').length+(i%3),izin:i%6===0?1:0,sakit:i%8===0?1:0,alpha:i%11===0?1:0,lembur:(i%4)*2}});
@@ -492,14 +575,15 @@ export default function App(){
 
   {view==='inbox'&&(()=>{const cats=['Kotak Masuk','Lembur','Cuti','Pembuat Laporan','Delegasi','Ganti Shift','Absensi','Ganti Data','Penggantian Biaya','Tambah Karyawan','Pindah Karyawan','MPP','Tujuan','Ulasan','Formulir','Lembar Waktu','Tugas',...(isAdmin?[]:['Penggajian']),'Pengingat','Terkirim'];
     const msgs=[
+      ...exportJobs.map((j:any)=>({id:j.id,cat:'Pembuat Laporan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:j.waktu,isNew:true,job:j})),
       {id:1,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'Hari ini',isNew:true},
       {id:2,cat:'Penggajian',from:'LOCKIN',title:'Unduh Laporan Detail Gaji XLS',when:'Hari ini',isNew:true},
       {id:3,cat:'Penggajian',from:'LOCKIN',title:'Jalankan penggajian',when:'Hari ini',isNew:true},
       {id:4,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'Hari ini'},
-      {id:5,cat:'Karyawan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'Hari ini'},
+      {id:5,cat:'Pembuat Laporan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'Hari ini'},
       {id:6,cat:'Penggajian',from:'LOCKIN',title:'Jalankan penggajian',when:'21-12-2026',isNew:true},
       {id:7,cat:'Absensi',from:'Karyawan Demo',title:'Pengajuan Absensi Disetujui',when:'18-12-2026'},
-      {id:8,cat:'Karyawan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'17-12-2026'},
+      {id:8,cat:'Pembuat Laporan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'17-12-2026'},
       {id:9,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'11-12-2026'},
       ...reqs.map((r,i)=>({id:100+r.id,cat:r.kind==='Lembur'?'Lembur':r.kind==='Cuti'?'Cuti':'Absensi',from:empName(r.empId),title:'Pengajuan '+r.kind+' — '+r.status,when:r.date,isNew:r.status==='Menunggu'}))];
     const visible=msgs.filter(m=>!(isAdmin&&m.cat==='Penggajian')).filter(m=>!inboxGone.includes(m.id)&&(inboxCat==='Kotak Masuk'||m.cat===inboxCat)&&(m.from+m.title).toLowerCase().includes(inboxQ.toLowerCase()));
@@ -525,9 +609,11 @@ export default function App(){
             {rows.length===0&&<p className="emptyNote">Tidak ada pesan di kategori ini.</p>}
             {rows.map((m,i)=><div className={'msgRow'+(m.isNew&&!inboxRead.includes(m.id)?' unread':'')} key={m.id} style={{animationDelay:(i*0.06)+'s'}}>
               <input type="checkbox" aria-label={'Pilih pesan '+m.title} checked={inboxSel.includes(m.id)} onChange={()=>toggle(m.id)}/>
-              <button className="msgMain" onClick={()=>{setInboxRead([...new Set([...inboxRead,m.id])]);say(m.title+' — dibuka (demo, data dummy).')}}>
+              <button className="msgMain" onClick={()=>{setInboxRead([...new Set([...inboxRead,m.id])]);if((m as any).job)unduhEkspor((m as any).job);else say(m.title+' — dibuka (demo, data dummy).')}}>
                 <span className="msgFrom">{m.from}{m.isNew&&!inboxRead.includes(m.id)&&<em className="newTag">baru</em>}</span>
-                <span className="msgTitle">{m.title}</span></button>
+                <span className="msgTitle">{m.title}</span>
+                {(m as any).job&&<span className="msgDetail">{(m as any).job.namaFile} · {(m as any).job.jumlah} karyawan · filter {(m as any).job.filter} · {Math.max(1,Math.round((m as any).job.ukuran/1024))} KB — klik untuk unduh .xlsx</span>}</button>
+              {(m as any).job&&<button className="small primary" onClick={()=>{setInboxRead([...new Set([...inboxRead,m.id])]);unduhEkspor((m as any).job)}}><Icon n="external" size={15}/> Unduh</button>}
               <span className="msgWhen">{m.when}</span></div>)}
             <div className="inboxPager"><button disabled={page<=1} onClick={()=>setInboxPage(page-1)}>«</button>
               {Array.from({length:pages},(_,i)=>i+1).map(n=><button key={n} className={n===page?'on':''} onClick={()=>setInboxPage(n)}>{n}</button>)}
@@ -562,7 +648,7 @@ export default function App(){
   {view==='ptkp'&&!isKaryawan&&<PenyesuaianPtkp emps={emps} go={go} say={say} exportCsv={exportCsv} isSuper={isSuper}/>}
 
   {view==='employees'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Data semua karyawan hanya untuk Super Admin/Admin. Sebagai User (Employee), data dirimu ada di Profil Saya (ESS).</p><button className="primary" onClick={()=>go('profile')}>Ke Profil Saya</button></section>}
-  {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} exportCsv={exportCsv} go={go}/>}
+  {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor}/>}
   {view==='shift'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Shift Saya</h1><p className="muted">{saya?`Shift ${saya.shift} · ${saya.dept} · ${saya.level}`:'Shift belum terhubung.'} Perubahan jadwal diajukan lewat pengajuan, diatur Admin/Super Admin.</p><button className="primary" onClick={()=>request('Izin')}>Ajukan perubahan</button></section>}
   {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}><Icon n="plus" size={17}/>Tambah shift</button></div>
     <div className="grid4">{shifts.map(s=><div className="shiftCard" key={s.id}><b>{s.name}</b><span>{s.start} – {s.end}</span><small>Toleransi telat {s.grace} menit</small><button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button></div>)}</div>
@@ -1055,13 +1141,13 @@ export default function App(){
       <label>Tanggal<input name="date" type="date" defaultValue={today()} required/></label>
       <label>Alasan<textarea name="reason" required placeholder="Tulis alasan…"/></label>
       <button className="primary big">Kirim pengajuan</button></form>}
-    {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={id:Date.now(),nik:String(f.get('nik')),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today(),leaveBalance:Number(f.get('leaveBalance')||12)};simpanKaryawan(emp,modal.emp?.id)}}>
+    {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={...(modal.emp||{}),id:modal.emp?.id||Date.now(),nik:String(f.get('nik')),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today(),leaveBalance:Number(f.get('leaveBalance')||12)};simpanKaryawan(emp,modal.emp?.id)}}>
       <h2>{modal.emp?'Edit':'Tambah'} karyawan</h2>
       <label>Nama<input name="name" defaultValue={modal.emp?.name||''} required/></label>
       <label>NIK<input name="nik" defaultValue={modal.emp?.nik||'EMP-'+(1000+emps.length+1)} required/></label>
       <label>Departemen<select name="dept" defaultValue={modal.emp?.dept}>{DEPTS.map(d=><option key={d}>{d}</option>)}</select></label>
       <label>Jabatan (job position)<select name="level" defaultValue={modal.emp?.level}><option>Operator</option><option>Staf</option><option>Pemimpin</option><option>Manajer</option></select></label>
-      <label>Status<select name="status" defaultValue={modal.emp?.status}><option>Tetap</option><option>Percobaan</option><option>Kontrak</option></select></label>
+      <label>Status<select name="status" defaultValue={modal.emp?.status}><option>Tetap</option><option>Percobaan</option><option>Kontrak</option><option>Pelatihan</option><option>Resign</option></select></label>
       <label>Jenis kelamin<select name="gender" defaultValue={modal.emp?.gender}><option>Perempuan</option><option>Laki-laki</option></select></label>
       <label>Shift<select name="shift" defaultValue={modal.emp?.shift}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</select></label>
       <label>Saldo cuti (hari)<input name="leaveBalance" type="number" min="0" max="365" defaultValue={modal.emp?.leaveBalance??12}/></label>
@@ -1140,19 +1226,118 @@ export default function App(){
  </div>;
 }
 
-function Employees({emps,onDelete,server,query,setQuery,say,setModal,exportCsv,go}:any){
+function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,buatEkspor,imporKaryawan,hitungEkspor}:any){
  const [dept,setDept]=useState('Semua');
- const rows=emps.filter((e:Emp)=>(dept==='Semua'||e.dept===dept)&&(e.name+e.nik+e.dept).toLowerCase().includes(query.toLowerCase()));
- return <div className="wizardWrap"><DirektoriSide active="employees" go={go}/><section className="card reveal wizardMain"><div className="headRow"><div><h1 className="pageTitle">Karyawan</h1><p className="muted">{rows.length} karyawan ditampilkan{server?' · dari server':' · data dummy'}</p></div>
-  <div className="row wrap"><input placeholder="Cari nama / NIK…" value={query} onChange={e=>setQuery(e.target.value)}/>
-  <select value={dept} onChange={e=>setDept(e.target.value)}><option>Semua</option>{DEPTS.map(d=><option key={d}>{d}</option>)}</select>
-  <button onClick={()=>exportCsv('karyawan.csv',[['NIK','Nama','Departemen','Jabatan','Status','Shift','Saldo cuti'],...rows.map((e:Emp)=>[e.nik,e.name,e.dept,e.level,e.status,e.shift,String(e.leaveBalance)])])}>Ekspor CSV</button>
-  <button onClick={()=>go('transfer')}>Pindah karyawan</button><button className="primary" onClick={()=>go('addEmployee')}><Icon n="plus" size={17}/>Tambah karyawan</button></div></div>
-  <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>NIK</th><th>Departemen</th><th>Jabatan</th><th>Status</th><th>Shift</th><th>Saldo cuti</th><th>Aksi</th></tr></thead><tbody>
-  {rows.map((e:Emp)=><tr key={e.id}><td><span className="avatar sm">{initials(e.name)}</span> {e.name}</td><td>{e.nik}</td><td>{e.dept}</td><td>{e.level}</td><td><span className="tag ok">{e.status}</span></td><td>{e.shift}</td><td>{e.leaveBalance} hari</td>
+ const [cakupan,setCakupan]=useState('aktif'); // aktif | semua | resign
+ const [halaman,setHalaman]=useState(1);
+ const [panel,setPanel]=useState(''); // '' | 'ekspor' | 'impor'
+ const [filterEkspor,setFilterEkspor]=useState('aktif');
+ const [hasilBaca,setHasilBaca]=useState<any>(null);
+ const [modeImpor,setModeImpor]=useState('perbarui');
+ const [sibuk,setSibuk]=useState(false);
+ const resign=(e:Emp)=>!!e.resignDate||e.status==='Resign';
+ const depts=[...new Set([...DEPTS,...emps.map((e:Emp)=>e.dept).filter(Boolean)])];
+ const [jumlahServer,setJumlahServer]=useState<any>(null);
+ useEffect(()=>{if(panel==='ekspor'&&server)hitungEkspor().then((j:any)=>j&&setJumlahServer(j))},[panel,server]);
+ const jumlah=jumlahServer||{aktif:emps.filter((e:Emp)=>!resign(e)).length,resign:emps.filter(resign).length,semua:emps.length};
+ const rows=emps.filter((e:Emp)=>(cakupan==='semua'||(cakupan==='resign'?resign(e):!resign(e)))
+   &&(dept==='Semua'||e.dept===dept)
+   &&(e.name+e.nik+e.dept+(e.position||'')+(e.email||'')).toLowerCase().includes(query.toLowerCase()))
+   .sort((a:Emp,b:Emp)=>a.name.localeCompare(b.name));
+ const perHalaman=25;const totalHalaman=Math.max(1,Math.ceil(rows.length/perHalaman));
+ const hal=Math.min(halaman,totalHalaman);
+ const tampil=rows.slice((hal-1)*perHalaman,hal*perHalaman);
+ const analisis=hasilBaca?analisisImpor(hasilBaca.headers,hasilBaca.rows):null;
+ const pilihFile=async(f:File)=>{
+   setSibuk(true);
+   try{const h=await bacaFileKaryawan(f);setHasilBaca(h);
+     say(h.rows.length+' baris terbaca dari '+h.namaFile+'. Cek pratinjau kualitas sebelum impor.');}
+   catch(e:any){setHasilBaca(null);say(e?.message||'File tidak bisa dibaca.');}
+   setSibuk(false);};
+ const unduhTemplate=async()=>{
+   const contoh=EMPLOYEE_HEADERS.map(h=>({'Employee ID':'EMP-1001','Full Name':'Contoh Karyawan (dummy)','Organization':'Produksi','Job Position':'Operator Sewing','Job Level':'Operator','Join Date':'2026-01-05','Status Employee':'Probation','Email':'contoh@contoh.id','Gender':'Female','Marital Status':'Single','Religion':'Islam','Branch Name':'PT Contoh Manufaktur (dummy)'} as any)[h]||'');
+   const blob=await buatXlsx(EMPLOYEE_HEADERS,[contoh]);
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='template-impor-karyawan-lockin.xlsx';a.click();
+   say('Template impor .xlsx terunduh (54 kolom, 1 baris contoh dummy).');};
+ return <div className="wizardWrap"><DirektoriSide active="employees" go={go}/><section className="card reveal wizardMain">
+  <div className="headRow"><div><h1 className="pageTitle">Karyawan</h1>
+   <p className="muted">{rows.length} karyawan ditampilkan · {jumlah.aktif} aktif · {jumlah.resign} resign{server?' · dari server':' · data dummy'}</p></div>
+  <div className="row wrap"><input placeholder="Cari nama / ID / posisi…" value={query} onChange={e=>{setQuery(e.target.value);setHalaman(1)}}/>
+  <select value={cakupan} onChange={e=>{setCakupan(e.target.value);setHalaman(1)}} aria-label="Filter status karyawan">
+    <option value="aktif">Aktif saja ({jumlah.aktif})</option>
+    <option value="semua">Aktif + resign ({jumlah.semua})</option>
+    <option value="resign">Resign saja ({jumlah.resign})</option></select>
+  <select value={dept} onChange={e=>{setDept(e.target.value);setHalaman(1)}} aria-label="Filter organisasi"><option>Semua</option>{depts.map(d=><option key={d}>{d}</option>)}</select>
+  <button onClick={()=>setPanel(panel==='ekspor'?'':'ekspor')}><Icon n="external" size={16}/> Ekspor</button>
+  <button onClick={()=>setPanel(panel==='impor'?'':'impor')}><Icon n="report" size={16}/> Impor</button>
+  <button onClick={()=>go('transfer')}>Pindah karyawan</button>
+  <button className="primary" onClick={()=>go('addEmployee')}><Icon n="plus" size={17}/>Tambah karyawan</button></div></div>
+
+  {panel==='ekspor'&&<div className="panelEkspor reveal">
+    <h3>Ekspor karyawan (.xlsx, 54 kolom)</h3>
+    <p className="muted">Pilih filter lalu klik <b>Oke</b> — file dibuat dan hasilnya muncul di <b>Inbox</b> (ikon lonceng, kategori Pembuat Laporan) untuk diunduh.
+    {!isSuper&&' Sebagai Admin, kolom NPWP/NIK KTP/bank/BPJS/pajak dikosongkan.'}</p>
+    <div className="row wrap">
+      {[['aktif','Aktif saja'],['semua','Aktif + resign'],['resign','Resign saja']].map(([v,l])=>
+        <label key={v} className="check"><input type="radio" name="filterEkspor" checked={filterEkspor===v}
+          onChange={()=>setFilterEkspor(v)}/> {l} ({(jumlah as any)[v]})</label>)}
+      <button className="primary" disabled={sibuk} onClick={async()=>{setSibuk(true);await buatEkspor(filterEkspor);setSibuk(false);setPanel('');}}>Oke, ekspor</button>
+      <button onClick={()=>setPanel('')}>Batal</button>
+    </div></div>}
+
+  {panel==='impor'&&<div className="panelEkspor reveal">
+    <h3>Impor karyawan (.xlsx / .csv, 54 kolom)</h3>
+    <p className="muted">Format sama dengan file ekspor karyawan (Employee ID, Full Name, Organization, Job Position, …).
+    Pratinjau kualitas tampil dulu sebelum data diterapkan.
+    {!isSuper&&' Sebagai Admin, kolom NPWP/NIK KTP/bank/BPJS/pajak tidak disimpan.'}
+    {!server&&' Mode demo lokal: data tersimpan di browser ini saja — jangan impor data asli ke demo publik.'}</p>
+    <div className="row wrap">
+      <label className="fileBtn">Pilih file .xlsx/.csv<input type="file" accept=".xlsx,.csv" hidden
+        onChange={e=>{const f=e.target.files?.[0];if(f)pilihFile(f);e.target.value='';}}/></label>
+      <button onClick={unduhTemplate}>Unduh template</button>
+      <button onClick={()=>{setPanel('');setHasilBaca(null);}}>Tutup</button>
+    </div>
+    {sibuk&&<p className="muted">Membaca file…</p>}
+    {hasilBaca&&analisis&&<div className="imporPreview">
+      <div className="grid4">
+        <div className="stat"><b>{analisis.total}</b><span>Baris terbaca</span></div>
+        <div className="stat"><b>{analisis.aktif} aktif · {analisis.resign} resign</b><span>Berdasarkan Resign Date</span></div>
+        <div className="stat"><b>{analisis.kolomDikenal}/{analisis.kolomTotal}</b><span>Kolom dikenal</span></div>
+        <div className="stat"><b>{analisis.organisasi}</b><span>Organisasi</span></div>
+      </div>
+      <ul className="imporCatatan">
+        <li>Status: {Object.entries(analisis.status).map(([k,v])=>k+' '+v).join(' · ')}</li>
+        {analisis.duplikatId>0&&<li className="warnText">Duplikat Employee ID: {analisis.duplikatId} nilai — baris terakhir yang dipakai saat perbarui.</li>}
+        {analisis.duplikatEmail>0&&<li className="warnText">Duplikat email: {analisis.duplikatEmail} nilai — akun login ESS perlu email unik, cek sebelum undang.</li>}
+        {analisis.duplikatNikKtp>0&&<li className="warnText">Duplikat NIK KTP: {analisis.duplikatNikKtp} nilai — kemungkinan salah input, perlu dibersihkan di sumber.</li>}
+        {analisis.intiKurang>0&&<li className="warnText">{analisis.intiKurang} baris data inti kurang (ID/nama/organisasi/posisi/tanggal masuk/email) — baris tanpa ID/nama/organisasi dilewati.</li>}
+        {analisis.tanggalRusak>0&&<li className="warnText">{analisis.tanggalRusak} tanggal tidak terbaca — dikosongkan saat impor.</li>}
+        {analisis.kolomTakDikenal.length>0&&<li>Kolom tidak dikenal (diabaikan): {analisis.kolomTakDikenal.join(', ')}</li>}
+        {analisis.kolomKosong.length>0&&<li>Kolom kosong semua: {analisis.kolomKosong.join(', ')}</li>}
+      </ul>
+      <div className="row wrap">
+        <label className="check"><input type="radio" name="modeImpor" checked={modeImpor==='perbarui'} onChange={()=>setModeImpor('perbarui')}/> Tambah + perbarui berdasarkan Employee ID</label>
+        <label className="check"><input type="radio" name="modeImpor" checked={modeImpor==='tambah'} onChange={()=>setModeImpor('tambah')}/> Tambah yang baru saja</label>
+        <button className="primary" disabled={sibuk} onClick={async()=>{setSibuk(true);
+          const ok=await imporKaryawan(hasilBaca.rows,modeImpor);setSibuk(false);
+          if(ok){setHasilBaca(null);setPanel('');setCakupan('semua');setHalaman(1);}}}>Terapkan impor</button>
+      </div>
+    </div>}
+  </div>}
+
+  <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Employee ID</th><th>Organisasi</th><th>Level</th><th>Status</th><th>Shift</th><th>Saldo cuti</th><th>Aksi</th></tr></thead><tbody>
+  {tampil.map((e:Emp)=><tr key={e.id}><td><span className="avatar sm">{initials(e.name)}</span> {e.name}{e.position&&<small className="cellSub">{e.position}</small>}</td><td>{e.nik}</td><td>{e.dept}</td><td>{e.levelRaw||e.level}</td>
+  <td><span className={'tag '+(resign(e)?'badTag':'ok')}>{resign(e)?'Resign':e.status}</span>{resign(e)&&e.resignDate&&<small className="cellSub">{e.resignDate}</small>}</td><td>{e.shift}</td><td>{e.leaveBalance} hari</td>
   <td><span className="row"><button className="small" onClick={()=>setModal({type:'emp',emp:e})}>Ubah</button>
   <button className="small danger" onClick={()=>{if(confirm('Hapus '+e.name+'?'))onDelete(e)}}>Hapus</button></span></td></tr>)}
-  </tbody></table></div></section></div>;
+  {tampil.length===0&&<tr><td colSpan={8}><p className="emptyNote">Tidak ada karyawan pada filter ini.</p></td></tr>}
+  </tbody></table></div>
+  <div className="inboxPager">
+    <button disabled={hal<=1} onClick={()=>setHalaman(hal-1)}>‹ Sebelumnya</button>
+    <span className="muted">Halaman {hal} dari {totalHalaman} · {rows.length} karyawan</span>
+    <button disabled={hal>=totalHalaman} onClick={()=>setHalaman(hal+1)}>Berikutnya ›</button>
+  </div>
+ </section></div>;
 }
 
 // Profil karyawan — Info pribadi: data dasar, keluarga, kontak darurat.

@@ -675,3 +675,20 @@ input,select,textarea{min-width:0}
 @media(max-width:900px){.zeerpArt{height:242px;margin-bottom:16px}.zc1{bottom:4px}.zc3{bottom:4px}}
 @media(max-width:400px){.brand b{display:block}}
 @media(max-width:359px){.topbar .brand b{display:none}}
+
+/* Ekspor/impor karyawan + hasil ekspor di Inbox */
+.panelEkspor{border:1px solid #d7e3f4;background:#f6faff;border-radius:12px;padding:16px 18px;margin:14px 0}
+.panelEkspor h3{margin:0 0 6px}
+.panelEkspor .check{display:inline-flex;align-items:center;gap:7px;margin:0}
+.panelEkspor .check input{width:auto;margin:0}
+.imporPreview{margin-top:14px}
+.imporCatatan{margin:12px 0;padding-left:20px;color:#475467;line-height:1.55}
+.warnText{color:#b4232e;font-weight:600}
+.tag.badTag{background:#fdecec;color:#b4232e}
+.msgDetail{display:block;color:#667085;font-size:13px;margin-top:3px;overflow-wrap:anywhere}
+@media(max-width:900px){.panelEkspor{padding:14px}.panelEkspor .row>*{flex:1 1 auto}}
+.msgMain{justify-items:start}
+.msgFrom,.msgTitle,.msgDetail{text-align:left;justify-self:start}
+.wizardMain .headRow .row input{width:230px;max-width:100%}
+.wizardMain .headRow .row select{width:auto;max-width:100%}
+@media(max-width:900px){.wizardMain .headRow .row input,.wizardMain .headRow .row select{width:100%}}

@@ -93,13 +93,34 @@ npm run build && npm start     # http://localhost:3000
 ## API ringkas (semua kecuali health & login wajib `Authorization: Bearer <token>`)
 `GET /api/health` · `POST /api/auth/login` · `GET /api/auth/me` ·
 `PUT /api/auth/profile` · `PUT /api/auth/photo` · `POST /api/auth/change-password` ·
-`GET/POST /api/employees` · `PUT/DELETE /api/employees/:id` ·
+`GET/POST /api/employees` (`?semua=1` Super Admin/Admin: termasuk resign, untuk ekspor) ·
+`PUT/DELETE /api/employees/:id` · `POST /api/employees/import` (massal, maks 5.000 baris) ·
 `GET/POST /api/shifts` · `DELETE /api/shifts/:id` ·
 `POST /api/attendance/clock` · `GET /api/attendance?date=&from=&to=&limit=` ·
 `GET /api/attendance/selfie/:file` (Super Admin/Admin) ·
 `GET/POST /api/requests` · `POST /api/requests/:id/decide` (`Disetujui`/`Ditolak`) ·
 `GET/PUT /api/settings` (PUT Super Admin) · `GET/PUT /api/approval-routes` (PUT Super Admin) ·
 `GET /api/payroll` (Super Admin semua, karyawan slip sendiri, Admin 403) · `GET /api/recap?month=YYYY-MM`
+
+## Ekspor / impor karyawan (Excel 54 kolom) + Inbox
+Format mengikuti file ekspor HRIS yang dicek 2026-12-23: 1 sheet, 54 kolom
+(Employee ID … TIN), status Probation/TRAINING/Contract/Permanent, aktif =
+Resign Date kosong.
+- **Ekspor**: Karyawan → Ekspor → pilih filter (Aktif saja / Aktif + resign /
+  Resign saja) → Oke. File `.xlsx` dibuat dan hasilnya muncul di **Inbox**
+  (lonceng, kategori Pembuat Laporan) sebagai "Ekspor Karyawan Selesai"
+  dengan tombol Unduh — sama seperti alur ekspor HRIS.
+- **Impor**: Karyawan → Impor → pilih `.xlsx`/`.csv` → pratinjau kualitas
+  (baris, aktif/resign, kolom dikenal/kosong, duplikat Employee ID/email/
+  NIK KTP, data inti kurang, tanggal rusak) → mode tambah+perbarui
+  berdasarkan Employee ID (shift & saldo cuti lama dipertahankan) atau
+  tambah yang baru saja. Template .xlsx tersedia di panel Impor.
+- **Kolom sensitif** (NPWP, NIK KTP, bank, BPJS, PTKP/pajak, paspor):
+  hanya Super Admin yang mengekspor/mengimpor/melihatnya. Admin mengekspor
+  dengan kolom itu kosong dan impor Admin tidak menyimpan/menimpa nilai lama.
+- Hasil ekspor tersimpan di browser (maks 10 terakhir); di mode server data
+  diambil segar dari API saat ekspor. Jangan impor data asli ke demo publik
+  (GitHub Pages) — data asli hanya di VPS setelah persetujuan + backup.
 
 ## Sisa celah sebelum pilot (jujur)
 - Jalur PostgreSQL belum diuji di mesin pengembangan ini (tidak ada PostgreSQL/Docker);
