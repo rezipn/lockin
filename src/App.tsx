@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-type View = 'home'|'profile'|'employees'|'recruitment'|'attendance'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings';
+type View = 'home'|'profile'|'employees'|'recruitment'|'attendance'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings'|'inbox';
 type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string };
 type Shift = { id:number; name:string; start:string; end:string; grace:number };
 type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; status:string; selfie?:string; note:string };
@@ -30,6 +30,8 @@ const seedReq:Req[]=[{id:1,empId:3,kind:'Cuti',date:today(),reason:'Keperluan ke
 function load<T>(k:string,fallback:T):T{try{const v=localStorage.getItem('lockin-'+k);return v?JSON.parse(v):fallback}catch{return fallback}}
 function distM(a:number,b:number,c:number,d:number){const R=6371000,t=(x:number)=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
 const initials=(n:string)=>n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
+const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z'};
+const Icon=({n,size=20}:{n:string;size?:number})=>n==='grid'?<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5,12,19].map(y=>[5,12,19].map(x=><circle key={x+'-'+y} cx={x} cy={y} r="1.9"/>))}</svg>:<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[n]||ICONS.apps}/></svg>;
 
 export default function App(){
  const [user,setUser]=useState(()=>{const q=new URLSearchParams(location.search);return q.has('demo')?{name:'Admin HR',role:'Admin HR'}:load<any>('user',null)});
@@ -40,7 +42,7 @@ export default function App(){
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',seedReq));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [timeOpen,setTimeOpen]=useState(true); const [slide,setSlide]=useState(0); const [announceTab,setAnnounceTab]=useState('Pengumuman');
+ const [timeOpen,setTimeOpen]=useState(true); const [slide,setSlide]=useState(0); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false);
  const [settings,setSettings]=useState(()=>load('settings',{company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
@@ -124,8 +126,8 @@ export default function App(){
    <small className="muted">{server?'Data bersama dari server — semua HP melihat data yang sama.':'DEMO LOKAL · DATA DUMMY di browser ini saja — deploy VPS untuk data bersama.'}</small>
  </div></div>;
 
- const nav:[View,string,string][]=[['home','⌂','Beranda'],['profile','◎','Profil Karyawan'],['employees','♟','Karyawan'],['recruitment','⚑','Rekrutmen']];
- const nav2:[View,string,string][]=[['finance','▣','Keuangan'],['payroll','▤','Penggajian'],['productivity','☑','Produktivitas'],['company','⌂','Perusahaan']];
+ const nav:[View,string,string][]=[['home','home','Beranda'],['profile','user','Profil Karyawan'],['employees','users','Karyawan'],['recruitment','flag','Rekrutmen']];
+ const nav2:[View,string,string][]=[['finance','wallet','Keuangan'],['payroll','pay','Penggajian'],['productivity','task','Produktivitas'],['company','building','Perusahaan']];
 
  const request=(kind:string)=>setModal({type:'request',kind});
  const submitRequest=async(e:any)=>{e.preventDefault();const f=new FormData(e.currentTarget);
@@ -201,35 +203,64 @@ export default function App(){
 
  return <div className="shell">
   <header className="topbar">
-    <button className="iconBtn burger" onClick={()=>setDrawer(!drawer)}>☰</button>
+    <button className="iconBtn burger" aria-label="Menu" onClick={()=>setDrawer(!drawer)}><Icon n="menu"/></button>
     <div className="brand"><img className="logo" src="logo.svg" alt="Logo Lockin"/><b>Lockin</b><span className="hris">HRIS ▾</span><span className={'modeTag '+(server?'server':'local')}>{modeLabel}</span></div>
     <div className="topRight">
-      <button className="summarize" onClick={()=>go('recap')}>✦ Ringkas data</button>
-      <div className="popWrap"><button className="iconBtn" onClick={()=>setPop(pop==='plus'?'':'plus')}>＋</button>
-        {pop==='plus'&&<div className="popover"><button onClick={()=>request('Cuti')}>Ajukan cuti</button><button onClick={()=>request('Lembur')}>Ajukan lembur</button><button onClick={()=>request('Koreksi Absensi')}>Ajukan koreksi absensi</button><button onClick={()=>{setModal({type:'emp'});setPop('')}}>Tambah karyawan</button></div>}</div>
-      <div className="popWrap"><button className="iconBtn" aria-label="Cari" onClick={()=>setPop(pop==='search'?'':'search')}>⌕</button>
-        {pop==='search'&&<div className="popover wide"><input autoFocus placeholder="Cari karyawan…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')go('employees')}}/><button onClick={()=>go('employees')}>Cari karyawan</button></div>}</div>
-      <div className="popWrap"><button className="iconBtn" onClick={()=>setPop(pop==='bell'?'':'bell')}>🔔{pending>0&&<em>{pending}</em>}</button>
-        {pop==='bell'&&<div className="popover wide"><b>Notifikasi</b><p>{pending} pengajuan menunggu persetujuan.</p><button onClick={()=>go('approval')}>Buka persetujuan</button></div>}</div>
-      <div className="popWrap"><button className="iconBtn gridBtn" aria-label="Ganti aplikasi" onClick={()=>setPop(pop==='apps'?'':'apps')}>⠿</button>
-        {pop==='apps'&&<div className="popover"><button onClick={()=>go('home')}>HRIS</button><button onClick={()=>go('attendance')}>Absensi</button><button onClick={()=>go('payroll')}>Penggajian</button><button onClick={()=>go('apps')}>Semua aplikasi</button></div>}</div>
-      <div className="popWrap"><button className="userChip" onClick={()=>setPop(pop==='user'?'':'user')}><span className="avatar">{initials(user.name)}</span><span className="userText"><b>{user.name}</b><small>{settings.company}</small></span></button>
-        {pop==='user'&&<div className="popover"><button onClick={()=>go('profile')}>Profil karyawan</button><button onClick={()=>go('settings')}>Pengaturan</button><button onClick={keluar}>Keluar</button></div>}</div>
+      <button className="summarize" onClick={()=>go('recap')}><Icon n="sparkle" size={17}/> Ringkas data</button>
+      <div className="popWrap"><button className={'iconBtn'+(pop==='plus'?' on':'')} aria-label="Tambah atau buat pengajuan" onClick={()=>setPop(pop==='plus'?'':'plus')}><Icon n="plus"/></button>
+        {pop==='plus'&&<div className="popover plusMenu">
+          <small>TAMBAH / BUAT</small>
+          <button onClick={()=>{setModal({type:'emp'});setPop('')}}><Icon n="users" size={18}/>Karyawan baru</button>
+          <button onClick={()=>go('shift')}><Icon n="swap" size={18}/>Pindah karyawan</button>
+          <div className="plusSep"/><small>PENGAJUAN</small>
+          <button onClick={()=>request('Cuti')}><Icon n="calendar" size={18}/>Cuti</button>
+          <button onClick={()=>{setPop('');go('attendance')}}><Icon n="clock" size={18}/>Absensi</button>
+          <button onClick={()=>request('Lembur')}><Icon n="chart" size={18}/>Lembur</button>
+          <button onClick={()=>go('shift')}><Icon n="swap" size={18}/>Ganti shift</button>
+        </div>}</div>
+      <div className="popWrap"><button className={'iconBtn'+(pop==='search'?' on':'')} aria-label="Cari" onClick={()=>setPop(pop==='search'?'':'search')}><Icon n="search"/></button>
+        {pop==='search'&&<div className="popover wide searchPop"><input autoFocus placeholder="Cari karyawan…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')go('employees')}}/><button onClick={()=>go('employees')}><Icon n="search" size={17}/>Cari karyawan</button></div>}</div>
+      <button className={'iconBtn'+(view==='inbox'?' on':'')} aria-label="Pesan dan notifikasi" onClick={()=>go('inbox')}><Icon n="bell"/>{pending>0&&<em>{pending}</em>}</button>
+      <div className="popWrap"><button className={'iconBtn gridBtn'+(pop==='apps'?' on':'')} aria-label="Ganti aplikasi" onClick={()=>setPop(pop==='apps'?'':'apps')}><Icon n="grid" size={21}/></button>
+        {pop==='apps'&&<div className="popover appsMenu"><button onClick={()=>go('home')}><Icon n="home" size={18}/>HRIS</button><button onClick={()=>go('attendance')}><Icon n="clock" size={18}/>Absensi</button><button onClick={()=>go('payroll')}><Icon n="pay" size={18}/>Penggajian</button><button onClick={()=>go('apps')}><Icon n="apps" size={18}/>Semua aplikasi</button></div>}</div>
+      <div className="popWrap"><button className={'userChip'+(pop==='user'?' on':'')} onClick={()=>setPop(pop==='user'?'':'user')}><span className="avatar">{initials(user.name)}</span><span className="userText"><b>{user.name}</b><small>{settings.company}</small></span></button>
+        {pop==='user'&&<div className="accountPanel">
+          {!hideZeerp&&<div className="zeerpPromo">
+            <div className="zeerpArt" aria-hidden="true"><div className="zeerpGlow"/><div className="zeerpScene"><div className="zeerpDash"><div className="zdHead"><span className="zdLogo">Z</span><b>zeerp</b><em>LIVE EFF</em></div><div className="zdEff"><span>Produksi Per Jam</span><b>86%</b></div><div className="zdBars"><i style={{height:'38%'}}/><i style={{height:'55%'}}/><i style={{height:'46%'}}/><i style={{height:'72%'}}/><i style={{height:'64%'}}/><i style={{height:'88%'}}/><i style={{height:'100%'}}/></div><div className="zdRows"><span>PPIC · Order berjalan</span><b>12</b></div><div className="zdRows"><span>Inventori fabric</span><b>aman</b></div></div><div className="zeerpCard zc1"><Icon n="chart" size={16}/><span>Dashboard</span></div><div className="zeerpCard zc2"><Icon n="apps" size={16}/><span>Inventori</span></div><div className="zeerpCard zc3"><Icon n="clock" size={16}/><span>PPIC</span></div></div><div className="zeerpBase"/></div>
+            <h3>Lebih optimal dengan zeerp</h3>
+            <p>Atasi tantangan pengelolaan produksi, inventori, dan operasional pabrik dengan sistem ERP yang terhubung langsung dengan data karyawan di Lockin.</p>
+            <button className="link" onClick={()=>say('zeerp: ERP garment untuk produksi, inventori, PPIC, dan laporan operasional.')}>Lihat selengkapnya</button>
+            <div className="zeerpFoot"><label className="check"><input type="checkbox" onChange={e=>{if(e.target.checked){setHideZeerp(true);say('Promo zeerp disembunyikan untuk sesi ini.')}}}/> Jangan tampilkan lagi</label>
+            <button className="primary" onClick={()=>say('Jadwal diskusi zeerp dicatat (demo). Tim akan menghubungi Admin HR.')}>Jadwalkan diskusi</button></div>
+          </div>}
+          <div className="accountMenu">
+            <div className="accountHead"><span className="avatar lg">{initials(user.name)}</span><b>{user.name}</b><small>{settings.company}</small></div>
+            <button onClick={()=>go('settings')}><Icon n="gear" size={18}/>Pengaturan akun</button>
+            <button onClick={()=>go('company')}><Icon n="building" size={18}/>Info perusahaan</button>
+            <div className="plusSep"/>
+            <button onClick={()=>say('Permintaan kontak PIC terkirim (demo).')}><Icon n="users" size={18}/>Minta kontak PIC</button>
+            <button onClick={()=>say('Pusat bantuan Lockin (demo): panduan absensi, shift, dan persetujuan.')}><Icon n="help" size={18}/>Pusat bantuan<em className="newTag">Baru</em><span className="ext"><Icon n="external" size={15}/></span></button>
+            <button onClick={()=>say('Yang baru: panel akun, kotak pesan, dan menu tambah yang lebih rapi.')}><Icon n="sparkle" size={18}/>Yang baru<span className="ext"><Icon n="external" size={15}/></span></button>
+            <button onClick={()=>say('Bantuan: hubungi Admin HR perusahaan untuk kendala akun dan absensi.')}><Icon n="help" size={18}/>Bantuan</button>
+            <button onClick={keluar}><Icon n="logout" size={18}/>Keluar</button>
+            <div className="accountLegal"><button onClick={()=>say('Kebijakan privasi Lockin (demo).')}>Privasi</button><button onClick={()=>say('Syarat penggunaan Lockin (demo).')}>Syarat</button><button onClick={()=>say('Tentang akun Lockin (demo).')}>Tentang Akun Lockin</button><small>Lockin © 2026 · DEMO · DATA DUMMY</small></div>
+          </div>
+        </div>}</div>
     </div>
   </header>
 
   <aside className={'sidebar '+(drawer?'open':'')}>
-    {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span>{ic}</span>{label}{(v==='employees'||v==='recruitment')&&<i>›</i>}</button>)}
-    <button className={['attendance','shift','approval','recap'].includes(view)?'active':''} onClick={()=>setTimeOpen(!timeOpen)}><span>◷</span>Waktu<i>{timeOpen?'⌄':'›'}</i></button>
+    {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}{(v==='employees'||v==='recruitment')&&<i><Icon n="chevR" size={15}/></i>}</button>)}
+    <button className={['attendance','shift','approval','recap'].includes(view)?'active':''} onClick={()=>setTimeOpen(!timeOpen)}><span><Icon n="clock" size={19}/></span>Waktu<i><Icon n={timeOpen?'chevD':'chevR'} size={15}/></i></button>
     {timeOpen&&<div className="subNav">
-    {([['attendance','◷','Absensi'],['shift','▦','Shift & Jadwal'],['approval','✓','Persetujuan'],['recap','▤','Rekap']] as [View,string,string][]).map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span>{ic}</span>{label}{v==='approval'&&pending>0&&<em className="badge">{pending}</em>}</button>)}
+    {([['attendance','clock','Absensi'],['shift','calendar','Shift & Jadwal'],['approval','check','Persetujuan'],['recap','report','Rekap']] as [View,string,string][]).map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{label}{v==='approval'&&pending>0&&<em className="badge">{pending}</em>}</button>)}
     </div>}
-    {nav2.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span>{ic}</span>{label}<i>›</i></button>)}
+    {nav2.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}<i><Icon n="chevR" size={15}/></i></button>)}
     <div className="sideSep"/>
-    <button className={view==='apps'?'active':''} onClick={()=>go('apps')}><span>▦</span>Aplikasi<i>›</i></button>
-    <button className={view==='integrations'?'active':''} onClick={()=>go('integrations')}><span>⌘</span>Integrasi</button>
+    <button className={view==='apps'?'active':''} onClick={()=>go('apps')}><span><Icon n="apps" size={19}/></span>Aplikasi<i><Icon n="chevR" size={15}/></i></button>
+    <button className={view==='integrations'?'active':''} onClick={()=>go('integrations')}><span><Icon n="link" size={19}/></span>Integrasi</button>
     <div className="sideSep"/>
-    <button className={view==='settings'?'active':''} onClick={()=>go('settings')}><span>⚙</span>Pengaturan</button>
+    <button className={view==='settings'?'active':''} onClick={()=>go('settings')}><span><Icon n="gear" size={19}/></span>Pengaturan</button>
     <div className="sideFoot">{server?modeLabel+' · data bersama':<>DEMO LOKAL · DATA DUMMY<br/>Produksi: VPS + PostgreSQL</>}</div>
   </aside>
   {drawer&&<div className="scrim" onClick={()=>setDrawer(false)}/>}
@@ -261,12 +292,12 @@ export default function App(){
     </div>
     <div className="homeLower">
       <section className="card reveal sideCard"><h3>Tautan Cepat</h3>
-        {([['profile','◎','Profil Karyawan'],['employees','♟','Tambah Karyawan'],['shift','⇄','Pindah Karyawan'],['settings','⌂','Pengaturan Perusahaan'],['integrations','⌘','Integrasi']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span>{ic}</span>{l}</button>)}
+        {([['profile','user','Profil Karyawan'],['employees','users','Tambah Karyawan'],['shift','swap','Pindah Karyawan'],['settings','building','Pengaturan Perusahaan'],['integrations','link','Integrasi']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}</button>)}
         <h3 className="appsTitle">Aplikasi</h3>
-        {([['productivity','▤','Formulir'],['productivity','▥','Penilaian Kinerja'],['recruitment','◎','Pengembangan Karyawan'],['recap','◈','Wawasan'],['attendance','◷','Lembar Waktu'],['company','▦','Templat Dokumen'],['recruitment','♟','Rekrutmen'],['apps','▣','Pembelajaran'],['recap','▥','Analitik'],['apps','▦','Pasar Aplikasi']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span>{ic}</span>{l}{(l==='Pengembangan Karyawan'||l==='Rekrutmen'||l==='Pembelajaran')&&<em className="newTag">Baru</em>}</button>)}
+        {([['productivity','form','Formulir'],['productivity','chart','Penilaian Kinerja'],['recruitment','users','Pengembangan Karyawan'],['recap','eye','Wawasan'],['attendance','clock','Lembar Waktu'],['company','report','Templat Dokumen'],['recruitment','flag','Rekrutmen'],['apps','book','Pembelajaran'],['recap','chart','Analitik'],['apps','apps','Pasar Aplikasi']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}{(l==='Pengembangan Karyawan'||l==='Rekrutmen'||l==='Pembelajaran')&&<em className="newTag">Baru</em>}</button>)}
         <h3 className="appsTitle">Unduh Lockin Mobile</h3>
-        <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span></span>App Store</button>
-        <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span>▶</span>Google Play</button>
+        <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span><Icon n="play" size={17}/></span>App Store</button>
+        <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span><Icon n="play" size={17}/></span>Google Play</button>
       </section>
       <div className="homeCenter">
         <section key={slide} className={'promo reveal promoIn '+(slide===0?'promoRed':'promoBlue')}>
@@ -313,6 +344,55 @@ export default function App(){
     <section className="card reveal"><h3>Riwayat absensi</h3><div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Tanggal</th><th>Tipe</th><th>Jam</th><th>Jarak</th><th>Status</th><th>Selfie</th></tr></thead>
       <tbody>{atts.slice(0,30).map(a=><tr key={a.id}><td>{empName(a.empId)}</td><td>{a.date}</td><td>{a.type}</td><td>{a.time}</td><td>{a.dist??'-'} m</td><td><span className={'tag '+(a.status==='Tepat waktu'?'ok':'warnTag')}>{a.status}</span></td><td>{a.selfie?<img className="thumb" src={a.selfie}/>:<span className="muted">✓</span>}</td></tr>)}</tbody></table></div></section>
   </>}
+
+
+  {view==='inbox'&&(()=>{const cats=['Kotak Masuk','Lembur','Cuti','Pembuat Laporan','Delegasi','Ganti Shift','Absensi','Ganti Data','Penggantian Biaya','Tambah Karyawan','Pindah Karyawan','MPP','Tujuan','Ulasan','Formulir','Lembar Waktu','Tugas','Penggajian','Pengingat','Terkirim'];
+    const msgs=[
+      {id:1,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'Hari ini',isNew:true},
+      {id:2,cat:'Penggajian',from:'LOCKIN',title:'Unduh Laporan Detail Gaji XLS',when:'Hari ini',isNew:true},
+      {id:3,cat:'Penggajian',from:'LOCKIN',title:'Jalankan penggajian',when:'Hari ini',isNew:true},
+      {id:4,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'Hari ini'},
+      {id:5,cat:'Karyawan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'Hari ini'},
+      {id:6,cat:'Penggajian',from:'LOCKIN',title:'Jalankan penggajian',when:'21-12-2026',isNew:true},
+      {id:7,cat:'Absensi',from:'Karyawan Demo',title:'Pengajuan Absensi Disetujui',when:'18-12-2026'},
+      {id:8,cat:'Karyawan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'17-12-2026'},
+      {id:9,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'11-12-2026'},
+      ...reqs.map((r,i)=>({id:100+r.id,cat:r.kind==='Lembur'?'Lembur':r.kind==='Cuti'?'Cuti':'Absensi',from:empName(r.empId),title:'Pengajuan '+r.kind+' — '+r.status,when:r.date,isNew:r.status==='Menunggu'}))];
+    const visible=msgs.filter(m=>!inboxGone.includes(m.id)&&(inboxCat==='Kotak Masuk'||m.cat===inboxCat)&&(m.from+m.title).toLowerCase().includes(inboxQ.toLowerCase()));
+    const perPage=8;const pages=Math.max(1,Math.ceil(visible.length/perPage));const page=Math.min(inboxPage,pages);
+    const rows=visible.slice((page-1)*perPage,page*perPage);
+    const unread=msgs.filter(m=>m.isNew&&!inboxRead.includes(m.id)&&!inboxGone.includes(m.id)).length;
+    const toggle=(id:number)=>setInboxSel(inboxSel.includes(id)?inboxSel.filter(x=>x!==id):[...inboxSel,id]);
+    return <div className="inboxWrap reveal">
+      <div className="inboxHead"><h1>Pesan</h1><div className="row wrap">
+        <button onClick={()=>go('approval')}><Icon n="check" size={17}/> DAFTAR PERSETUJUAN{pending>0&&<em className="badge">{pending}</em>}</button>
+        <button onClick={()=>setModal({type:'announce'})}><Icon n="mail" size={17}/> PESAN BARU</button></div></div>
+      <section className="inboxCard">
+        <div className="inboxToolbar">
+          <div className="inboxTitle">KOTAK MASUK {unread>0&&<em>{unread}</em>}</div>
+          <label className="check inboxCheck"><input type="checkbox" checked={rows.length>0&&rows.every(m=>inboxSel.includes(m.id))} onChange={e=>setInboxSel(e.target.checked?rows.map(m=>m.id):[])}/> Pilih Semua</label>
+          <button className="toolBtn" disabled={!inboxSel.length} onClick={()=>{setInboxGone([...inboxGone,...inboxSel]);setInboxSel([]);say('Pesan terpilih dihapus (demo).')}}><Icon n="trash" size={16}/> Hapus</button>
+          <button className="toolBtn" disabled={!inboxSel.length} onClick={()=>{setInboxRead([...new Set([...inboxRead,...inboxSel])]);setInboxSel([]);say('Pesan terpilih ditandai sudah dibaca.')}}><Icon n="eye" size={16}/> Dibaca</button>
+          <div className="inboxSearch"><input placeholder="CARI" value={inboxQ} onChange={e=>{setInboxQ(e.target.value);setInboxPage(1)}}/><Icon n="search" size={17}/></div>
+        </div>
+        <div className="inboxBody">
+          <nav className="inboxCats">{cats.map(c=><button key={c} className={inboxCat===c?'on':''} onClick={()=>{setInboxCat(c);setInboxPage(1);setInboxSel([])}}>{c.toUpperCase()}{c==='Kotak Masuk'&&unread>0&&<em>{unread}</em>}</button>)}</nav>
+          <div className="inboxList">
+            {rows.length===0&&<p className="emptyNote">Tidak ada pesan di kategori ini.</p>}
+            {rows.map((m,i)=><div className={'msgRow'+(m.isNew&&!inboxRead.includes(m.id)?' unread':'')} key={m.id} style={{animationDelay:(i*0.06)+'s'}}>
+              <input type="checkbox" aria-label={'Pilih pesan '+m.title} checked={inboxSel.includes(m.id)} onChange={()=>toggle(m.id)}/>
+              <button className="msgMain" onClick={()=>{setInboxRead([...new Set([...inboxRead,m.id])]);say(m.title+' — dibuka (demo, data dummy).')}}>
+                <span className="msgFrom">{m.from}{m.isNew&&!inboxRead.includes(m.id)&&<em className="newTag">baru</em>}</span>
+                <span className="msgTitle">{m.title}</span></button>
+              <span className="msgWhen">{m.when}</span></div>)}
+            <div className="inboxPager"><button disabled={page<=1} onClick={()=>setInboxPage(page-1)}>«</button>
+              {Array.from({length:pages},(_,i)=>i+1).map(n=><button key={n} className={n===page?'on':''} onClick={()=>setInboxPage(n)}>{n}</button>)}
+              <button disabled={page>=pages} onClick={()=>setInboxPage(page+1)}>»</button></div>
+            <p className="inboxNote"><Icon n="help" size={15}/> Kamu hanya bisa mengakses data 2 tahun terakhir. Untuk data lebih lama, hubungi Admin HR perusahaan. · DEMO · DATA DUMMY</p>
+          </div>
+        </div>
+      </section>
+    </div>})()}
 
   {view==='employees'&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} exportCsv={exportCsv}/>}
   {view==='shift'&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}>＋ Tambah shift</button></div>
@@ -368,7 +448,7 @@ export default function App(){
   </main>
 
   <nav className="bottomNav">
-    {([['home','⌂','Beranda'],['attendance','◷','Absensi'],['approval','✓','Persetujuan'],['recap','▤','Rekap'],['profile','◎','Profil']] as [View,string,string][]).map(([v,ic,l])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span>{ic}</span>{l}</button>)}
+    {([['home','home','Beranda'],['attendance','clock','Absensi'],['approval','check','Persetujuan'],['recap','report','Rekap'],['profile','user','Profil']] as [View,string,string][]).map(([v,ic,l])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={20}/></span>{l}</button>)}
   </nav>
 
   {modal&&<div className="modalScrim" onClick={()=>setModal(null)}><div className="modal" onClick={e=>e.stopPropagation()}>
