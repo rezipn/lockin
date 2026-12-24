@@ -145,6 +145,23 @@ Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Absensi**
   dan Sabtu–Minggu sebagai day off. Master kalender perusahaan perlu diisi
   sebelum laporan dipakai untuk payroll resmi.
 
+## Laporan Lembur (Overtime Report 41 kolom)
+Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Lembur**.
+- Format `.xlsx`: perusahaan, judul periode, header baris 3, baris 4 kosong,
+  data mulai baris 5; 8 kolom identitas + 31 durasi harian `HH:MM` +
+  `Total Overtime` + `Total Payment`, lalu baris total.
+- Total lembur selalu dihitung ulang dari durasi harian. Tanggal setelah
+  cutoff kosong dan tidak dihitung.
+- **Ekspor:** pilih periode/saringan → Ekspor ke Inbox → hasil muncul di
+  Inbox kategori Lembur dengan tombol Unduh.
+- **Impor:** Super Admin/Admin memilih `.xlsx`/`.csv` → pratinjau agregat
+  (periode, karyawan, total jam, sel masa depan dibersihkan, total tidak
+  cocok) → Terapkan snapshot. Jangan impor data asli ke demo publik.
+- `Total Payment` adalah nominal gaji: Admin hanya melihat/mengekspor jam
+  lembur dengan kolom pembayaran dikosongkan dan impor Admin tidak menyimpan
+  nominal. Karyawan ESS hanya melihat/mengekspor baris dirinya. Pembayaran
+  demo memakai tarif simulasi, bukan hitungan payroll resmi.
+
 ## Sisa celah sebelum pilot (jujur)
 - Jalur PostgreSQL belum diuji di mesin pengembangan ini (tidak ada PostgreSQL/Docker);
   uji `db:migrate` + login + absensi sekali di VPS/staging sebelum pilot.

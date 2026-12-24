@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ATTENDANCE_CODE_LABELS, ATTENDANCE_TOTAL_HEADERS, EMPLOYEE_HEADERS, analisisImpor, bacaFileAbsensi, bacaFileKaryawan, barisKeEmp, buatXlsx, buatXlsxAbsensi, empKeBaris, hariDalamBulan, hitungTotalAbsensi } from './excel';
-import type { BarisAbsensi, HasilBacaAbsensi } from './excel';
+import { ATTENDANCE_CODE_LABELS, ATTENDANCE_TOTAL_HEADERS, EMPLOYEE_HEADERS, analisisImpor, bacaFileAbsensi, bacaFileKaryawan, barisKeEmp, buatXlsx, buatXlsxAbsensi, buatXlsxLembur, bacaFileLembur, formatDurasi, empKeBaris, hariDalamBulan, hitungTotalAbsensi } from './excel';
+import type { BarisAbsensi, BarisLembur, HasilBacaAbsensi, HasilBacaLembur } from './excel';
 
 type View = 'home'|'profile'|'employees'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'recruitment'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings'|'inbox'|'account';
 type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number; email?:string; phone?:string; birthPlace?:string; birthDate?:string; marital?:string; religion?:string; blood?:string; address?:string;
@@ -142,12 +142,17 @@ export default function App(){
   {id:3,start:'2026-11-15',end:'2026-11-20',scope:'Cutting',policy:'Cuti Tahunan',reason:'Order prioritas (dummy)',active:false}];
  const [leaveBlocks,setLeaveBlocks]=useState<any[]>(()=>load('leaveBlocks',seedBlock));
  const [payrollApi,setPayrollApi]=useState<any[]|null>(null);
- const [payrollTab,setPayrollTab]=useState(()=>new URLSearchParams(location.search).get('payrollTab')||'proses');
+ const [payrollTab,setPayrollTab]=useState(()=>new URLSearchParams(location.search).get('payrollTab')||'proses'); const [payrollReport,setPayrollReport]=useState(()=>new URLSearchParams(location.search).get('report')||'absensi');
  const [recapPeriod,setRecapPeriod]=useState(()=>new URLSearchParams(location.search).get('period')||today().slice(0,7));
  const [recapQ,setRecapQ]=useState(''); const [recapDept,setRecapDept]=useState('Semua departemen');
  const [recapPanel,setRecapPanel]=useState(''); const [recapPage,setRecapPage]=useState(1);
  const [imporAbsensi,setImporAbsensi]=useState<HasilBacaAbsensi|null>(null);
  const [snapshotAbsensi,setSnapshotAbsensi]=useState<any>(()=>load('attendanceSnapshot',null));
+ const [lemburPeriod,setLemburPeriod]=useState(()=>new URLSearchParams(location.search).get('period')||today().slice(0,7));
+ const [lemburQ,setLemburQ]=useState(''); const [lemburDept,setLemburDept]=useState('Semua organisasi');
+ const [lemburPanel,setLemburPanel]=useState(''); const [lemburPage,setLemburPage]=useState(1);
+ const [imporLembur,setImporLembur]=useState<HasilBacaLembur|null>(null);
+ const [snapshotLembur,setSnapshotLembur]=useState<any>(()=>load('overtimeSnapshot',null));
  const [loginPw,setLoginPw]=useState('demo123');
  const server=mode==='server';
  const modeLabel=server?(dbMode==='postgresql-ok'?'Terhubung VPS':'Terhubung server demo'):'Demo lokal';
@@ -164,6 +169,7 @@ export default function App(){
  useEffect(()=>{localStorage.setItem('lockin-user',JSON.stringify(user))},[user]);
  useEffect(()=>{try{localStorage.setItem('lockin-exports',JSON.stringify(exportJobs.slice(0,10)))}catch{/* file ekspor besar: tetap di memori sesi ini */}},[exportJobs]);
  useEffect(()=>{try{if(snapshotAbsensi)localStorage.setItem('lockin-attendanceSnapshot',JSON.stringify(snapshotAbsensi));else localStorage.removeItem('lockin-attendanceSnapshot')}catch{/* snapshot besar: tetap di memori sesi ini */}},[snapshotAbsensi]);
+ useEffect(()=>{try{if(snapshotLembur)localStorage.setItem('lockin-overtimeSnapshot',JSON.stringify(snapshotLembur));else localStorage.removeItem('lockin-overtimeSnapshot')}catch{/* snapshot besar: tetap di memori sesi ini */}},[snapshotLembur]);
  useEffect(()=>{if(token)localStorage.setItem('lockin-token',token);else localStorage.removeItem('lockin-token')},[token]);
  useEffect(()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const t=setInterval(()=>setSlide(s=>(s+1)%2),5000);return ()=>clearInterval(t)},[]);
  const say=(m:string)=>{setToast(m);setTimeout(()=>setToast(''),3200)};
@@ -558,6 +564,137 @@ export default function App(){
     </section>;
   })();
 
+
+  // Laporan Lembur format Overtime Report 41 kolom.
+  // Lokasi: Penggajian -> Proses Penggajian -> Laporan -> Lembur.
+  // Nominal Total Payment adalah data gaji: Admin hanya melihat jam lembur.
+  const cutoffLembur=lemburPeriod<today().slice(0,7)?`${lemburPeriod}-${String(hariDalamBulan(lemburPeriod)).padStart(2,'0')}`:lemburPeriod>today().slice(0,7)?`${lemburPeriod}-00`:today();
+  const tarifLemburDummy=25000;
+  const buatBarisLembur=():BarisLembur[]=>{
+    if(snapshotLembur?.period===lemburPeriod){
+      return (snapshotLembur.rows as BarisLembur[])
+        .filter(r=>!isKaryawan||r.employeeId===(saya?.nik||''))
+        .map(r=>({...r,totalMinutes:r.minutes.reduce((a,b)=>a+(Number(b)||0),0),totalPayment:isAdmin?0:r.totalPayment}))
+        .sort((a,b)=>a.name.localeCompare(b.name));
+    }
+    const awal=`${lemburPeriod}-01`,akhir=`${lemburPeriod}-${String(hariDalamBulan(lemburPeriod)).padStart(2,'0')}`;
+    const sumber=emps.filter(e=>(!isKaryawan||e.id===user.employeeId)&&(!e.join||e.join<=akhir)&&(!e.resignDate||e.resignDate>=awal))
+      .sort((a,b)=>a.name.localeCompare(b.name));
+    return sumber.map(e=>{
+      const minutes=Array.from({length:31},(_,i)=>{
+        const day=i+1;if(day>hariDalamBulan(lemburPeriod))return 0;
+        const date=`${lemburPeriod}-${String(day).padStart(2,'0')}`;
+        if(date>cutoffLembur||(e.join&&date<e.join)||(e.resignDate&&date>e.resignDate))return 0;
+        const disetujui=reqs.filter(r=>r.empId===e.id&&r.kind==='Lembur'&&r.status==='Disetujui'&&r.date===date).length;
+        if(disetujui)return disetujui*120;
+        if(server)return 0;
+        // Pola dummy deterministik khusus demo lokal, meniru durasi umum file contoh.
+        const pola=(e.id*17+day*11+Number(lemburPeriod.slice(5,7))*5)%100;
+        if(pola<38)return 0;
+        if(pola<58)return 120;
+        if(pola<76)return 60;
+        if(pola<88)return 180;
+        if(pola<96)return 300;
+        return 480;
+      });
+      const totalMinutes=minutes.reduce((a,b)=>a+b,0);
+      return {employeeId:e.nik,name:e.name,branch:e.branch||settings.company,position:e.position||e.level,
+        organization:e.dept,level:e.levelRaw||e.level,
+        status:e.statusRaw||({Percobaan:'Probation',Pelatihan:'TRAINING',Kontrak:'Contract',Tetap:'Permanent',Resign:'Resign'} as any)[e.status]||e.status,
+        grade:e.grade||'',minutes,totalMinutes,
+        totalPayment:isAdmin?0:Math.round(totalMinutes/60*tarifLemburDummy)};
+    });
+  };
+  const barisLembur=buatBarisLembur();
+  const saringLembur=(rows:BarisLembur[])=>rows.filter(r=>(lemburDept==='Semua organisasi'||r.organization===lemburDept)&&
+    (r.name+r.employeeId+r.organization+r.position).toLowerCase().includes(lemburQ.toLowerCase()));
+  const buatEksporLembur=async()=>{
+    const terpilih=saringLembur(barisLembur);
+    if(!terpilih.length)return say('Tidak ada karyawan pada saringan itu, ekspor dibatalkan.');
+    const blob=await buatXlsxLembur(terpilih,lemburPeriod,settings.company,{sembunyikanPembayaran:isAdmin});
+    const cap=new Date();const pad=(n:number)=>String(n).padStart(2,'0');
+    const namaFile=`Overtime_Report_${pad(Number(lemburPeriod.slice(5,7)))}-${lemburPeriod.slice(0,4)}_${cap.getFullYear()}${pad(cap.getMonth()+1)}${pad(cap.getDate())}${pad(cap.getHours())}${pad(cap.getMinutes())}${pad(cap.getSeconds())}.xlsx`;
+    const dataUrl=await new Promise<string>(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result));fr.readAsDataURL(blob);});
+    setExportJobs([{id:Date.now(),title:'Ekspor Laporan Lembur Selesai',cat:'Lembur',namaFile,jumlah:terpilih.length,
+      filter:`Periode ${lemburPeriod} · cutoff ${cutoffLembur} · 41 kolom${isAdmin?' · Total Payment dikosongkan untuk Admin':''}`,
+      ukuran:blob.size,waktu:cap.toLocaleString('id-ID'),dataUrl,oleh:user.name},...exportJobs]);
+    say(`Ekspor laporan lembur ${terpilih.length} karyawan selesai — hasilnya ada di Inbox (lonceng) untuk diunduh.`);
+  };
+  const unduhTemplateLembur=async()=>{
+    const contoh:BarisLembur[]=[{employeeId:'EMP-1001',name:'Karyawan Contoh',branch:settings.company,position:'Operator',
+      organization:'Produksi',level:'Operator',status:'Probation',grade:'',
+      minutes:Array.from({length:31},(_,i)=>i<5?120:0),totalMinutes:600,totalPayment:isAdmin?0:250000}];
+    const blob=await buatXlsxLembur(contoh,lemburPeriod,settings.company,{sembunyikanPembayaran:isAdmin});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='template-laporan-lembur-lockin.xlsx';a.click();
+    say('Template laporan lembur 41 kolom terunduh (data contoh).');
+  };
+  const laporanLembur=(()=>{
+    const orgs=[...new Set(barisLembur.map(r=>r.organization).filter(Boolean))].sort();
+    const terfilter=saringLembur(barisLembur);
+    const perPage=25,pages=Math.max(1,Math.ceil(terfilter.length/perPage)),page=Math.min(lemburPage,pages);
+    const tampil=terfilter.slice((page-1)*perPage,page*perPage);
+    const totalMenit=terfilter.reduce((a,r)=>a+r.totalMinutes,0);
+    const totalBayar=terfilter.reduce((a,r)=>a+r.totalPayment,0);
+    const labelPeriode=new Date(lemburPeriod+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+    return <section className="card reveal attendanceReport">
+      <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><span>Proses Penggajian</span><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>Lembur</b></div>
+      <div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Laporan Lembur Saya':'Laporan Lembur'}</h1>
+        <p className="muted">Format Overtime Report 41 kolom · {labelPeriode} · cutoff {cutoffLembur<lemburPeriod+'-01'?'belum mulai':cutoffLembur}. Durasi harian HH:MM; tanggal setelah cutoff kosong.{snapshotLembur?.period===lemburPeriod?' Sumber: snapshot impor '+snapshotLembur.namaFile+'.':server?' Sumber: pengajuan lembur disetujui di server.':' Sumber: DEMO · DATA DUMMY.'}</p></div>
+        <div className="row wrap">
+          {!isKaryawan&&<button onClick={()=>setLemburPanel(lemburPanel==='impor'?'':'impor')}><Icon n="report" size={16}/> Impor</button>}
+          <button onClick={()=>window.print()}>Cetak</button>
+          <button className="primary" onClick={buatEksporLembur}><Icon n="external" size={16}/> Ekspor ke Inbox</button>
+        </div></div>
+      <div className="banner info"><Icon n="info" size={17}/><span>{isAdmin?<><b>Akses Admin:</b> jam lembur dapat diperiksa dan diekspor, tetapi <b>Total Payment dikosongkan</b> karena nominal gaji khusus Super Admin.</>:<><b>Cutoff payroll:</b> total lembur dihitung ulang dari durasi harian. Pembayaran demo memakai tarif simulasi Rp{tarifLemburDummy.toLocaleString('id-ID')}/jam, bukan hitungan payroll resmi.</>}</span></div>
+      {lemburPanel==='impor'&&!isKaryawan&&<div className="panelEkspor reveal">
+        <h3>Impor laporan lembur (.xlsx / .csv, 41 kolom)</h3>
+        <p className="muted">Parser membaca header baris 3, durasi harian HH:MM, membersihkan tanggal masa depan, dan menghitung ulang Total Overtime.{isAdmin?' Total Payment tidak disimpan untuk Admin.':''} Jangan impor data asli ke demo publik.</p>
+        <div className="row wrap">
+          <label className="fileBtn primaryFile">Pilih file<input type="file" accept=".xlsx,.csv" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const h=await bacaFileLembur(f,{periodFallback:lemburPeriod,cutoff:today(),sembunyikanPembayaran:isAdmin});setImporLembur(h);say('Pratinjau impor siap: '+h.rows.length+' karyawan, periode '+h.period+'.')}catch(err){gagal(err)}e.target.value='';}}/></label>
+          <button onClick={unduhTemplateLembur}>Unduh template dummy</button>
+          {snapshotLembur&&<button className="danger" onClick={()=>{setSnapshotLembur(null);say('Snapshot impor lembur dihapus. Laporan kembali ke data Lockin.')}}>Hapus snapshot impor</button>}
+        </div>
+        {imporLembur&&<div className="importPreview">
+          <div className="grid4 statGrid">
+            <div className="stat"><span>Periode terbaca</span><b>{imporLembur.period}</b></div>
+            <div className="stat"><span>Karyawan</span><b>{imporLembur.rows.length}</b></div>
+            <div className="stat"><span>Total lembur</span><b>{formatDurasi(imporLembur.totalMenit)}</b></div>
+            <div className="stat"><span>{isAdmin?'Pembayaran':'Total pembayaran'}</span><b>{isAdmin?'Terkunci':'Rp'+imporLembur.totalPembayaran.toLocaleString('id-ID')}</b></div>
+          </div>
+          <p className="muted">Kolom {imporLembur.kolom} · header baris {imporLembur.headerRow} · {imporLembur.selDurasi} sel durasi · {imporLembur.karyawanLembur} karyawan lembur.<br/>
+          Masa depan dibersihkan: {imporLembur.masaDepanDibersihkan} sel · durasi tidak valid: {imporLembur.durasiTidakValid} · total file tidak cocok: {imporLembur.totalTidakCocok} baris · pembayaran kosong: {imporLembur.pembayaranKosong} baris{isAdmin?' · pembayaran disembunyikan: '+imporLembur.pembayaranDisembunyikan+' baris':''}.</p>
+          <div className="row wrap"><button className="primary" onClick={()=>{setSnapshotLembur({...imporLembur,diimporPada:new Date().toLocaleString('id-ID')});setLemburPeriod(imporLembur.period);setLemburPage(1);setLemburPanel('');say('Snapshot laporan lembur diterapkan untuk periode '+imporLembur.period+'.')}}>Terapkan snapshot</button>
+          <button onClick={()=>setImporLembur(null)}>Batal</button></div>
+        </div>}
+      </div>}
+      <div className="filterRow reportFilters">
+        <label>Periode<input type="month" value={lemburPeriod} onChange={e=>{setLemburPeriod(e.target.value);setLemburPage(1)}}/></label>
+        <label>Organisasi<select value={lemburDept} onChange={e=>{setLemburDept(e.target.value);setLemburPage(1)}}><option>Semua organisasi</option>{orgs.map(d=><option key={d}>{d}</option>)}</select></label>
+        <label className="grow">Cari karyawan<input placeholder="Nama, Employee ID, organisasi, jabatan" value={lemburQ} onChange={e=>{setLemburQ(e.target.value);setLemburPage(1)}}/></label>
+      </div>
+      <div className="grid4 statGrid reportStats">
+        <div className="stat"><span>Karyawan tampil</span><b>{terfilter.length}</b></div>
+        <div className="stat"><span>Karyawan lembur</span><b>{terfilter.filter(r=>r.totalMinutes>0).length}</b></div>
+        <div className="stat"><span>Total lembur</span><b>{formatDurasi(totalMenit)}</b></div>
+        <div className="stat"><span>Total pembayaran</span><b>{isAdmin?'Terkunci':'Rp'+totalBayar.toLocaleString('id-ID')}</b></div>
+      </div>
+      <div className="tableWrap attendanceWrap"><table className="attendanceTable overtimeTable">
+        <thead><tr><th className="stickyCol oc1">Employee ID</th><th className="stickyCol oc2">Full Name</th><th>Branch</th><th>Job Position</th><th>Organization</th><th>Job Level</th><th>Employment Status</th><th>Grade</th>
+          {Array.from({length:31},(_,i)=><th key={i} className={'dayCol'+(`${lemburPeriod}-${String(i+1).padStart(2,'0')}`>cutoffLembur?' futureDay':'')}>{i+1}</th>)}
+          <th className="totalCol">Total Overtime</th><th className="totalCol">Total Payment</th></tr></thead>
+        <tbody>{tampil.map(r=><tr key={r.employeeId+r.name}>
+          <td className="stickyCol oc1">{r.employeeId}</td><td className="stickyCol oc2"><b>{r.name}</b></td>
+          <td>{r.branch}</td><td>{r.position}</td><td>{r.organization}</td><td>{r.level}</td><td>{r.status}</td><td>{r.grade||'-'}</td>
+          {r.minutes.map((m,i)=><td key={i} className="dayCell">{m?<span className="codePill code-CT">{formatDurasi(m)}</span>:<span className="muted">·</span>}</td>)}
+          <td className="totalCell">{formatDurasi(r.totalMinutes)}</td>
+          <td className="totalCell">{isAdmin?'Terkunci':'Rp'+Math.round(r.totalPayment).toLocaleString('id-ID')}</td>
+        </tr>)}</tbody></table>
+        {tampil.length===0&&<p className="emptyNote">Tidak ada karyawan pada saringan ini.</p>}
+      </div>
+      <div className="row wrap reportPager"><span className="muted">Menampilkan {tampil.length} dari {terfilter.length} karyawan · geser tabel untuk 31 hari + total</span>
+        <span className="spacer"/><button disabled={page<=1} onClick={()=>setLemburPage(page-1)}>Sebelumnya</button><b>Halaman {page} / {pages}</b><button disabled={page>=pages} onClick={()=>setLemburPage(page+1)}>Berikutnya</button></div>
+    </section>;
+  })();
 
  return <div className="shell">
   <header className="topbar">
@@ -1131,24 +1268,24 @@ export default function App(){
 
   {view==='payroll'&&<div className="payrollWrap">
     <section className="card reveal payrollHead">
-      <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><b>Proses Penggajian</b>{payrollTab==='laporan'&&<><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>Absensi</b></>}</div>
+      <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><b>Proses Penggajian</b>{payrollTab==='laporan'&&<><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>{payrollReport==='lembur'?'Lembur':'Absensi'}</b></>}</div>
       <div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Penggajian Saya':'Proses Penggajian'}</h1>
-      <p className="muted">{isAdmin?'Admin dapat membuka Laporan Absensi untuk input dan pengecekan. Nominal gaji, rekening, pajak, dan BPJS tetap terkunci.':isKaryawan?'Slip gaji dan laporan absensi dirimu sendiri (ESS).':'Proses penggajian, lalu Laporan → Absensi untuk rekap Attendance Simplify 60 kolom.'}</p></div></div>
+      <p className="muted">{isAdmin?'Admin dapat membuka Laporan Absensi dan Lembur untuk input dan pengecekan jam. Nominal gaji, pembayaran lembur, rekening, pajak, dan BPJS tetap terkunci.':isKaryawan?'Slip gaji, laporan absensi, dan laporan lembur dirimu sendiri (ESS).':'Proses penggajian, lalu Laporan → Absensi (60 kolom) atau Lembur (41 kolom).'}</p></div></div>
       <div className="payrollTabs" role="tablist" aria-label="Menu proses penggajian">
         <button role="tab" aria-selected={payrollTab==='proses'} className={payrollTab==='proses'?'on':''} onClick={()=>setPayrollTab('proses')}><Icon n="pay" size={17}/>{isKaryawan?'Slip Gaji':'Proses Penggajian'}</button>
         <button role="tab" aria-selected={payrollTab==='laporan'} className={payrollTab==='laporan'?'on':''} onClick={()=>setPayrollTab('laporan')}><Icon n="report" size={17}/>Laporan</button>
       </div>
       {payrollTab==='laporan'&&<div className="reportMenu" aria-label="Pilihan laporan">
-        <button className="on" onClick={()=>setPayrollTab('laporan')}><Icon n="clock" size={18}/><span><b>Absensi</b><small>Attendance Simplify · 60 kolom · ekspor ke Inbox</small></span><em className="newTag">Baru</em></button>
-        <button onClick={()=>go('overtime')}><Icon n="chart" size={18}/><span><b>Lembur</b><small>Pengajuan dan status lembur</small></span></button>
+        <button className={payrollReport==='absensi'?'on':''} onClick={()=>setPayrollReport('absensi')}><Icon n="clock" size={18}/><span><b>Absensi</b><small>Attendance Simplify · 60 kolom · ekspor ke Inbox</small></span></button>
+        <button className={payrollReport==='lembur'?'on':''} onClick={()=>setPayrollReport('lembur')}><Icon n="chart" size={18}/><span><b>Lembur</b><small>Overtime Report · 41 kolom · ekspor ke Inbox</small></span><em className="newTag">Baru</em></button>
         <button onClick={()=>go('timeoff')}><Icon n="calendar" size={18}/><span><b>Cuti</b><small>Pengajuan, transaksi, dan saldo cuti</small></span></button>
       </div>}
     </section>
-    {payrollTab==='laporan'&&laporanAbsensi}
+    {payrollTab==='laporan'&&(payrollReport==='lembur'?laporanLembur:laporanAbsensi)}
     {payrollTab==='proses'&&isAdmin&&<section className="card reveal lockCard"><div className="lockIcon"><Icon n="eye" size={30}/></div>
       <h1 className="pageTitle">Gaji & Pajak Khusus Super Admin</h1>
       <p className="muted">Akses Admin sama seperti Super Admin untuk input data — karyawan baru, saldo cuti, absensi, jadwal — <b>kecuali informasi gaji dan pajak</b>. Nominal, potongan, dan PPh tidak ditampilkan untuk akun Admin.</p>
-      <div className="row wrap"><button className="primary" onClick={()=>setPayrollTab('laporan')}>Buka Laporan Absensi</button><button onClick={()=>go('employees')}>Input data karyawan</button></div></section>}
+      <div className="row wrap"><button className="primary" onClick={()=>{setPayrollReport('absensi');setPayrollTab('laporan')}}>Buka Laporan Absensi</button><button onClick={()=>{setPayrollReport('lembur');setPayrollTab('laporan')}}>Buka Laporan Lembur</button><button onClick={()=>go('employees')}>Input data karyawan</button></div></section>}
     {payrollTab==='proses'&&!isAdmin&&(()=>{const rows=server&&payrollApi?payrollApi.map((r:any)=>({id:r.employee_id,name:r.name,hadir:'-',lembur:r.lembur,potongan:r.potongan,pajak:r.pajak,bersih:r.gaji_bersih}))
         :recapRows.filter(r=>!isKaryawan||r.e.id===user.employeeId).slice(0,15).map(r=>{const bruto=4500000+r.lembur*25000-r.alpha*150000;const pajak=Math.round(bruto*0.05);return{id:r.e.id,name:r.e.name,hadir:r.hadir,lembur:r.lembur*25000,potongan:r.alpha*150000,pajak,bersih:bruto-pajak}});
       return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Simulasi dummy — nominal & PPh 21 bukan hitungan resmi.</p></div>

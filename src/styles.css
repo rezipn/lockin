@@ -728,3 +728,5 @@ input,select,textarea{min-width:0}
  .attendanceTable .c3{width:150px;min-width:150px}.attendanceTable .c2{width:112px;min-width:112px}.attendanceTable .c1{left:0}.attendanceTable .c2{left:52px}.attendanceTable .c3{left:164px}
  .payrollTabs button{flex:1;justify-content:center;padding-left:8px;padding-right:8px}
 }
+.overtimeTable{min-width:3300px}.overtimeTable .oc1{left:0;width:132px;min-width:132px}.overtimeTable .oc2{left:132px;width:190px;min-width:190px}
+@media(max-width:900px){.overtimeTable .oc1{width:112px;min-width:112px}.overtimeTable .oc2{left:112px;width:150px;min-width:150px}}

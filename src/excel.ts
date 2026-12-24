@@ -503,3 +503,115 @@ export function parseGridAbsensi(gridAsli:string[][],opts:{namaFile:string;perio
 export async function bacaFileAbsensi(f:File,opts:{periodFallback:string;cutoff:string;holidays?:Record<string,string>}):Promise<HasilBacaAbsensi>{
   return parseGridAbsensi(await bacaGridFile(f),{namaFile:f.name,...opts});
 }
+
+// ---------- Laporan Lembur (Overtime Report, 41 kolom) ----------
+// Struktur file contoh: baris 1 perusahaan, 2 judul periode, 3 header,
+// 4 kosong (header ter-merge vertikal), data mulai baris 5, baris total akhir.
+// 8 identitas + 31 durasi harian HH:MM + Total Overtime + Total Payment.
+export const OVERTIME_IDENTITY_HEADERS=['Employee ID','Full Name','Branch','Job Position','Organization','Job Level','Employment Status','Grade'];
+export type BarisLembur={
+  employeeId:string;name:string;branch:string;position:string;organization:string;level:string;
+  status:string;grade:string;minutes:number[];totalMinutes:number;totalPayment:number;
+};
+export type HasilBacaLembur={
+  namaFile:string;period:string;rows:BarisLembur[];kolom:number;headerRow:number;
+  selDurasi:number;totalMenit:number;totalPembayaran:number;karyawanLembur:number;
+  masaDepanDibersihkan:number;durasiTidakValid:number;totalTidakCocok:number;
+  pembayaranKosong:number;pembayaranDisembunyikan:number;cutoff:string;
+};
+export const formatDurasi=(menit:number)=>{
+  const m=Math.max(0,Math.round(Number(menit)||0));
+  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+};
+export function parseDurasi(v:any):number|null{
+  const s=String(v??'').trim().replace(',', '.');
+  if(!s)return 0;
+  const hm=s.match(/^(\d{1,4}):([0-5]\d)(?::([0-5]\d))?$/);
+  if(hm)return Number(hm[1])*60+Number(hm[2])+Math.round(Number(hm[3]||0)/60);
+  const n=Number(s);
+  if(Number.isFinite(n)&&n>=0){
+    // Nilai Excel time disimpan sebagai pecahan hari; angka desimal kecil
+    // dari CSV diperlakukan sama. Angka >= 1 dianggap jam desimal.
+    return Math.round((n>0&&n<1?n*24:n)*60);
+  }
+  return null;
+}
+const angkaUang=(v:any)=>{
+  const s=String(v??'').trim().replace(/[^\d,.-]/g,'');
+  if(!s)return 0;
+  // Format Indonesia 1.234.567 atau internasional 1234567.89.
+  const normal=/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)?s.replace(/\./g,'').replace(',','.') : s.replace(/,/g,'');
+  const n=Number(normal);return Number.isFinite(n)?Math.round(n):0;
+};
+
+export function barisLemburKeGrid(rows:BarisLembur[],period:string,company:string,opts:{sembunyikanPembayaran?:boolean}={}):string[][]{
+  const kosong=()=>Array(41).fill('');
+  const perusahaan=kosong();perusahaan[0]=company;
+  const judul=kosong();judul[0]=`Overtime Report ${namaBulanEn(period)} ${period.slice(0,4)}`;
+  const header=[...OVERTIME_IDENTITY_HEADERS,...Array.from({length:31},(_,i)=>String(i+1)),'Total Overtime','Total Payment'];
+  const data=rows.map(r=>{
+    const total=r.minutes.reduce((a,b)=>a+(Number(b)||0),0);
+    return [r.employeeId,r.name,r.branch,r.position,r.organization,r.level,r.status,r.grade,
+      ...Array.from({length:31},(_,d)=>r.minutes[d]?formatDurasi(r.minutes[d]):''),
+      formatDurasi(total),opts.sembunyikanPembayaran?'':String(Math.round(r.totalPayment||0))];
+  });
+  const totalMenit=rows.reduce((a,r)=>a+r.minutes.reduce((x,y)=>x+(Number(y)||0),0),0);
+  const totalBayar=rows.reduce((a,r)=>a+(Number(r.totalPayment)||0),0);
+  const footer=kosong();footer[0]='Total';footer[39]=formatDurasi(totalMenit);
+  footer[40]=opts.sembunyikanPembayaran?'':String(Math.round(totalBayar));
+  return [perusahaan,judul,header,kosong(),...data,footer];
+}
+export async function buatXlsxLembur(rows:BarisLembur[],period:string,company:string,opts:{sembunyikanPembayaran?:boolean}={}):Promise<Blob>{
+  const grid=barisLemburKeGrid(rows,period,company,opts);
+  const lebar=[16,28,26,22,20,18,18,12,...Array(31).fill(8),16,18];
+  return buatXlsxBaris(grid,{lebar,barisTebal:[1,2,3,grid.length],freeze:'xSplit="2" ySplit="4" topLeftCell="C5"',filter:`A3:AO${Math.max(4,grid.length-1)}`});
+}
+function periodeLemburDariGrid(grid:string[][],fallback:string,namaFile:string):string{
+  const teks=[...grid.slice(0,3).flat(),namaFile].join(' ');
+  const bulanTahun=teks.match(new RegExp('('+BULAN_EN.join('|')+')\\s+(20\\d{2})','i'));
+  if(bulanTahun)return `${bulanTahun[2]}-${String(BULAN_EN.findIndex(b=>b.toLowerCase()===bulanTahun[1].toLowerCase())+1).padStart(2,'0')}`;
+  const ym=teks.match(/(20\d{2})[-_/](0[1-9]|1[0-2])(?:\D|$)/);
+  if(ym)return `${ym[1]}-${ym[2]}`;
+  const my=teks.match(/(?:^|\D)(0[1-9]|1[0-2])[-_/](20\d{2})(?:\D|$)/);
+  if(my)return `${my[2]}-${my[1]}`;
+  return fallback;
+}
+export function parseGridLembur(gridAsli:string[][],opts:{namaFile:string;periodFallback:string;cutoff:string;sembunyikanPembayaran?:boolean}):HasilBacaLembur{
+  const grid=gridAsli.map(r=>Array.from({length:Math.max(41,r.length)},(_,i)=>String(r[i]??'').trim()));
+  const headerIdx=grid.findIndex(r=>r[0]?.toLowerCase()==='employee id'&&r.some(c=>c.toLowerCase()==='total overtime')&&r.some(c=>c.toLowerCase()==='total payment'));
+  if(headerIdx<0)throw new Error('Format laporan lembur tidak dikenal. Header Employee ID, Total Overtime, dan Total Payment tidak ditemukan.');
+  const period=periodeLemburDariGrid(grid,opts.periodFallback,opts.namaFile);
+  const rows:BarisLembur[]=[];
+  let selDurasi=0,masaDepanDibersihkan=0,durasiTidakValid=0,totalTidakCocok=0,pembayaranKosong=0,pembayaranDisembunyikan=0;
+  for(const r of grid.slice(headerIdx+1)){
+    if(!r[0]&&!r[1])continue;
+    if(/^total$/i.test(r[0])&&!r[1])continue;
+    const minutes=Array.from({length:31},(_,d)=>{
+      const mentah=r[8+d]||'';
+      if(!mentah)return 0;
+      const date=isoHari(period,d+1);
+      if(d+1>hariDalamBulan(period)||date>opts.cutoff){masaDepanDibersihkan++;return 0;}
+      const m=parseDurasi(mentah);
+      if(m===null){durasiTidakValid++;return 0;}
+      if(m>0)selDurasi++;
+      return m;
+    });
+    const totalMinutes=minutes.reduce((a,b)=>a+b,0);
+    const totalFile=parseDurasi(r[39]);
+    if(totalFile!==null&&totalFile!==totalMinutes)totalTidakCocok++;
+    if(!String(r[40]||'').trim())pembayaranKosong++;
+    let totalPayment=angkaUang(r[40]);
+    if(opts.sembunyikanPembayaran&&totalPayment!==0){pembayaranDisembunyikan++;totalPayment=0;}
+    rows.push({employeeId:r[0]||'',name:r[1]||'',branch:r[2]||'',position:r[3]||'',organization:r[4]||'',
+      level:r[5]||'',status:r[6]||'',grade:r[7]||'',minutes,totalMinutes,totalPayment});
+  }
+  if(!rows.length)throw new Error('Tidak ada baris karyawan pada laporan lembur ini.');
+  return {namaFile:opts.namaFile,period,rows,kolom:Math.max(...grid.map(r=>r.length)),headerRow:headerIdx+1,
+    selDurasi,totalMenit:rows.reduce((a,r)=>a+r.totalMinutes,0),
+    totalPembayaran:rows.reduce((a,r)=>a+r.totalPayment,0),
+    karyawanLembur:rows.filter(r=>r.totalMinutes>0).length,
+    masaDepanDibersihkan,durasiTidakValid,totalTidakCocok,pembayaranKosong,pembayaranDisembunyikan,cutoff:opts.cutoff};
+}
+export async function bacaFileLembur(f:File,opts:{periodFallback:string;cutoff:string;sembunyikanPembayaran?:boolean}):Promise<HasilBacaLembur>{
+  return parseGridLembur(await bacaGridFile(f),{namaFile:f.name,...opts});
+}
