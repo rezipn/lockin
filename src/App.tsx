@@ -44,7 +44,7 @@ const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
 const NAMES=['Andi Pratama','Budi Santoso','Citra Lestari','Dewi Anggraini','Eko Wijaya','Fitri Rahmawati','Galih Permana','Hana Kusuma','Irfan Hakim','Joko Susilo','Kartika Sari','Lukman Nulhakim','Maya Putri','Nanda Rizki','Oktavia Rini','Putra Mahesa','Rina Amelia','Sigit Prasetyo','Tania Dewi','Umar Faruq','Vina Melati','Wahyu Hidayat','Yuni Astuti','Zaki Ramadhan'];
-const seedEmp:Emp[]=NAMES.map((name,i)=>({id:i+1,nik:'EMP-'+String(1001+i),name,dept:DEPTS[i%DEPTS.length],level:i===9?'Manajer':i%9===0?'Pemimpin':i%5===0?'Staf':'Operator',status:i%7===0?'Kontrak':i%4===0?'Percobaan':'Tetap',gender:i%3===0?'Laki-laki':'Perempuan',shift:['Pagi','Siang','Malam'][i%3],join:`202${2+(i%3)}-0${1+(i%9)}-15`,leaveBalance:12-(i%5),email:['superadmin@contoh.id','admin@contoh.id','karyawan@contoh.id'][i]||`karyawan${i+1}@contoh.id`,phone:'0812-0000-'+String(1001+i)}));
+const seedEmp:Emp[]=NAMES.map((name,i)=>({id:i+1,nik:'EMP-'+String(1001+i),name,dept:DEPTS[i%DEPTS.length],level:i===9?'Manajer':i%9===0?'Pemimpin':i%5===0?'Staf':'Operator',status:i%7===0?'Kontrak':i%4===0?'Percobaan':'Tetap',gender:i%3===0?'Laki-laki':'Perempuan',shift:['Pagi','Siang','Malam'][i%3],join:`202${2+(i%3)}-0${1+(i%9)}-15`,leaveBalance:12-(i%5),email:i===0?'karyawan@contoh.id':`karyawan${i+1}@contoh.id`,phone:'0812-0000-'+String(1001+i)}));
 const seedShift:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
 const today=()=>new Date().toISOString().slice(0,10);
 const seedAtt:Att[]=seedEmp.slice(0,18).map((e,i)=>({id:i+1,empId:e.id,date:today(),type:'Masuk',time:`0${6+(i%2)}:${String(42+i).padStart(2,'0')}`,lat:-6.9667,lng:110.4167,dist:40+i*7,status:i>14?'Telat':'Tepat waktu',note:'GPS + selfie'}));
@@ -1432,15 +1432,13 @@ export default function App(){
     return <section className="card reveal profileCard"><div className="profileLayout">
     <aside className="profileSide">
       <div className="profileWho">
-        <span className="profileAvatarWrap"><span className="avatar profileAvatar">{initials(orang?.name||user.name)}</span>
+        <span className="profileAvatarWrap"><span className="avatar profileAvatar" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="34" r="19" fill="#fff"/><path d="M14 96c4-24 18-36 36-36s32 12 36 36z" fill="#fff"/></svg></span>
         <button type="button" className="profileCam" aria-label="Ubah foto profil" title="Ubah foto profil" onClick={()=>isKaryawan?go('account'):say('Foto profil karyawan diubah lewat Pengaturan akun karyawan itu sendiri (demo).')}><Icon n="camera" size={15}/></button></span>
         <h1 className="profileSideName">{orang?.name||user.name}</h1>
         <p className="muted">{orang?.position||orang?.dept||'HR & GA'}</p>
         <span className={'tag '+(resignOrang?'badTag':'ok')}>{resignOrang?'Karyawan resign':'Karyawan aktif'}</span>
         <small className="muted profileDummy">DEMO · DATA DUMMY</small>
       </div>
-      {!isKaryawan&&<label className="profilePick">Lihat profil karyawan
-        <select value={orang?.id||''} onChange={e=>{setProfilEmpId(Number(e.target.value));setProfileTab('umum');setUmumTab('pribadi')}}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>}
       <nav className="profileNav" aria-label="Menu profil karyawan">
         <button type="button" className={'profileNavMain '+(profileTab==='umum'?'on':'')} onClick={()=>keUmum(umumTab==='kepegawaian'||umumTab==='pendidikan'||umumTab==='tambahan'?umumTab:'pribadi')}>Umum <i><Icon n="chevD" size={15}/></i></button>
         <div className="profileSub">
@@ -1448,33 +1446,53 @@ export default function App(){
             <button type="button" key={k} className={profileTab==='umum'&&umumTab===k?'on':''} onClick={()=>keUmum(k)}>{l}</button>)}
         </div>
         <button type="button" className={'profileNavMain '+(profileTab==='waktu'?'on':'')} onClick={()=>setProfileTab('waktu')}>Manajemen waktu <i><Icon n="chevD" size={15}/></i></button>
-        {profileTab==='waktu'&&<div className="profileSub">
+        <div className="profileSub">
           {[['absensi','Absensi'],['cuti','Cuti'],['lembur','Lembur'],['shift','Shift']].map(([k,l])=>
-            <button type="button" key={k} className={waktuTab===k?'on':''} onClick={()=>setWaktuTab(k)}>{l}</button>)}
-        </div>}
+            <button type="button" key={k} className={profileTab==='waktu'&&waktuTab===k?'on':''} onClick={()=>{setProfileTab('waktu');setWaktuTab(k)}}>{l}</button>)}
+        </div>
         <button type="button" className={'profileNavMain '+(profileTab==='penggajian'?'on':'')} onClick={()=>setProfileTab('penggajian')}>Penggajian <i><Icon n="chevD" size={15}/></i></button>
-        {profileTab==='penggajian'&&<div className="profileSub"><button type="button" className="on">Info penggajian{isAdmin?' (terkunci)':''}</button></div>}
+        <div className="profileSub"><button type="button" className={profileTab==='penggajian'?'on':''} onClick={()=>setProfileTab('penggajian')}>Info penggajian{isAdmin?' (terkunci)':''}</button></div>
+        <button type="button" className={'profileNavMain '+(profileTab==='keuangan'?'on':'')} onClick={()=>{setProfileTab('keuangan');setUmumTab('penggantian')}}>Keuangan <i><Icon n="chevD" size={15}/></i></button>
+        <div className="profileSub">
+          {[['penggantian','Penggantian biaya'],['pinjaman','Pinjaman']].map(([k,l])=>
+            <button type="button" key={k} className={profileTab==='keuangan'&&umumTab===k?'on':''} onClick={()=>{setProfileTab('keuangan');setUmumTab(k)}}>{l}</button>)}
+        </div>
         <button type="button" className={'profileNavMain '+(profileTab==='lainnya'&&umumTab==='berkas'?'on':'')} onClick={()=>{setProfileTab('lainnya');setUmumTab('berkas')}}>Berkas</button>
         <button type="button" className={'profileNavMain '+(profileTab==='lainnya'&&umumTab==='aset'?'on':'')} onClick={()=>{setProfileTab('lainnya');setUmumTab('aset')}}>Aset</button>
-        <button type="button" className={'profileNavMain '+(profileTab==='riwayat'?'on':'')} onClick={()=>setProfileTab('riwayat')}>Riwayat <i><Icon n="chevD" size={15}/></i></button>
+        <button type="button" className={'profileNavMain '+(profileTab==='riwayat'?'on':'')} onClick={()=>{setProfileTab('riwayat');if(!['penyesuaian','pindah','npp','teguran'].includes(umumTab))setUmumTab('penyesuaian')}}>Riwayat <i><Icon n="chevD" size={15}/></i></button>
+        <div className="profileSub">
+          {[['penyesuaian','Penyesuaian'],['pindah','Pindah'],['npp','NPP'],['teguran','Teguran']].map(([k,l])=>
+            <button type="button" key={k} className={profileTab==='riwayat'&&umumTab===k?'on':''} onClick={()=>{setProfileTab('riwayat');setUmumTab(k)}}>{l}</button>)}
+        </div>
       </nav>
+      {!isKaryawan&&<label className="profilePick">Lihat profil karyawan
+        <select value={orang?.id||''} onChange={e=>{setProfilEmpId(Number(e.target.value));setProfileTab('umum');setUmumTab('pribadi')}}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>}
     </aside>
     <div className="profileMain">
     {profileTab==='umum'&&<div className="profileBody">
       {umumTab==='pribadi'&&<InfoPribadi orang={orang} user={user} isKaryawan={isKaryawan} say={say}/>}
       {umumTab==='kepegawaian'&&<Kepegawaian orang={orang} rute={rute} say={say} bisaUbah={!isKaryawan}/>}
       {(umumTab==='pendidikan'||umumTab==='tambahan')&&<InfoTambahanProfil orang={orang} mode={umumTab} say={say}/>}
-      <p className="muted profileAccess">{isSuper?'Akses Super Admin: approval default, gaji & pajak, pengaturan perusahaan, jalur approval.':isAdmin?'Akses Admin: input data karyawan, saldo cuti, absensi & jadwal — tanpa gaji dan pajak.':'Akses User (Employee) + ESS: absensi, pengajuan, rekap, profil, dan slip gaji sendiri.'}</p>
+
     </div>}
     {profileTab==='penggajian'&&<div className="profileBody"><h2 className="waktuTitle">Penggajian</h2>
       {isAdmin?<div className="banner warn lockBanner"><b>Info penggajian terkunci untuk Admin.</b><br/>Gaji, rekening, pajak, dan BPJS hanya untuk Super Admin (dan karyawan itu sendiri lewat ESS). Admin tetap bisa input data karyawan, saldo cuti, absensi, dan jadwal.</div>
       :<InfoPenggajian orang={orang} isKaryawan={isKaryawan} say={say} go={go}/>}
     </div>}
-    {profileTab==='riwayat'&&<div className="profileBody"><h2 className="waktuTitle">Riwayat</h2><p className="muted">Riwayat pengajuan karyawan ini · data dummy.</p>
+    {profileTab==='riwayat'&&<div className="profileBody"><h2 className="waktuTitle">{{penyesuaian:'Penyesuaian',pindah:'Pindah',npp:'NPP',teguran:'Teguran'}[umumTab]||'Riwayat'}</h2><p className="muted">Riwayat {({penyesuaian:'penyesuaian data',pindah:'perpindahan karyawan',npp:'NPP',teguran:'teguran'} as any)[umumTab]||'pengajuan'} karyawan ini · data dummy.</p>
       {reqOrang.length===0?<p className="emptyNote">Belum ada riwayat pengajuan.</p>
       :<div className="tableWrap"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Alasan</th><th>Diteruskan ke</th><th>Status</th></tr></thead><tbody>
       {reqOrang.map(r=><tr key={r.id}><td>{r.date}</td><td>{r.kind}</td><td>{r.reason}</td><td>{labelApprover(r)}</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td></tr>)}
       </tbody></table></div>}</div>}
+    {profileTab==='keuangan'&&<div className="profileBody">
+      <h2 className="waktuTitle">{umumTab==='pinjaman'?'Pinjaman':'Penggantian biaya'}</h2>
+      <p className="muted">{umumTab==='pinjaman'?'Pinjaman karyawan ini · data dummy, nominal simulasi.':'Klaim penggantian biaya karyawan ini · data dummy.'}</p>
+      <div className="detailSection"><div className="detailSide"><h3>{umumTab==='pinjaman'?'Ringkasan pinjaman':'Ringkasan klaim'}</h3></div>
+      <div className="detailList">{(umumTab==='pinjaman'
+        ?[['Plafon pinjaman','Rp0 (dummy)'],['Sisa pinjaman','Rp0 (dummy)'],['Cicilan per bulan','Rp0 (dummy)'],['Status','Tidak ada pinjaman aktif']]
+        :[['Klaim diajukan','0'],['Klaim disetujui','0'],['Total diganti','Rp0 (dummy)'],['Status','Tidak ada klaim berjalan']])
+        .map(([k,v])=><div className="detailRow" key={k}><span>{k}</span><b>{v}</b></div>)}</div></div>
+      <div className="row wrap"><button className="primary" onClick={()=>say((umumTab==='pinjaman'?'Pengajuan pinjaman':'Pengajuan penggantian biaya')+' dicatat sebagai demo dummy.')}>{umumTab==='pinjaman'?'Ajukan pinjaman':'Ajukan penggantian biaya'}</button></div></div>}
     {profileTab==='lainnya'&&<div className="profileBody">
       <h2 className="waktuTitle">{umumTab==='aset'?'Aset':'Berkas'}</h2>
       <p className="muted">{umumTab==='aset'?'Aset perusahaan yang dipinjam karyawan ini · data dummy.':'Dokumen karyawan ini · data dummy, jangan unggah dokumen asli ke demo.'}</p>
@@ -1985,7 +2003,6 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
    :<button type="button" className="small detailEditBtns" onClick={()=>setEdit(true)}>Ubah</button>;
  return <div className="personalWrap">
   <h2 className="waktuTitle">Pribadi</h2>
-  <p className="muted personalNote">{isKaryawan?'Data dirimu sendiri (ESS).':'Data karyawan ini.'} Semua contoh dummy — jangan isi data asli di demo.</p>
   <div className="personalTabsBar" role="tablist" aria-label="Bagian info pribadi">
    {[['dasar','Data dasar'],['keluarga','Keluarga'],['darurat','Kontak darurat']].map(([k,l])=>
     <button type="button" role="tab" aria-selected={bagian===k} key={k} className={bagian===k?'on':''} onClick={()=>setBagian(k)}>{l}</button>)}
@@ -1993,7 +2010,7 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
   {bagian==='dasar'&&<>
    <div className="detailSection personalSection">
     <div className="detailSide"><h3>Data pribadi</h3>
-     <p className="muted">Alamat email adalah identitas di Lockin dan dipakai untuk masuk.</p></div>
+     <p className="muted">Alamat email adalah identitasmu di Lockin dan dipakai untuk masuk.</p></div>
     <div className="detailList">
      <div className="detailEditRow">{tombolEdit(editDasar,setEditDasar)}</div>
      {baris('Nama lengkap','nama',editDasar)}
@@ -2010,7 +2027,7 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
    </div>
    <div className="detailSection personalSection">
     <div className="detailSide"><h3>Identitas &amp; Alamat</h3>
-     <p className="muted">Nomor identitas dan alamat contoh dummy.</p></div>
+     </div>
     <div className="detailList">
      <div className="detailEditRow">{tombolEdit(editIdentitas,setEditIdentitas)}</div>
      {baris('NIK (NPWP 16 digit)','nikKtp',editIdentitas)}

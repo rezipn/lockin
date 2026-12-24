@@ -1062,3 +1062,62 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 .profileCam{min-height:28px;height:28px;min-width:28px}
 .profileSub button{justify-content:flex-start;text-align:left}
 @media(max-width:560px){.profileNav{grid-template-columns:1fr 1fr}.profileSub{grid-template-columns:1fr 1fr}.profileNavMain{padding:10px 9px;font-size:13.5px}.profileSub button{padding:9px 9px;font-size:13.5px}}
+
+/* Profil karyawan persis referensi: full-bleed, sidebar profil sempit, menu lengkap terbuka */
+.main:has(>.profileCard){padding:0!important}
+.profileCard{border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;min-height:calc(100dvh - var(--topH,60px))}
+.profileLayout{grid-template-columns:212px minmax(0,1fr);min-height:calc(100dvh - var(--topH,60px))}
+.profileSide{background:#f7f9fc;padding:34px 14px 22px;gap:10px;max-height:calc(100dvh - var(--topH,60px));overflow-y:auto;position:sticky;top:var(--topH,60px);scrollbar-width:thin}
+.profileWho{padding-bottom:18px;gap:4px}
+.profileAvatar{width:96px;height:96px;background:#e6e8ec;overflow:hidden}
+.profileAvatar svg{width:100%;height:100%;display:block}
+.profileSideName{font-size:22px;font-weight:650;max-width:180px}
+.profileWho p{font-size:13.5px}
+.profileWho .tag{background:#00a99d;color:#fff;border-radius:999px;padding:2px 10px;font-size:11.5px}
+.profileWho .tag.badTag{background:#d92d20}
+.profileDummy{font-size:9.5px;color:#98a2b3}
+.profileNav{gap:0}
+.profileNavMain{padding:10px 12px;border-radius:7px;font-size:15px;font-weight:550;color:#344054}
+.profileNavMain.on{background:#dbe7ff;color:#2f6fed}
+.profileSub{margin:0 0 4px 0}
+.profileSub button{padding:9px 12px 9px 18px;border-radius:7px;font-size:15px;color:#344054}
+.profileSub button.on{background:transparent;font-weight:750;color:#101828}
+.profilePick{margin-top:14px;padding-top:14px;border-top:1px solid #eaecf0;font-size:12px}
+.profileMain .profileBody{padding:34px 38px 44px;max-width:none}
+.profileMain .waktuTitle{font-size:31px;font-weight:650;letter-spacing:-.02em}
+.personalTabsBar{gap:34px;margin:22px 0 4px}
+.personalTabsBar button{padding:13px 1px;font-size:15px;font-weight:550}
+.personalTabsBar button.on{font-weight:700;box-shadow:inset 0 -2px 0 #d92d20}
+.personalSection{grid-template-columns:minmax(240px,390px) minmax(0,1fr);gap:34px;padding:30px 0 34px;border-top:1px solid #eaecf0;animation:none}
+.personalSection:first-of-type{border-top:0}
+.personalSection .detailSide h3{font-size:16.5px;font-weight:700;margin:2px 0 8px}
+.personalSection .detailSide p{font-size:13.5px;line-height:1.55;max-width:330px}
+.personalSection .detailRow{grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:28px;padding:10px 0;border-bottom:0;align-items:start}
+.personalSection .detailRow>span{color:#1d2939;font-weight:700;font-size:15px}
+.personalSection .detailRow>b{font-weight:450;color:#1d2939;font-size:15px;overflow-wrap:anywhere}
+.personalSection .detailEditRow{min-height:30px;margin-bottom:4px}
+.personalSection .detailEditBtns{border-radius:5px;padding:4px 12px;min-height:30px;font-size:13px;background:#fff}
+.ageChip{background:#f2f4f7;border-radius:5px}
+@media(max-width:1100px){.personalSection{grid-template-columns:minmax(180px,260px) minmax(0,1fr)}.personalSection .detailRow{grid-template-columns:minmax(170px,230px) minmax(0,1fr)}}
+@media(max-width:900px){
+ .main:has(>.profileCard){padding:0!important}
+ .profileLayout{grid-template-columns:minmax(0,1fr)}
+ .profileSide{position:static;max-height:none;overflow:visible;padding:24px 16px 14px}
+ .profileNav{display:flex}
+ .profileSub{display:flex;margin-left:0}
+ .profileMain .profileBody{padding:26px 18px 34px}
+ .personalSection{grid-template-columns:minmax(0,1fr);gap:12px;padding:24px 0}
+ .personalSection .detailRow{grid-template-columns:minmax(0,1fr);gap:3px;padding:8px 0}
+}
+.profileCard{padding:0!important}
+.profileSide{align-self:start}
+@media(min-width:901px){
+ .profileLayout{grid-template-columns:212px minmax(0,1fr)}
+ .profileSide{position:fixed;left:var(--sideW);top:var(--topH);bottom:0;width:212px;max-height:none;z-index:30}
+ .profileMain{grid-column:2}
+}
+.main>.profileCard{animation:none!important;transform:none!important}
+@media(min-width:901px){.profileSide{position:sticky;left:auto;top:var(--topH);bottom:auto;width:auto;max-height:calc(100dvh - var(--topH));height:calc(100dvh - var(--topH))}}
+@media(min-width:901px){.profileSide{top:0}}
+@media(min-width:901px){.profileSide{top:var(--topH);margin-top:calc(-1 * var(--topH))}}
+@media(min-width:901px){.profileSide{top:0;margin-top:0}}
