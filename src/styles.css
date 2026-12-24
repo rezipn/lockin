@@ -1220,3 +1220,24 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 @media(max-width:900px){.profSelect{width:min(260px,100%);flex-basis:auto}}
 .profStatusMenu label{margin:0;min-height:42px}
 .profMonth,.profSearch{margin:0}
+
+/* Dropdown profil: grup aktif + submenu aktif terlihat jelas */
+.profileNav{gap:3px}
+.profileNavMain{position:relative;min-height:42px;transition:background .28s ease,color .28s ease,box-shadow .28s ease,transform .16s ease}
+.profileNavMain i{transition:transform .32s cubic-bezier(.16,1,.3,1),color .28s ease}
+.profileNavMain.open{background:#eef4ff;color:#175cd3}
+.profileNavMain.open i{transform:rotate(180deg);color:#175cd3}
+.profileNavMain.on{background:linear-gradient(135deg,#2f6fed,#175cd3);color:#fff;font-weight:750;box-shadow:0 8px 18px rgba(23,92,211,.22)}
+.profileNavMain.on i{color:#fff}
+.profileNavMain.on:hover{background:linear-gradient(135deg,#2f6fed,#175cd3);color:#fff}
+.profileNavMain:focus-visible,.profileSub button:focus-visible{outline:3px solid rgba(47,111,237,.38);outline-offset:2px}
+.profileSub.open{display:flex;animation:profileSubOpen .38s cubic-bezier(.16,1,.3,1) both;transform-origin:top center}
+.profileSub.closed{display:none!important}
+.profileSub button{position:relative;min-height:40px;transition:background .24s ease,color .24s ease,transform .16s ease}
+.profileSub button:hover{background:#eef4ff;color:#175cd3}
+.profileSub button:active{transform:scale(.985)}
+.profileSub button.on{background:#dbe7ff;color:#175cd3;font-weight:800;box-shadow:inset 0 0 0 1px rgba(47,111,237,.16)}
+.profileSub button.on::before{content:"";position:absolute;left:7px;top:9px;bottom:9px;width:4px;border-radius:999px;background:#2f6fed}
+.profileSub button.on{padding-left:22px}
+@keyframes profileSubOpen{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.profileNavMain,.profileNavMain i,.profileSub button{transition:none}.profileSub.open{animation:none}}

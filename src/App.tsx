@@ -128,7 +128,7 @@ export default function App(){
  const [recapApi,setRecapApi]=useState<any[]|null>(null);
  const [loginEmail,setLoginEmail]=useState(''); const [loginMode,setLoginMode]=useState<'email'|'employee'|'phone'|'sso'|'forgot'>('email'); const [loginId,setLoginId]=useState(''); const [loginPhone,setLoginPhone]=useState(''); const [loginSso,setLoginSso]=useState(''); const [showPw,setShowPw]=useState(false); const [captchaOk,setCaptchaOk]=useState(false); const [captchaToken,setCaptchaToken]=useState(''); const [captchaCfg,setCaptchaCfg]=useState<any>(null); const [loginLang,setLoginLang]=useState<'id'|'en'>('id'); const [loginInfo,setLoginInfo]=useState(''); const [loginBusy,setLoginBusy]=useState(false); const captchaRef=useRef<HTMLDivElement>(null);
  const [rute,setRute]=useState<any>(()=>load('rute',RUTE_AWAL));
- const [profileTab,setProfileTab]=useState(()=>new URLSearchParams(location.search).get('tab')||'umum'); const [umumTab,setUmumTab]=useState(()=>new URLSearchParams(location.search).get('sub')||'pribadi'); const [waktuTab,setWaktuTab]=useState('cuti'); const [profilEmpId,setProfilEmpId]=useState(1);
+ const [profileTab,setProfileTab]=useState(()=>new URLSearchParams(location.search).get('tab')||'umum'); const [umumTab,setUmumTab]=useState(()=>new URLSearchParams(location.search).get('sub')||'pribadi'); const [waktuTab,setWaktuTab]=useState('cuti'); const [profilEmpId,setProfilEmpId]=useState(1); const [profileOpenGroup,setProfileOpenGroup]=useState(()=>{const t=new URLSearchParams(location.search).get('tab')||'umum';return ['umum','waktu','penggajian','keuangan','riwayat'].includes(t)?t:''});
  const [profAttMonth,setProfAttMonth]=useState(()=>today().slice(0,7)); const [profAttStatus,setProfAttStatus]=useState<string[]>([]); const [profAttStatusOpen,setProfAttStatusOpen]=useState(false); const [profAttSel,setProfAttSel]=useState<string[]>([]); const [profAttDetail,setProfAttDetail]=useState<any>(null); const [profAttAction,setProfAttAction]=useState(''); const [profAttRows,setProfAttRows]=useState(10); const [profAttPage,setProfAttPage]=useState(1); const [profAttShowMore,setProfAttShowMore]=useState(false);
  const [profOtMonth,setProfOtMonth]=useState(()=>today().slice(0,7)); const [profOtStatus,setProfOtStatus]=useState('Semua status');
  const [profShiftMonth,setProfShiftMonth]=useState(()=>today().slice(0,7)); const [profShiftStatus,setProfShiftStatus]=useState('Semua status');
@@ -1242,7 +1242,7 @@ export default function App(){
   {view==='ptkp'&&!isKaryawan&&<PenyesuaianPtkp emps={emps} go={go} say={say} exportExcel={exportExcel} isSuper={isSuper}/>}
 
   {view==='employees'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Data semua karyawan hanya untuk Super Admin/Admin. Sebagai User (Employee), data dirimu ada di Profil Saya (ESS).</p><button className="primary" onClick={()=>go('profile')}>Ke Profil Saya</button></section>}
-  {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');go('profile')}}/>}
+  {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
   {view==='shift'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Shift Saya</h1><p className="muted">{saya?`Shift ${saya.shift} · ${saya.dept} · ${saya.level}`:'Shift belum terhubung.'} Perubahan jadwal diajukan lewat pengajuan, diatur Admin/Super Admin.</p><button className="primary" onClick={()=>request('Izin')}>Ajukan perubahan</button></section>}
   {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}><Icon n="plus" size={17}/>Tambah shift</button></div>
     <div className="grid4">{shifts.map(s=><div className="shiftCard" key={s.id}><b>{s.name}</b><span>{s.start} – {s.end}</span><small>Toleransi telat {s.grace} menit</small><button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button></div>)}</div>
@@ -1437,7 +1437,10 @@ export default function App(){
     const attOrang=orang?atts.filter(a=>a.empId===orang.id):[];
     const shiftOrang=shifts.find(x=>x.name===orang?.shift);
     const resignOrang=!!orang?.resignDate||orang?.status==='Resign';
-    const keUmum=(sub:string)=>{setProfileTab('umum');setUmumTab(sub)};
+    const keUmum=(sub:string)=>{setProfileTab('umum');setUmumTab(sub);setProfileOpenGroup('umum')};
+    const toggleProfileGroup=(group:string)=>setProfileOpenGroup(g=>g===group?'':group);
+    const profileGroupClass=(group:string)=>'profileNavMain '+(profileTab===group?'on ':'')+(profileOpenGroup===group?'open':'');
+    const profileSubClass=(group:string)=>'profileSub '+(profileOpenGroup===group?'open':'closed');
     const fmtTgl=(iso:string)=>iso?new Date(iso+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):'-';
     const shiftProfil:any={'Pagi':['PRODUKSI SHIFT 1','07:00 - 16:00'],'Siang':['PRODUKSI SHIFT 2','15:00 - 23:00'],'Malam':['PRODUKSI SHIFT 3','23:00 - 07:00'],'Kantor':['KANTOR','08:00 - 17:00']};
     const [shiftNama,shiftJam]=shiftProfil[orang?.shift||'Pagi']||[String(orang?.shift||'-').toUpperCase(),shiftOrang?shiftOrang.start+' - '+shiftOrang.end:'-'];
@@ -1478,33 +1481,33 @@ export default function App(){
         <small className="muted profileDummy">DEMO · DATA DUMMY</small>
       </div>
       <nav className="profileNav" aria-label="Menu profil karyawan">
-        <button type="button" className={'profileNavMain '+(profileTab==='umum'?'on':'')} onClick={()=>keUmum(umumTab==='kepegawaian'||umumTab==='pendidikan'||umumTab==='tambahan'?umumTab:'pribadi')}>Umum <i><Icon n="chevD" size={15}/></i></button>
-        <div className="profileSub">
+        <button type="button" className={profileGroupClass('umum')} aria-expanded={profileOpenGroup==='umum'} aria-controls="profile-sub-umum" onClick={()=>toggleProfileGroup('umum')}>Umum <i><Icon n="chevD" size={15}/></i></button>
+        <div id="profile-sub-umum" className={profileSubClass('umum')} hidden={profileOpenGroup!=='umum'}>
           {[['pribadi','Pribadi'],['kepegawaian','Kepegawaian'],['pendidikan','Pendidikan & pengalaman'],['tambahan','Info tambahan']].map(([k,l])=>
-            <button type="button" key={k} className={profileTab==='umum'&&umumTab===k?'on':''} onClick={()=>keUmum(k)}>{l}</button>)}
+            <button type="button" key={k} className={profileTab==='umum'&&umumTab===k?'on':''} aria-current={profileTab==='umum'&&umumTab===k?'page':undefined} onClick={()=>keUmum(k)}>{l}</button>)}
         </div>
-        <button type="button" className={'profileNavMain '+(profileTab==='waktu'?'on':'')} onClick={()=>setProfileTab('waktu')}>Manajemen waktu <i><Icon n="chevD" size={15}/></i></button>
-        <div className="profileSub">
+        <button type="button" className={profileGroupClass('waktu')} aria-expanded={profileOpenGroup==='waktu'} aria-controls="profile-sub-waktu" onClick={()=>toggleProfileGroup('waktu')}>Manajemen waktu <i><Icon n="chevD" size={15}/></i></button>
+        <div id="profile-sub-waktu" className={profileSubClass('waktu')} hidden={profileOpenGroup!=='waktu'}>
           {[['absensi','Absensi'],['cuti','Cuti'],['lembur','Lembur'],['shift','Shift']].map(([k,l])=>
-            <button type="button" key={k} className={profileTab==='waktu'&&waktuTab===k?'on':''} onClick={()=>{setProfileTab('waktu');setWaktuTab(k)}}>{l}</button>)}
+            <button type="button" key={k} className={profileTab==='waktu'&&waktuTab===k?'on':''} aria-current={profileTab==='waktu'&&waktuTab===k?'page':undefined} onClick={()=>{setProfileTab('waktu');setWaktuTab(k);setProfileOpenGroup('waktu')}}>{l}</button>)}
         </div>
-        <button type="button" className={'profileNavMain '+(profileTab==='penggajian'?'on':'')} onClick={()=>setProfileTab('penggajian')}>Penggajian <i><Icon n="chevD" size={15}/></i></button>
-        <div className="profileSub"><button type="button" className={profileTab==='penggajian'?'on':''} onClick={()=>setProfileTab('penggajian')}>Info penggajian{isAdmin?' (terkunci)':''}</button></div>
-        <button type="button" className={'profileNavMain '+(profileTab==='keuangan'?'on':'')} onClick={()=>{setProfileTab('keuangan');setUmumTab('penggantian')}}>Keuangan <i><Icon n="chevD" size={15}/></i></button>
-        <div className="profileSub">
+        <button type="button" className={profileGroupClass('penggajian')} aria-expanded={profileOpenGroup==='penggajian'} aria-controls="profile-sub-penggajian" onClick={()=>toggleProfileGroup('penggajian')}>Penggajian <i><Icon n="chevD" size={15}/></i></button>
+        <div id="profile-sub-penggajian" className={profileSubClass('penggajian')} hidden={profileOpenGroup!=='penggajian'}><button type="button" className={profileTab==='penggajian'?'on':''} aria-current={profileTab==='penggajian'?'page':undefined} onClick={()=>{setProfileTab('penggajian');setProfileOpenGroup('penggajian')}}>Info penggajian{isAdmin?' (terkunci)':''}</button></div>
+        <button type="button" className={profileGroupClass('keuangan')} aria-expanded={profileOpenGroup==='keuangan'} aria-controls="profile-sub-keuangan" onClick={()=>toggleProfileGroup('keuangan')}>Keuangan <i><Icon n="chevD" size={15}/></i></button>
+        <div id="profile-sub-keuangan" className={profileSubClass('keuangan')} hidden={profileOpenGroup!=='keuangan'}>
           {[['penggantian','Penggantian biaya'],['pinjaman','Pinjaman']].map(([k,l])=>
-            <button type="button" key={k} className={profileTab==='keuangan'&&umumTab===k?'on':''} onClick={()=>{setProfileTab('keuangan');setUmumTab(k)}}>{l}</button>)}
+            <button type="button" key={k} className={profileTab==='keuangan'&&umumTab===k?'on':''} aria-current={profileTab==='keuangan'&&umumTab===k?'page':undefined} onClick={()=>{setProfileTab('keuangan');setUmumTab(k);setProfileOpenGroup('keuangan')}}>{l}</button>)}
         </div>
-        <button type="button" className={'profileNavMain '+(profileTab==='lainnya'&&umumTab==='berkas'?'on':'')} onClick={()=>{setProfileTab('lainnya');setUmumTab('berkas')}}>Berkas</button>
-        <button type="button" className={'profileNavMain '+(profileTab==='lainnya'&&umumTab==='aset'?'on':'')} onClick={()=>{setProfileTab('lainnya');setUmumTab('aset')}}>Aset</button>
-        <button type="button" className={'profileNavMain '+(profileTab==='riwayat'?'on':'')} onClick={()=>{setProfileTab('riwayat');if(!['penyesuaian','pindah','npp','teguran'].includes(umumTab))setUmumTab('penyesuaian')}}>Riwayat <i><Icon n="chevD" size={15}/></i></button>
-        <div className="profileSub">
+        <button type="button" className={'profileNavMain profileNavSingle '+(profileTab==='lainnya'&&umumTab==='berkas'?'on':'')} aria-current={profileTab==='lainnya'&&umumTab==='berkas'?'page':undefined} onClick={()=>{setProfileTab('lainnya');setUmumTab('berkas');setProfileOpenGroup('')}}>Berkas</button>
+        <button type="button" className={'profileNavMain profileNavSingle '+(profileTab==='lainnya'&&umumTab==='aset'?'on':'')} aria-current={profileTab==='lainnya'&&umumTab==='aset'?'page':undefined} onClick={()=>{setProfileTab('lainnya');setUmumTab('aset');setProfileOpenGroup('')}}>Aset</button>
+        <button type="button" className={profileGroupClass('riwayat')} aria-expanded={profileOpenGroup==='riwayat'} aria-controls="profile-sub-riwayat" onClick={()=>toggleProfileGroup('riwayat')}>Riwayat <i><Icon n="chevD" size={15}/></i></button>
+        <div id="profile-sub-riwayat" className={profileSubClass('riwayat')} hidden={profileOpenGroup!=='riwayat'}>
           {[['penyesuaian','Penyesuaian'],['pindah','Pindah'],['npp','NPP'],['teguran','Teguran']].map(([k,l])=>
-            <button type="button" key={k} className={profileTab==='riwayat'&&umumTab===k?'on':''} onClick={()=>{setProfileTab('riwayat');setUmumTab(k)}}>{l}</button>)}
+            <button type="button" key={k} className={profileTab==='riwayat'&&umumTab===k?'on':''} aria-current={profileTab==='riwayat'&&umumTab===k?'page':undefined} onClick={()=>{setProfileTab('riwayat');setUmumTab(k);setProfileOpenGroup('riwayat')}}>{l}</button>)}
         </div>
       </nav>
       {!isKaryawan&&<label className="profilePick">Lihat profil karyawan
-        <select value={orang?.id||''} onChange={e=>{setProfilEmpId(Number(e.target.value));setProfileTab('umum');setUmumTab('pribadi')}}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>}
+        <select value={orang?.id||''} onChange={e=>{setProfilEmpId(Number(e.target.value));setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum')}}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>}
     </aside>
     <div className="profileMain">
     {profileTab==='umum'&&<div className="profileBody">
