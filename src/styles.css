@@ -982,3 +982,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
  .banner{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){.reveal,.main>*,.stackBar i,.bars i,.donut,.kv,.quick,.promoIn,.heroArt{animation:none!important;filter:none!important}}
+
+/* ===== Full width semua menu: tanpa sisa kosong kanan-kiri ===== */
+.main{padding:18px 20px 36px;width:auto}
+.main>*{max-width:none;width:100%;margin-left:0;margin-right:0}
+.inboxWrap,.wizardMain,.wizardForm,.wizardFoot,.formGrid{max-width:none;width:100%}
+.wizardForm,.wizardFoot{margin-left:0;margin-right:0}
+.detailRow input,.detailRow select{max-width:none}
+.homeLower,.grid4,.grid3,.grid2,.dirLayout,.wizardWrap{width:100%}
+.card,.banner,.heroCard,.promo{width:100%}
+.tableWrap{width:100%}
+@media(max-width:760px){.main{padding:14px 12px 100px}}
