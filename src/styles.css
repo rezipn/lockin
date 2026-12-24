@@ -895,3 +895,90 @@ input,select,textarea{min-width:0}
 @media(prefers-reduced-motion:reduce){.sidebar button::after,.topbar button::after,.bottomNav button::after{display:none}.sidebar>button,.sidebar .waktuWrap{animation:none!important}}
 /* waktuWrap di sidebar bukan grid profil: lebar penuh sejajar menu lain */
 .sidebar .waktuWrap{display:block;width:100%;padding:0;min-width:0}
+
+/* ===== Dashboard modern: lembut, membulat, animasi lambat 1,5 detik ===== */
+:root{--easeSoft:cubic-bezier(.16,1,.3,1);--ink:#101828;--blue:#175cd3;--blue2:#2196f3;--navy:#0d47a1}
+body{background:radial-gradient(900px 480px at 85% -10%,rgba(33,150,243,.16),transparent 60%),radial-gradient(760px 460px at -10% 30%,rgba(18,161,80,.10),transparent 60%),linear-gradient(180deg,#f4f7fc,#edf1f7)}
+.topbar{background:rgba(255,255,255,.86);backdrop-filter:blur(14px);border-bottom:1px solid rgba(208,213,221,.65)}
+.sidebar{background:linear-gradient(180deg,rgba(237,242,250,.92),rgba(231,238,248,.92));backdrop-filter:blur(10px)}
+.card{border:1px solid rgba(208,218,232,.75);border-radius:20px;padding:22px;box-shadow:0 10px 30px rgba(20,48,96,.06),0 2px 6px rgba(20,48,96,.04);transition:transform .5s var(--easeSoft),box-shadow .5s var(--easeSoft)}
+.banner{border-radius:16px;padding:14px 18px;box-shadow:0 8px 22px rgba(20,48,96,.05);border:1px solid rgba(255,255,255,.65)}
+.banner.info{background:linear-gradient(90deg,#dbeafe,#e8f2ff)}
+.banner.warn{background:linear-gradient(90deg,#fef3c7,#fff7dd)}
+/* Hero gradasi */
+.heroCard{position:relative;border:0;border-radius:26px;padding:34px 38px;color:#fff;overflow:hidden;background:radial-gradient(560px 300px at 88% -30%,rgba(255,255,255,.35),transparent 60%),radial-gradient(420px 260px at 55% 130%,rgba(18,161,80,.45),transparent 62%),linear-gradient(115deg,#0d47a1 0%,#175cd3 52%,#2196f3 100%);box-shadow:0 24px 48px rgba(13,71,161,.28)}
+.heroCard::after{content:"";position:absolute;right:-70px;top:-90px;width:300px;height:300px;border-radius:50%;border:42px solid rgba(255,255,255,.10);pointer-events:none}
+.heroCard h1{font-size:32px;letter-spacing:-.03em;color:#fff}
+.heroCard .muted{color:rgba(255,255,255,.86)}
+.heroCard .label{color:rgba(255,255,255,.75);text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+.heroCard .pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.38);color:#fff;backdrop-filter:blur(8px);padding:10px 18px;border-radius:999px;transition:transform .45s var(--easeSoft),background .45s,box-shadow .45s}
+.heroCard .pill:hover{background:#fff;color:var(--navy);transform:translateY(-3px);box-shadow:0 12px 24px rgba(6,36,84,.28)}
+.heroCard .pill:active{transform:scale(.97)}
+.heroArt{position:relative;z-index:1;filter:drop-shadow(0 18px 24px rgba(6,36,84,.35));animation:floaty 7s ease-in-out infinite}
+.essStats .stat{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;backdrop-filter:blur(8px);border-radius:18px}
+.essStats .stat span{color:rgba(255,255,255,.85)}
+/* Kartu statistik */
+.statCard{min-height:340px}
+.statCard:hover,.homeLower .card:hover{transform:translateY(-4px);box-shadow:0 22px 44px rgba(20,48,96,.12),0 4px 10px rgba(20,48,96,.05)}
+.cardHead h3{font-size:15.5px;font-weight:750;letter-spacing:-.01em;color:var(--ink)}
+.dots{border-radius:9px;transition:background .35s,color .35s}
+.dots:hover{background:#eef4ff;color:var(--blue);transform:none;box-shadow:none}
+.stackBar{height:14px;border-radius:999px;gap:3px;background:#eef2f7;padding:0;overflow:visible}
+.stackBar i{border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.barScale{margin-top:6px}
+.kv{padding:11px 2px;border-bottom:1px dashed #e6ebf2}
+.kv.total{font-size:15px}
+.dot{width:10px;height:10px;border-radius:50%}
+.cardFoot{border-top:0;padding-top:12px}
+.cardFoot .link{border-radius:999px;padding:7px 14px;background:#eef4ff;font-weight:700;transition:background .4s,color .4s,transform .4s var(--easeSoft)}
+.cardFoot .link:hover{background:var(--blue);color:#fff;transform:translateY(-2px);box-shadow:0 10px 20px rgba(23,92,211,.25)}
+.bars{border-bottom:1px solid #e6ebf2;background:repeating-linear-gradient(to top,transparent 0,transparent 46px,#eef2f7 47px)}
+.bars i{width:54px;border-radius:12px 12px 4px 4px;background:linear-gradient(180deg,#53b1fd,#175cd3);box-shadow:0 12px 22px rgba(23,92,211,.22)}
+.bars small{color:#667085;font-weight:600}
+.donut{background:conic-gradient(#2196f3 0 68%,#0d47a1 68% 100%);box-shadow:0 18px 34px rgba(13,71,161,.20),inset 0 2px 0 rgba(255,255,255,.5)}
+.donut b{box-shadow:inset 0 2px 10px rgba(20,48,96,.10);color:var(--ink)}
+/* Bawah dashboard */
+.quick{border-radius:12px;padding:10px 10px;transition:background .4s,color .4s,transform .4s var(--easeSoft)}
+.quick:hover{background:#eef4ff;color:var(--navy);transform:translateX(4px);box-shadow:none}
+.quick span{color:var(--blue)}
+.promo{border-radius:24px;box-shadow:0 22px 44px rgba(20,48,96,.18)}
+.promoRed{background:radial-gradient(420px 240px at 90% -20%,rgba(255,255,255,.32),transparent 60%),linear-gradient(105deg,#a50f22,#d81f36 55%,#7c3aed)}
+.promoBlue{background:radial-gradient(420px 240px at 90% -20%,rgba(255,255,255,.32),transparent 60%),linear-gradient(105deg,#175cd3,#5b3df5)}
+.announceCard{border-radius:20px}
+.tabs button.on{border-bottom-color:var(--blue);color:var(--navy)}
+.bigNum{letter-spacing:-.02em;color:var(--ink)}
+button{border-radius:12px}
+.primary{background:linear-gradient(135deg,#2196f3,#0d47a1);border-color:transparent;box-shadow:0 10px 22px rgba(13,71,161,.24)}
+.primary:hover{background:linear-gradient(135deg,#1b84e0,#0a3d8c)}
+input,select,textarea{border-radius:12px;transition:border-color .35s,box-shadow .35s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-shadow:0 0 0 4px rgba(23,92,211,.14)}
+/* Animasi lambat & smooth: 1,5 detik, muncul satu per satu */
+.reveal{animation:riseSoft 1.5s var(--easeSoft) both}
+@keyframes riseSoft{from{opacity:0;transform:translateY(34px) scale(.985);filter:blur(5px)}55%{filter:blur(0)}to{opacity:1;transform:none;filter:none}}
+.main>*:nth-child(1){animation:riseSoft 1.5s var(--easeSoft) both}
+.main>*:nth-child(2){animation:riseSoft 1.5s var(--easeSoft) .14s both}
+.main>*:nth-child(3){animation:riseSoft 1.5s var(--easeSoft) .28s both}
+.main>*:nth-child(4){animation:riseSoft 1.5s var(--easeSoft) .42s both}
+.main>*:nth-child(5){animation:riseSoft 1.5s var(--easeSoft) .56s both}
+.grid4>*:nth-child(1),.grid3>*:nth-child(1),.grid2>*:nth-child(1),.homeLower>*:nth-child(1){animation-delay:.5s}
+.grid4>*:nth-child(2),.grid3>*:nth-child(2),.grid2>*:nth-child(2),.homeLower>*:nth-child(2){animation-delay:.68s}
+.grid4>*:nth-child(3),.grid3>*:nth-child(3),.homeLower>*:nth-child(3){animation-delay:.86s}
+.grid4>*:nth-child(4){animation-delay:1.04s}
+.stackBar i{animation:barGrow 1.5s var(--easeSoft) .8s both}
+.bars i{animation:grow 1.5s var(--easeSoft) .85s both}
+.donut{animation:donutIn 1.5s var(--easeSoft) .85s both}
+@keyframes donutIn{from{opacity:0;transform:rotate(-55deg) scale(.82)}to{opacity:1;transform:none}}
+.kv,.quick{animation:riseSoft 1.5s var(--easeSoft) both}
+.kv:nth-of-type(2){animation-delay:.75s}.kv:nth-of-type(3){animation-delay:.9s}.kv:nth-of-type(4){animation-delay:1.05s}.kv:nth-of-type(5){animation-delay:1.2s}.kv:nth-of-type(6){animation-delay:1.35s}
+.promoIn{animation:promoInSoft 1.5s var(--easeSoft) both}
+@keyframes promoInSoft{from{opacity:0;transform:translateX(44px) scale(.99);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+.pill,.primary,.summarize{transition:transform .45s var(--easeSoft),box-shadow .45s,background .45s}
+@media(max-width:760px){
+ .heroCard{padding:26px 22px;border-radius:22px}
+ .heroCard h1{font-size:25px}
+ .heroArt{width:min(280px,100%);height:auto;margin:6px auto 0}
+ .card{border-radius:18px;padding:18px}
+ .statCard{min-height:0}
+ .banner{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){.reveal,.main>*,.stackBar i,.bars i,.donut,.kv,.quick,.promoIn,.heroArt{animation:none!important;filter:none!important}}
