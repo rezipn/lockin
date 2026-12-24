@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ATTENDANCE_CODE_LABELS, ATTENDANCE_TOTAL_HEADERS, EMPLOYEE_HEADERS, SALARY_ALLOWANCE_HEADERS, SALARY_DEDUCTION_HEADERS, analisisImpor, bacaFileAbsensi, bacaFileGaji, bacaFileKaryawan, barisKeEmp, buatXlsx, buatXlsxAbsensi, buatXlsxGaji, buatXlsxLembur, bacaFileLembur, formatDurasi, empKeBaris, hariDalamBulan, hitungBarisGaji, hitungTotalAbsensi } from './excel';
 import type { BarisAbsensi, BarisGaji, BarisLembur, HasilBacaAbsensi, HasilBacaGaji, HasilBacaLembur } from './excel';
 
-type View = 'home'|'profile'|'employees'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings'|'inbox'|'account';
+type View = 'home'|'profile'|'employees'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'payroll'|'company'|'settings'|'inbox'|'account';
 type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number; email?:string; phone?:string; birthPlace?:string; birthDate?:string; marital?:string; religion?:string; blood?:string; address?:string;
   // hasil impor/ekspor Excel 54 kolom (opsional; sensitif hanya Super Admin)
   position?:string; levelRaw?:string; statusRaw?:string; resignDate?:string; endDate?:string; signDate?:string;
@@ -378,8 +378,7 @@ export default function App(){
    ?[['home','home','Beranda ESS'],['profile','user','Profil Saya'],['payroll','pay','Slip Gaji Saya']]
    :[['home','home','Beranda'],['profile','user','Profil Karyawan'],['employees','users','Karyawan']];
  const nav2:[View,string,string][]=isKaryawan?[]
-   :isAdmin?[['finance','wallet','Keuangan'],['payroll','pay','Penggajian'],['productivity','task','Produktivitas'],['company','building','Perusahaan']]
-   :[['finance','wallet','Keuangan'],['payroll','pay','Penggajian'],['productivity','task','Produktivitas'],['company','building','Perusahaan']];
+   :[['payroll','pay','Penggajian'],['company','building','Perusahaan']];
  const saya=emps.find(e=>e.id===user.employeeId);
  const bisaMemutuskan=(r:Req)=>isSuper||(isKaryawan&&r.approverType==='job_position'&&!!saya&&saya.level===r.approverPosition&&r.empId!==user.employeeId);
  const reqTampil=isKaryawan?reqs.filter(r=>r.empId===user.employeeId||bisaMemutuskan(r)):reqs;
@@ -1004,8 +1003,8 @@ export default function App(){
       {!isKaryawan&&<div className="popWrap searchWrap"><button className={'iconBtn'+(pop==='search'?' on':'')} aria-label="Cari" onClick={()=>setPop(pop==='search'?'':'search')}><Icon n="search"/></button>
         {pop==='search'&&<div className="popover wide searchPop"><input autoFocus placeholder="Cari karyawan…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')go('employees')}}/><button onClick={()=>go('employees')}><Icon n="search" size={17}/>Cari karyawan</button></div>}</div>}
       <button className={'iconBtn'+(view==='inbox'?' on':'')} aria-label="Pesan dan notifikasi" onClick={()=>go('inbox')}><Icon n="bell"/>{(isKaryawan?pendingSaya:pending)>0&&<em>{isKaryawan?pendingSaya:pending}</em>}</button>
-      <div className="popWrap"><button className={'iconBtn gridBtn'+(pop==='apps'?' on':'')} aria-label="Ganti aplikasi" onClick={()=>setPop(pop==='apps'?'':'apps')}><Icon n="grid" size={21}/></button>
-        {pop==='apps'&&<div className="popover appsMenu"><button onClick={()=>go('home')}><Icon n="home" size={18}/>HRIS</button><button onClick={()=>go('attendance')}><Icon n="clock" size={18}/>Absensi</button>{!isAdmin&&<button onClick={()=>go('payroll')}><Icon n="pay" size={18}/>{isKaryawan?'Slip Gaji Saya':'Penggajian'}</button>}<button onClick={()=>go('apps')}><Icon n="apps" size={18}/>Semua aplikasi</button></div>}</div>
+      <div className="popWrap"><button className={'iconBtn gridBtn'+(pop==='grid'?' on':'')} aria-label="Ganti aplikasi" onClick={()=>setPop(pop==='grid'?'':'grid')}><Icon n="grid" size={21}/></button>
+        {pop==='grid'&&<div className="popover appsMenu"><button onClick={()=>go('home')}><Icon n="home" size={18}/>HRIS</button><button onClick={()=>go('attendance')}><Icon n="clock" size={18}/>Absensi</button>{!isAdmin&&<button onClick={()=>go('payroll')}><Icon n="pay" size={18}/>{isKaryawan?'Slip Gaji Saya':'Penggajian'}</button>}</div>}</div>
       <div className="popWrap"><button className={'userChip'+(pop==='user'?' on':'')} onClick={()=>setPop(pop==='user'?'':'user')}><Avatar user={user}/><span className="userText"><b>{user.name}</b><small>{settings.company}</small></span></button>
         {pop==='user'&&<div className="accountPanel">
           {!hideZeerp&&<div className="zeerpPromo">
@@ -1039,9 +1038,6 @@ export default function App(){
     </div>
     {nav2.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}<i><Icon n="chevR" size={15}/></i></button>)}
     {!isKaryawan&&<><div className="sideSep"/>
-    <button className={view==='apps'?'active':''} onClick={()=>go('apps')}><span><Icon n="apps" size={19}/></span>Aplikasi<i><Icon n="chevR" size={15}/></i></button>
-    <button className={view==='integrations'?'active':''} onClick={()=>go('integrations')}><span><Icon n="link" size={19}/></span>Integrasi</button>
-    <div className="sideSep"/>
     <button className={view==='settings'?'active':''} onClick={()=>go('settings')}><span><Icon n="gear" size={19}/></span>Pengaturan</button></>}
     <div className="sideFoot"><b>{user.role}</b><br/>{isSuper?'Approval default + gaji/pajak':isAdmin?'Input data · tanpa gaji/pajak':'ESS · data sendiri'}{server?' · '+modeLabel:<> · DEMO LOKAL</>}</div>
   </aside>
@@ -1106,9 +1102,9 @@ export default function App(){
     </div>
     <div className="homeLower">
       <section className="card reveal sideCard"><h3>Tautan Cepat</h3>
-        {([['profile','user','Profil Karyawan'],['addEmployee','users','Tambah Karyawan'],['transfer','swap','Pindah Karyawan'],['settings','building','Pengaturan Perusahaan'],['integrations','link','Integrasi']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}</button>)}
-        <h3 className="appsTitle">Aplikasi</h3>
-        {([['productivity','form','Formulir'],['productivity','chart','Penilaian Kinerja'],['recap','eye','Wawasan'],['attendance','clock','Lembar Waktu'],['company','report','Templat Dokumen'],['apps','book','Pembelajaran'],['recap','chart','Analitik'],['apps','apps','Pasar Aplikasi']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}{l==='Pembelajaran'&&<em className="newTag">Baru</em>}</button>)}
+        {([['profile','user','Profil Karyawan'],['addEmployee','users','Tambah Karyawan'],['transfer','swap','Pindah Karyawan'],['settings','building','Pengaturan Perusahaan']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}</button>)}
+        <h3 className="appsTitle">Fitur</h3>
+        {([['recap','eye','Wawasan'],['attendance','clock','Lembar Waktu'],['company','report','Templat Dokumen'],['recap','chart','Analitik']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}</button>)}
         <h3 className="appsTitle">Unduh Lockin Mobile</h3>
         <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span><Icon n="play" size={17}/></span>App Store</button>
         <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span><Icon n="play" size={17}/></span>Google Play</button>
@@ -1116,7 +1112,7 @@ export default function App(){
       <div className="homeCenter">
         <section key={slide} className={'promo reveal promoIn '+(slide===0?'promoRed':'promoBlue')}>
           {slide===0?<><div className="promoArt" aria-hidden><Icon n="chart" size={56}/><span><Icon n="check" size={20}/></span></div><div><h2>Kelola absensi dan kinerja karyawan lebih transparan</h2><button className="promoLink" onClick={()=>go('recap')}>Pelajari selengkapnya<Icon n="arrowR" size={16}/></button></div></>
-          :<><div className="promoTiles" aria-hidden><i>L</i><i><Icon n="clock" size={28}/></i><i><Icon n="check" size={28}/></i><i><Icon n="apps" size={28}/></i></div><div><small>Memperkenalkan fitur Lockin</small><h2>Absensi, shift, persetujuan, dan rekap dalam satu tempat</h2><button className="promoBtn" onClick={()=>go('apps')}>Lihat aplikasi<Icon n="arrowR" size={16}/></button></div></>}
+          :<><div className="promoTiles" aria-hidden><i>L</i><i><Icon n="clock" size={28}/></i><i><Icon n="check" size={28}/></i><i><Icon n="apps" size={28}/></i></div><div><small>Memperkenalkan fitur Lockin</small><h2>Absensi, shift, persetujuan, dan rekap dalam satu tempat</h2><button className="promoBtn" onClick={()=>go('recap')}>Lihat rekap<Icon n="arrowR" size={16}/></button></div></>}
           <div className="promoDots">{[0,1].map(i=><button key={i} aria-label={'Banner '+(i+1)} className={slide===i?'on':''} onClick={()=>setSlide(i)}/>)}</div>
         </section>
         <section className="card reveal announceCard">
@@ -1441,7 +1437,7 @@ export default function App(){
         <select value={orang?.id||''} onChange={e=>setProfilEmpId(Number(e.target.value))}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>}
     </div>
     <div className="profileTabs">
-      {[['umum','INFO UMUM'],['penggajian','PENGGAJIAN'],['waktu','MANAJEMEN WAKTU'],['keuangan','KEUANGAN'],['riwayat','RIWAYAT'],['lainnya','LAINNYA']].map(([k,l])=>
+      {[['umum','INFO UMUM'],['penggajian','PENGGAJIAN'],['waktu','MANAJEMEN WAKTU'],['riwayat','RIWAYAT'],['lainnya','LAINNYA']].map(([k,l])=>
         <button key={k} className={profileTab===k?'on':''} onClick={()=>setProfileTab(k)}>{l}</button>)}
     </div>
     {profileTab==='umum'&&<div className="profileBody">
@@ -1458,8 +1454,6 @@ export default function App(){
       {isAdmin?<div className="banner warn lockBanner"><b>Info penggajian terkunci untuk Admin.</b><br/>Gaji, rekening, pajak, dan BPJS hanya untuk Super Admin (dan karyawan itu sendiri lewat ESS). Admin tetap bisa input data karyawan, saldo cuti, absensi, dan jadwal.</div>
       :<InfoPenggajian orang={orang} isKaryawan={isKaryawan} say={say} go={go}/>}
     </div>}
-    {profileTab==='keuangan'&&<div className="profileBody"><p className="muted">Klaim, penggantian biaya, dan kasbon {isKaryawan?'kamu':'karyawan ini'}.</p>
-      <div className="row wrap"><button className="primary" onClick={()=>request('Izin')}>Ajukan penggantian biaya</button><button onClick={()=>go('inbox')}>Lihat pesan keuangan</button></div></div>}
     {profileTab==='riwayat'&&<div className="profileBody">
       {reqOrang.length===0?<p className="emptyNote">Belum ada riwayat pengajuan.</p>
       :<div className="tableWrap"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Alasan</th><th>Diteruskan ke</th><th>Status</th></tr></thead><tbody>
@@ -1481,7 +1475,6 @@ export default function App(){
             <button key={k} className={waktuTab===k?'on':''} onClick={()=>setWaktuTab(k)}>{l}</button>)}
         </div>
         <button onClick={()=>setProfileTab('penggajian')}>Penggajian <i><Icon n="chevD" size={15}/></i></button><div className="waktuSub"><button onClick={()=>setProfileTab('penggajian')}>Info penggajian{isAdmin?' (terkunci)':''}</button></div>
-        <button onClick={()=>setProfileTab('keuangan')}>Keuangan <i><Icon n="chevD" size={15}/></i></button>
         <button onClick={()=>setProfileTab('lainnya')}>Berkas</button>
         <button onClick={()=>setProfileTab('lainnya')}>Aset</button>
         <button onClick={()=>setProfileTab('riwayat')}>Riwayat <i><Icon n="chevD" size={15}/></i></button>
@@ -1584,13 +1577,6 @@ export default function App(){
       </tbody></table></div></section>})()}
   </div>}
 
-  {(['finance','productivity','apps','integrations'] as View[]).includes(view)&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Di Luar Akses ESS</h1><p className="muted">Menu ini untuk Super Admin/Admin. Sebagai User (Employee), gunakan Beranda ESS, Absensi Saya, Pengajuan Saya, Rekap Saya, dan Slip Gaji Saya.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>}
-  {(['finance','productivity','apps','integrations'] as View[]).includes(view)&&!isKaryawan&&<section className="card reveal">
-    <h1 className="pageTitle">{{finance:'Keuangan',productivity:'Produktivitas',apps:'Aplikasi',integrations:'Integrasi'}[view as string]}</h1>
-    <p className="muted">{view==='finance'?'Klaim, reimbursement, dan kasbon karyawan.':view==='productivity'?'Tugas, formulir, dan penilaian kinerja.':view==='apps'?'Formulir, pembelajaran, analitik, dan pasar aplikasi.':view==='integrations'?'Hubungkan Lockin dengan sistem perusahaan lain.':'Struktur perusahaan dan unit kerja.'}</p>
-    <div className="grid3">{[['Total karyawan',String(totalEmp)],['Departemen',String(server?new Set(emps.map(e=>e.dept)).size:8)],['Menunggu persetujuan',String(pending)]].map(([k,v])=><div className="stat" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
-    <div className="row wrap"><button className="primary" onClick={()=>say('Formulir dibuka (demo).')}>Buat baru</button><button onClick={()=>go('employees')}>Lihat karyawan</button><button onClick={()=>go('recap')}>Lihat rekap</button></div>
-  </section>}
 
   {view==='account'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan Akun</h1>
     <div className="accountGrid">
