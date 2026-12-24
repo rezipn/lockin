@@ -1241,3 +1241,60 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 .profileSub button.on{padding-left:22px}
 @keyframes profileSubOpen{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.profileNavMain,.profileNavMain i,.profileSub button{transition:none}.profileSub.open{animation:none}}
+
+/* ===== Dashboard: grid kartu konsisten, lebar & tinggi sejajar ===== */
+.grid4.statGrid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;align-items:stretch}
+.grid4.statGrid>.statCard{width:100%;height:100%;min-height:352px;margin:0}
+.homeLower{grid-template-columns:repeat(12,minmax(0,1fr));align-items:stretch;min-height:664px}
+.homeLower>.sideCard{grid-column:span 3}
+.homeLower>.homeCenter{grid-column:span 6}
+.homeLower>.homeRight{grid-column:span 3}
+.homeLower>.sideCard,.homeLower>.homeCenter,.homeLower>.homeRight{width:100%;height:100%;min-width:0}
+.homeLower>.sideCard{display:flex;flex-direction:column}
+.homeLower>.sideCard .quick{width:100%;min-height:44px;flex:none}
+.homeLower>.sideCard .appsTitle:last-of-type{margin-top:auto!important}
+.homeCenter{display:grid;grid-template-rows:248px minmax(0,1fr);gap:16px}
+.homeCenter>.promo,.homeCenter>.announceCard{width:100%;height:100%;min-height:0;margin:0}
+.homeRight{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:16px}
+.homeRight>.card{width:100%;height:100%;min-height:0;margin:0;display:flex;flex-direction:column}
+.homeRight>.card .cardFoot{margin-top:auto}
+.homeRight>.card:last-child .emptyNote{flex:1;display:grid;place-items:center}
+@media(max-width:1100px){
+ .grid4.statGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .homeLower{grid-template-columns:repeat(2,minmax(0,1fr));min-height:0}
+ .homeLower>.homeCenter{grid-column:1/-1;order:-1;grid-template-rows:232px 340px}
+ .homeLower>.sideCard,.homeLower>.homeRight{grid-column:span 1;min-height:620px}
+}
+@media(max-width:760px){
+ .grid4.statGrid,.homeLower{grid-template-columns:minmax(0,1fr)}
+ .grid4.statGrid>.statCard{min-height:340px}
+ .homeLower>.sideCard,.homeLower>.homeCenter,.homeLower>.homeRight{grid-column:1/-1;height:auto;min-height:0}
+ .homeCenter{grid-template-rows:248px 340px}
+ .homeRight{grid-template-rows:repeat(2,minmax(300px,auto))}
+ .homeLower>.sideCard .appsTitle:last-of-type{margin-top:24px!important}
+}
+
+.homeLower{min-height:680px}
+.homeCenter{grid-template-rows:232px minmax(0,1fr)}
+.homeLower>.sideCard{padding:20px}
+.homeLower>.sideCard h3{margin:0 0 10px}
+.homeLower>.sideCard .appsTitle{margin-top:18px!important}
+.homeLower>.sideCard .appsTitle:last-of-type{margin-top:auto!important}
+.homeLower>.sideCard .quick{min-height:40px;padding:7px 10px}
+@media(max-width:760px){
+ .homeCenter{grid-template-rows:232px 340px}
+ .homeLower>.sideCard .appsTitle:last-of-type{margin-top:18px!important}
+}
+
+.homeRight>.card:first-child h3{margin:0 0 6px;line-height:1.35}
+.homeRight>.card:first-child .bigNum{font-size:30px;margin:2px 0 4px}
+.homeRight>.card:first-child .appsTitle{margin-top:16px!important}
+.homeRight>.card:first-child .link{padding:3px 0}
+.announceCard{display:flex;flex-direction:column}
+.announceCard .emptyNote{flex:1;display:grid;place-items:center}
+@media(max-width:760px){.homeRight{grid-template-rows:minmax(330px,auto) 300px}}
+
+.homeRight>.card{padding:18px}
+.homeRight>.card:first-child .bigNum{font-size:27px;line-height:1.15}
+.homeRight>.card:first-child .link{font-size:14px;line-height:1.35}
+.homeRight>.card:first-child .cardFoot{padding-top:8px}
