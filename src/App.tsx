@@ -402,6 +402,10 @@ export default function App(){
    return true;
  };
  const exportCsv=(name:string,rows:string[][])=>{const csv=rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;a.click();say('File CSV terunduh, bisa dibuka di Excel.')};
+ const exportExcel=async(name:string,rows:string[][])=>{const judul=name.replace(/\.xlsx$/i,'').replaceAll('-',' ').replace(/\b\w/g,c=>c.toUpperCase());
+   const blob=await buatXlsx(rows[0]||[],rows.slice(1),{sheetName:judul,title:judul});
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+   say('File Excel terunduh: tabel rapi, header tebal, filter dan freeze aktif.')}
 
   // Laporan Absensi format Attendance Simplify 60 kolom.
   // Lokasi: Penggajian -> Proses Penggajian -> Laporan -> Absensi.
@@ -935,7 +939,7 @@ export default function App(){
         return ok;}}/>)}
   {view==='transfer'&&(isKaryawan
     ?<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Pindah karyawan diatur Super Admin/Admin.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>
-    :<PindahKaryawan emps={emps} shifts={shifts} transfers={transfers} say={say} go={go} exportCsv={exportCsv}
+    :<PindahKaryawan emps={emps} shifts={shifts} transfers={transfers} say={say} go={go} exportCsv={exportCsv} exportExcel={exportExcel}
       onCreate={async(t:any)=>{
         const emp=emps.find(e=>e.id===t.empId); if(!emp)return false;
         const ok=await simpanKaryawan({...emp,dept:t.keDept,level:t.keLevel,shift:t.keShift},emp.id,true);
@@ -945,8 +949,8 @@ export default function App(){
 
   {(['resignation','prorate','ptkp'] as View[]).includes(view)&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Menu direktori karyawan diatur Super Admin/Admin.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>}
   {view==='resignation'&&!isKaryawan&&<PengunduranMassal emps={emps} go={go} say={say} onProcess={prosesResignMassal}/>}
-  {view==='prorate'&&!isKaryawan&&<ProrataKaryawan emps={emps} go={go} say={say} exportCsv={exportCsv}/>}
-  {view==='ptkp'&&!isKaryawan&&<PenyesuaianPtkp emps={emps} go={go} say={say} exportCsv={exportCsv} isSuper={isSuper}/>}
+  {view==='prorate'&&!isKaryawan&&<ProrataKaryawan emps={emps} go={go} say={say} exportCsv={exportCsv} exportExcel={exportExcel}/>}
+  {view==='ptkp'&&!isKaryawan&&<PenyesuaianPtkp emps={emps} go={go} say={say} exportExcel={exportExcel} isSuper={isSuper}/>}
 
   {view==='employees'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Data semua karyawan hanya untuk Super Admin/Admin. Sebagai User (Employee), data dirimu ada di Profil Saya (ESS).</p><button className="primary" onClick={()=>go('profile')}>Ke Profil Saya</button></section>}
   {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor}/>}
@@ -997,7 +1001,7 @@ export default function App(){
         <button className="link" onClick={()=>setCutiFilter(!cutiFilter)}>Semua filter</button>
         <span className="filterSpacer"/>
         <button className="iconBtn" aria-label="Cetak pengajuan cuti" onClick={()=>window.print()}><Icon n="report" size={19}/></button>
-        <button className="iconBtn" aria-label="Ekspor pengajuan cuti" onClick={()=>exportCsv('pengajuan-cuti.csv',[['Nama','ID Pengajuan','Tanggal pengajuan','Kebijakan','Tanggal cuti','Status'],...rows.map(r=>[empName(r.empId),r.date.replaceAll('-','')+String(r.id).padStart(4,'0'),r.date,pol(r),r.endDate||r.date,r.status])])}><Icon n="external" size={19}/></button>
+        <button className="iconBtn" aria-label="Ekspor pengajuan cuti" onClick={()=>exportExcel('pengajuan-cuti.xlsx',[['Nama','ID Pengajuan','Tanggal pengajuan','Kebijakan','Tanggal cuti','Status'],...rows.map(r=>[empName(r.empId),r.date.replaceAll('-','')+String(r.id).padStart(4,'0'),r.date,pol(r),r.endDate||r.date,r.status])])}><Icon n="external" size={19}/></button>
         <label className="filterField searchField"><input placeholder="Cari nama karyawan…" value={cutiQ} onChange={e=>setCutiQ(e.target.value)}/></label>
       </div>
       {cutiFilter&&<div className="cutiFilters extra"><label className="filterField"><select value={cutiPolicy} onChange={e=>setCutiPolicy(e.target.value)} aria-label="Kebijakan"><option>Semua kebijakan</option><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option></select></label>
@@ -1028,7 +1032,7 @@ export default function App(){
         <button className="primary" onClick={()=>setModal({type:'txAssign'})}>Tetapkan karyawan</button></div>}</div>
       <div className="cutiFilters"><label className="filterField searchField"><input placeholder="Cari nama karyawan…" value={txQ} onChange={e=>setTxQ(e.target.value)}/></label>
         <span className="filterSpacer"/>
-        <button className="iconBtn" aria-label="Ekspor transaksi cuti" onClick={()=>exportCsv('transaksi-cuti.csv',[['Nama','Kebijakan','Jenis','Jumlah (hari)','Tanggal mulai','Tanggal akhir','Catatan'],...txRows.map(t=>[empName(t.empId),t.policy,t.type,String(t.amount),t.start,t.end,t.note])])}><Icon n="external" size={19}/></button></div>
+        <button className="iconBtn" aria-label="Ekspor transaksi cuti" onClick={()=>exportExcel('transaksi-cuti.xlsx',[['Nama','Kebijakan','Jenis','Jumlah (hari)','Tanggal mulai','Tanggal akhir','Catatan'],...txRows.map(t=>[empName(t.empId),t.policy,t.type,String(t.amount),t.start,t.end,t.note])])}><Icon n="external" size={19}/></button></div>
       <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Nama karyawan</th><th>Kebijakan</th><th>Jenis transaksi</th><th>Jumlah</th><th>Tanggal mulai</th><th>Tanggal akhir</th><th>Saldo sekarang</th><th>Aksi</th></tr></thead><tbody>
       {txRows.map(t=>{const e=emps.find(x=>x.id===t.empId);return <tr key={t.id}>
         <td><span className="empCell"><span className="avatar sm grey">{initials(empName(t.empId))}</span><span><b>{empName(t.empId)}</b><small>{e?.nik||'EMP-0000'} | {(e?.dept||'-').toUpperCase()}</small></span></span></td>
@@ -1067,7 +1071,7 @@ export default function App(){
       {saldoTab==='log'&&<>
         <div className="cutiFilters"><label className="filterField"><select value={logJenis} onChange={e=>setLogJenis(e.target.value)} aria-label="Jenis log"><option>Semua jenis</option><option>Penetapan</option><option>Penyesuaian</option><option>Pemakaian</option></select></label>
           <span className="filterSpacer"/>
-          <button className="iconBtn" aria-label="Ekspor log saldo" onClick={()=>exportCsv('log-saldo-cuti.csv',[['Nama','Jenis','Kebijakan','Jumlah','Mulai','Tanggal akhir','Catatan'],...logRows.map(l=>[empName(l.empId),l.jenis,l.policy,String(l.amount),l.start,l.end,l.note])])}><Icon n="external" size={19}/></button></div>
+          <button className="iconBtn" aria-label="Ekspor log saldo" onClick={()=>exportExcel('log-saldo-cuti.xlsx',[['Nama','Jenis','Kebijakan','Jumlah','Mulai','Tanggal akhir','Catatan'],...logRows.map(l=>[empName(l.empId),l.jenis,l.policy,String(l.amount),l.start,l.end,l.note])])}><Icon n="external" size={19}/></button></div>
         <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Tanggal dicatat</th><th>Nama karyawan</th><th>Jenis</th><th>Kebijakan</th><th>Jumlah</th><th>Periode</th><th>Catatan</th></tr></thead><tbody>
         {logRows.map(l=><tr key={l.key}><td>{fmt(l.created)}</td><td><b>{empName(l.empId)}</b></td>
           <td><span className={'tag '+(l.jenis==='Penetapan'?'ok':l.jenis==='Penyesuaian'?'warnTag':'greyTag')}>{l.jenis}</span></td>
@@ -1246,7 +1250,7 @@ export default function App(){
         <div className="filterRow">
           <label>Bulan<input type="month" defaultValue={today().slice(0,7)} onChange={e=>say('Periode lembur: '+e.target.value)}/></label>
           <label>Status<select onChange={e=>say('Saringan status: '+e.target.value)}><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option></select></label>
-          <button aria-label="Ekspor lembur" onClick={()=>exportCsv('lembur.csv',[['Tanggal','Alasan','Status'],...lemburReq.map(r=>[r.date,r.reason,r.status])])}><Icon n="external" size={17}/></button>
+          <button aria-label="Ekspor lembur" onClick={()=>exportExcel('lembur.xlsx',[['Tanggal','Alasan','Status'],...lemburReq.map(r=>[r.date,r.reason,r.status])])}><Icon n="external" size={17}/></button>
         </div>
         <div className="tableWrap"><table><thead><tr><th></th><th>Tanggal pengajuan</th><th>Tanggal lembur</th><th>Durasi</th><th>Kompensasi</th><th>Status</th></tr></thead><tbody>
         {lemburReq.map(r=><tr key={r.id}><td><input type="checkbox" aria-label="Pilih baris"/></td><td>{r.date}</td><td>{r.date}</td><td>2 jam</td><td>Upah lembur (simulasi)</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td></tr>)}
@@ -1289,7 +1293,7 @@ export default function App(){
     {payrollTab==='proses'&&!isAdmin&&(()=>{const rows=server&&payrollApi?payrollApi.map((r:any)=>({id:r.employee_id,name:r.name,hadir:'-',lembur:r.lembur,potongan:r.potongan,pajak:r.pajak,bersih:r.gaji_bersih}))
         :recapRows.filter(r=>!isKaryawan||r.e.id===user.employeeId).slice(0,15).map(r=>{const bruto=4500000+r.lembur*25000-r.alpha*150000;const pajak=Math.round(bruto*0.05);return{id:r.e.id,name:r.e.name,hadir:r.hadir,lembur:r.lembur*25000,potongan:r.alpha*150000,pajak,bersih:bruto-pajak}});
       return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Simulasi dummy — nominal & PPh 21 bukan hitungan resmi.</p></div>
-      <button className="primary" onClick={()=>exportCsv('penggajian-dummy.csv',[['Nama','Lembur','Potongan','Pajak (PPh 21 simulasi)','Gaji bersih'],...rows.map((r:any)=>[r.name,String(r.lembur),String(r.potongan),String(r.pajak),String(r.bersih)])])}>Ekspor CSV</button></div>
+      <button className="primary" onClick={()=>exportExcel('penggajian-dummy.xlsx',[['Nama','Lembur','Potongan','Pajak (PPh 21 simulasi)','Gaji bersih'],...rows.map((r:any)=>[r.name,String(r.lembur),String(r.potongan),String(r.pajak),String(r.bersih)])])}>Ekspor Excel</button></div>
       <div className="tableWrap"><table><thead><tr><th>Nama</th><th>Hadir</th><th>Lembur</th><th>Potongan</th><th>Pajak (simulasi)</th><th>Gaji bersih</th></tr></thead><tbody>
       {rows.map((r:any)=><tr key={r.id}><td>{r.name}</td><td>{r.hadir}</td><td>Rp{Number(r.lembur).toLocaleString('id-ID')}</td><td>Rp{Number(r.potongan).toLocaleString('id-ID')}</td><td>Rp{Number(r.pajak).toLocaleString('id-ID')}</td><td><b>Rp{Number(r.bersih).toLocaleString('id-ID')}</b></td></tr>)}
       </tbody></table></div></section>})()}
@@ -1941,7 +1945,7 @@ function PengunduranMassal({emps,go,say,onProcess}:any){
    </tbody></table></div>}
  </section></div>;
 }
-function ProrataKaryawan({emps,go,say,exportCsv}:any){
+function ProrataKaryawan({emps,go,say,exportCsv,exportExcel}:any){
  const [empId,setEmpId]=useState(emps[0]?.id); const [gaji,setGaji]=useState(4500000); const [hariKerja,setHariKerja]=useState(26); const [hariMasuk,setHariMasuk]=useState(13);
  const [rows,setRows]=useState<any[]>([]);
  const emp=emps.find((e:Emp)=>e.id===Number(empId));
@@ -1956,7 +1960,7 @@ function ProrataKaryawan({emps,go,say,exportCsv}:any){
  return <div className="wizardWrap"><DirektoriSide active="prorate" go={go}/><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Impor/ekspor prorata</h1><p className="muted">Hitung gaji prorata karyawan masuk/keluar di tengah periode. Simulasi dummy.</p></div>
   <div className="row wrap"><label className="fileBtn">Impor CSV<input type="file" accept=".csv" hidden onChange={e=>{const f=e.target.files?.[0];if(f)impor(f)}}/></label>
-  <button className="primary" disabled={!rows.length} onClick={()=>exportCsv('prorata.csv',[['Nama','NIK','Gaji','HariKerja','HariMasuk','Prorata'],...rows.map(r=>[r.nama,r.nik,String(r.gaji),String(r.hariKerja),String(r.hariMasuk),String(r.prorata)])])}>Ekspor CSV</button></div></div>
+  <button className="primary" disabled={!rows.length} onClick={()=>exportExcel('prorata.xlsx',[['Nama','NIK','Gaji','HariKerja','HariMasuk','Prorata'],...rows.map(r=>[r.nama,r.nik,String(r.gaji),String(r.hariKerja),String(r.hariMasuk),String(r.prorata)])])}>Ekspor Excel</button></div></div>
   <div className="form2">
    <label>Karyawan<select value={empId} onChange={e=>setEmpId(Number(e.target.value))}>{emps.map((e:Emp)=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>
    <label>Gaji sebulan (Rp)<input type="number" min="0" value={gaji} onChange={e=>setGaji(Number(e.target.value))}/></label>
@@ -1975,7 +1979,7 @@ function ProrataKaryawan({emps,go,say,exportCsv}:any){
    </tbody></table></div>}
  </section></div>;
 }
-function PenyesuaianPtkp({emps,go,say,exportCsv,isSuper}:any){
+function PenyesuaianPtkp({emps,go,say,exportExcel,isSuper}:any){
  const [ptkp,setPtkp]=useState<any>(()=>load('ptkp',{})); const [q,setQ]=useState('');
  const rows=emps.filter((e:Emp)=>(e.name+e.nik+e.dept).toLowerCase().includes(q.toLowerCase()));
  const ubah=(id:number,v:string)=>{const next={...ptkp,[id]:v};setPtkp(next);localStorage.setItem('lockin-ptkp',JSON.stringify(next));};
@@ -1986,7 +1990,7 @@ function PenyesuaianPtkp({emps,go,say,exportCsv,isSuper}:any){
  return <div className="wizardWrap"><DirektoriSide active="ptkp" go={go}/><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Penyesuaian status PTKP</h1><p className="muted">Super Admin: ubah status PTKP per karyawan untuk hitungan pajak. Tersimpan di perangkat ini (demo).</p></div>
   <div className="row wrap"><input placeholder="Cari karyawan…" value={q} onChange={e=>setQ(e.target.value)}/>
-  <button className="primary" onClick={()=>{exportCsv('ptkp.csv',[['NIK','Nama','Departemen','Status PTKP'],...rows.map((e:Emp)=>[e.nik,e.name,e.dept,ptkp[e.id]||'TK/0'])]);say('Status PTKP diekspor CSV.')}}>Ekspor CSV</button></div></div>
+  <button className="primary" onClick={()=>{exportExcel('ptkp.xlsx',[['NIK','Nama','Departemen','Status PTKP'],...rows.map((e:Emp)=>[e.nik,e.name,e.dept,ptkp[e.id]||'TK/0'])]);say('Status PTKP diekspor Excel.')}}>Ekspor Excel</button></div></div>
   <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>NIK</th><th>Departemen</th><th>Status PTKP</th></tr></thead><tbody>
   {rows.map((e:Emp)=><tr key={e.id}><td><span className="avatar sm">{initials(e.name)}</span> {e.name}</td><td>{e.nik}</td><td>{e.dept}</td>
    <td><select value={ptkp[e.id]||'TK/0'} onChange={ev=>{ubah(e.id,ev.target.value);say('PTKP '+e.name+' diubah ke '+ev.target.value+'.')}}>
@@ -2117,7 +2121,7 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
 }
 
 // ---- Pindah karyawan: daftar riwayat + buat pindah (departemen/jabatan/shift).
-function PindahKaryawan({emps,shifts,transfers,say,go,exportCsv,onCreate,onImport}:any){
+function PindahKaryawan({emps,shifts,transfers,say,go,exportExcel,onCreate,onImport}:any){
  const [form,setForm]=useState(false); const [q,setQ]=useState(''); const [status,setStatus]=useState('Semua status');
  const [d,setD]=useState<any>({empId:emps[0]?.id,keDept:DEPTS[0],keLevel:'Operator',keShift:shifts[0]?.name||'Pagi',tanggal:today(),alasan:''});
  const emp=emps.find((e:any)=>e.id===Number(d.empId));
@@ -2136,7 +2140,7 @@ function PindahKaryawan({emps,shifts,transfers,say,go,exportCsv,onCreate,onImpor
  return <div className="wizardWrap"><DirektoriSide active="transfer" go={go}/><section className="card reveal wizardMain">
   <div className="headRow"><h1 className="pageTitle">Pindah karyawan</h1>
     <div className="row wrap">
-      <button onClick={()=>exportCsv('pindah-karyawan.csv',[['Nama','Dari departemen','Ke departemen','Dari jabatan','Ke jabatan','Dari shift','Ke shift','Tanggal efektif','Status'],
+      <button onClick={()=>exportExcel('pindah-karyawan.xlsx',[['Nama','Dari departemen','Ke departemen','Dari jabatan','Ke jabatan','Dari shift','Ke shift','Tanggal efektif','Status'],
         ...rows.map((t:any)=>[t.name,t.dariDept,t.keDept,t.dariLevel,t.keLevel,t.dariShift,t.keShift,t.tanggal,t.status])])}>Ekspor</button>
       <label className="fileBtn">Impor<input type="file" accept=".csv" hidden onChange={e=>{const f=e.target.files?.[0];if(f)impor(f)}}/></label>
       <button className="primary" onClick={()=>setForm(!form)}>Buat pindah</button>

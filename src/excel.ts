@@ -227,32 +227,274 @@ const escXml=(s:string)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
 const kolomHuruf=(i:number)=>{let s='';let n=i+1;
   while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;};
 
-export async function buatXlsxBaris(semuaBaris:string[][],opts:{lebar?:number[];barisTebal?:number[];freeze?:string;filter?:string}={}):Promise<Blob>{
+export type OpsiXlsx={
+  lebar?:number[];barisTebal?:number[];freeze?:string;filter?:string;
+  sheetName?:string;title?:string;
+  judulRows?:number[];subjudulRows?:number[];headerRows?:number[];subHeaderRows?:number[];footerRows?:number[];
+  dataStartRow?:number;merges?:string[];rowHeights?:Record<number,number>;
+  centerCols?:number[];rightCols?:number[];wrapCols?:number[];boldCols?:number[];headerRangeCols?:number[];
+  numericCols?:number[];moneyCols?:number[];dateCols?:number[];codeCols?:number[];
+  bodyFontSize?:10|11;autoWidth?:boolean;minWidth?:number;maxWidth?:number;
+  print?:{orientation?:'landscape'|'portrait';paperSize?:number;fitToWidth?:number;fitToHeight?:number;
+    repeatRows?:string;repeatCols?:string};
+};
+
+// Palet Lockin untuk semua ekspor: header navy, teks putih tebal, baris
+// selang-seling biru sangat muda, garis tabel tipis, judul besar tebal.
+const XLSX_FONTS=[
+  {size:11,bold:false,color:'1F2937'}, // 0 body 11
+  {size:11,bold:true,color:'FFFFFF'},  // 1 header 11
+  {size:16,bold:true,color:'0F2A5C'},  // 2 judul
+  {size:11,bold:true,color:'0F2A5C'},  // 3 subjudul / perusahaan
+  {size:10,bold:false,color:'1F2937'}, // 4 body 10
+  {size:10,bold:true,color:'FFFFFF'},  // 5 header 10
+  {size:10,bold:true,color:'0F2A5C'},  // 6 subheader
+  {size:11,bold:true,color:'1F2937'},  // 7 tebal 11
+  {size:10,bold:true,color:'1F2937'},  // 8 tebal 10
+  {size:10,bold:true,color:'137333'},  // 9 kode hadir
+  {size:10,bold:true,color:'B3261E'},  // 10 kode absen/sakit tanpa surat
+  {size:10,bold:true,color:'B45309'},  // 11 kode peringatan absensi
+  {size:10,bold:true,color:'1D4ED8'},  // 12 kode cuti/sakit
+  {size:10,bold:false,color:'64748B'}, // 13 catatan kecil
+];
+const XLSX_FILLS=['none','gray125','1F4E9E','DCE6F7','F2F6FC','FFFFFF','E7F6EC','FDECEC','FFF3E0','E8F0FE','E2E8F0'];
+// fill: 0 none,1 gray125,2 header,3 subheader/footer,4 band,5 putih,6 hijau,7 merah,8 oranye,9 biru,10 abu
+function xlsxStylesXml():{xml:string;idx:Record<string,number>}{
+  const fonts='<fonts count="'+XLSX_FONTS.length+'">'+XLSX_FONTS.map(f=>
+    `<font>${f.bold?'<b/>':''}<sz val="${f.size}"/><color rgb="FF${f.color}"/><name val="Calibri"/></font>`).join('')+'</fonts>';
+  const fills='<fills count="'+XLSX_FILLS.length+'">'+XLSX_FILLS.map(f=>
+    f==='none'?'<fill><patternFill patternType="none"/></fill>'
+    :f==='gray125'?'<fill><patternFill patternType="gray125"/></fill>'
+    :`<fill><patternFill patternType="solid"><fgColor rgb="FF${f}"/><bgColor rgb="FF${f}"/></patternFill></fill>`).join('')+'</fills>';
+  const garis=(style:string,color:string)=>`<border>${['left','right','top','bottom'].map(sisi=>
+    `<${sisi} style="${style}"><color rgb="FF${color}"/></${sisi}>`).join('')}<diagonal/></border>`;
+  const borders='<borders count="4"><border/>'+garis('thin','D9E1EC')+
+    '<border><left style="thin"><color rgb="FFD9E1EC"/></left><right style="thin"><color rgb="FFD9E1EC"/></right><top style="thin"><color rgb="FFD9E1EC"/></top><bottom style="medium"><color rgb="FF0F2A5C"/></bottom><diagonal/></border>'+
+    '<border><left style="thin"><color rgb="FFD9E1EC"/></left><right style="thin"><color rgb="FFD9E1EC"/></right><top style="medium"><color rgb="FF0F2A5C"/></top><bottom style="thin"><color rgb="FFD9E1EC"/></bottom><diagonal/></border></borders>';
+  const xfs:{name:string;font:number;fill:number;border:number;numFmt?:number;h?:string;wrap?:boolean}[]=[];
+  const add=(name:string,font:number,fill:number,border:number,extra:any={})=>{xfs.push({name,font,fill,border,...extra});};
+  add('normal',0,5,1);add('normalBand',0,4,1);
+  add('normalCenter',0,5,1,{h:'center'});add('normalCenterBand',0,4,1,{h:'center'});
+  add('normalRight',0,5,1,{h:'right'});add('normalRightBand',0,4,1,{h:'right'});
+  add('normalWrap',0,5,1,{wrap:true});add('normalWrapBand',0,4,1,{wrap:true});
+  add('small',4,5,1);add('smallBand',4,4,1);
+  add('smallCenter',4,5,1,{h:'center'});add('smallCenterBand',4,4,1,{h:'center'});
+  add('smallRight',4,5,1,{h:'right'});add('smallRightBand',4,4,1,{h:'right'});
+  add('smallWrap',4,5,1,{wrap:true});add('smallWrapBand',4,4,1,{wrap:true});
+  add('bold',7,5,1);add('boldBand',7,4,1);
+  add('boldCenter',7,5,1,{h:'center'});add('boldCenterBand',7,4,1,{h:'center'});
+  add('boldRight',7,5,1,{h:'right'});add('boldRightBand',7,4,1,{h:'right'});
+  add('boldWrap',7,5,1,{wrap:true});add('boldWrapBand',7,4,1,{wrap:true});
+  add('smallBold',8,5,1);add('smallBoldBand',8,4,1);
+  add('smallBoldCenter',8,5,1,{h:'center'});add('smallBoldCenterBand',8,4,1,{h:'center'});
+  add('smallBoldRight',8,5,1,{h:'right'});add('smallBoldRightBand',8,4,1,{h:'right'});
+  add('smallBoldWrap',8,5,1,{wrap:true});add('smallBoldWrapBand',8,4,1,{wrap:true});
+  add('header',1,2,2,{h:'center',wrap:true});
+  add('headerSmall',5,2,2,{h:'center',wrap:true});
+  add('subHeader',6,3,1,{h:'center',wrap:true});
+  add('title',2,5,0);
+  add('subtitle',3,5,0);
+  add('footer',7,3,3);add('footerCenter',7,3,3,{h:'center'});add('footerRight',7,3,3,{h:'right'});
+  add('number',0,5,1,{numFmt:164,h:'right'});add('numberBand',0,4,1,{numFmt:164,h:'right'});
+  add('numberCenter',0,5,1,{numFmt:164,h:'center'});add('numberCenterBand',0,4,1,{numFmt:164,h:'center'});
+  add('numberBold',7,5,1,{numFmt:164,h:'right'});add('numberBoldBand',7,4,1,{numFmt:164,h:'right'});
+  add('numberBoldCenter',7,5,1,{numFmt:164,h:'center'});add('numberBoldCenterBand',7,4,1,{numFmt:164,h:'center'});
+  add('smallNumber',4,5,1,{numFmt:164,h:'right'});add('smallNumberBand',4,4,1,{numFmt:164,h:'right'});
+  add('smallNumberCenter',4,5,1,{numFmt:164,h:'center'});add('smallNumberCenterBand',4,4,1,{numFmt:164,h:'center'});
+  add('smallNumberBold',8,5,1,{numFmt:164,h:'right'});add('smallNumberBoldBand',8,4,1,{numFmt:164,h:'right'});
+  add('smallNumberBoldCenter',8,5,1,{numFmt:164,h:'center'});add('smallNumberBoldCenterBand',8,4,1,{numFmt:164,h:'center'});
+  add('money',0,5,1,{numFmt:165,h:'right'});add('moneyBand',0,4,1,{numFmt:165,h:'right'});
+  add('moneyBold',7,5,1,{numFmt:165,h:'right'});add('moneyBoldBand',7,4,1,{numFmt:165,h:'right'});
+  add('smallMoney',4,5,1,{numFmt:165,h:'right'});add('smallMoneyBand',4,4,1,{numFmt:165,h:'right'});
+  add('smallMoneyBold',8,5,1,{numFmt:165,h:'right'});add('smallMoneyBoldBand',8,4,1,{numFmt:165,h:'right'});
+  add('date',0,5,1,{numFmt:166,h:'center'});add('dateBand',0,4,1,{numFmt:166,h:'center'});
+  add('smallDate',4,5,1,{numFmt:166,h:'center'});add('smallDateBand',4,4,1,{numFmt:166,h:'center'});
+  add('footerNumber',7,3,3,{numFmt:164,h:'right'});
+  add('footerMoney',7,3,3,{numFmt:165,h:'right'});
+  add('codeH',9,6,1,{h:'center'});add('codeA',10,7,1,{h:'center'});
+  add('codeWarn',11,8,1,{h:'center'});add('codeInfo',12,9,1,{h:'center'});
+  add('codeNeutral',8,10,1,{h:'center'});
+  const idx:Record<string,number>={};xfs.forEach((x,i)=>idx[x.name]=i);
+  const cellXfs='<cellXfs count="'+xfs.length+'">'+xfs.map(x=>
+    `<xf numFmtId="${x.numFmt||0}" fontId="${x.font}" fillId="${x.fill}" borderId="${x.border}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"${x.numFmt?' applyNumberFormat="1"':''}>`+
+    `<alignment${x.h?` horizontal="${x.h}"`:''} vertical="center"${x.wrap?' wrapText="1"':''}/></xf>`).join('')+'</cellXfs>';
+  const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+    '<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="&quot;Rp&quot; #,##0"/><numFmt numFmtId="166" formatCode="yyyy-mm-dd"/></numFmts>'+
+    fonts+fills+borders+
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+    cellXfs+'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  return {xml,idx};
+}
+const serialTanggal=(iso:string)=>{
+  const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;
+  return Math.round((Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]))-Date.UTC(1899,11,30))/86400000);
+};
+const namaSheetAman=(nama:string)=>(String(nama||'Data').replace(/[\[\]:*?/\\]/g,' ').trim()||'Data').slice(0,31);
+
+export async function buatXlsxBaris(semuaBaris:string[][],opts:OpsiXlsx={}):Promise<Blob>{
   const enc=new TextEncoder();
-  const tebal=new Set(opts.barisTebal||[]);
-  const barisXml=(sel:string[],r:number)=>
-    `<row r="${r}">`+sel.map((v,c)=>v===''?''
-      :`<c r="${kolomHuruf(c)}${r}" t="inlineStr"${tebal.has(r)?' s="1"':''}><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join('')+'</row>';
+  const jumlahBaris=Math.max(1,semuaBaris.length);
   const jumlahKolom=Math.max(1,...semuaBaris.map(r=>r.length));
-  const lebar=opts.lebar||Array.from({length:jumlahKolom},(_,i)=>Math.min(34,Math.max(12,String(semuaBaris[0]?.[i]||'').length+3)));
-  const freeze=opts.freeze?`<sheetViews><sheetView workbookViewId="0"><pane ${opts.freeze} activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="A1" sqref="A1"/></sheetView></sheetViews>`:'<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
+  const grid=semuaBaris.map(r=>Array.from({length:jumlahKolom},(_,i)=>String(r[i]??'')));
+  const judul=new Set(opts.judulRows||[]),subjudul=new Set(opts.subjudulRows||[]);
+  const header=new Set(opts.headerRows||opts.barisTebal||[]);
+  const subHeader=new Set(opts.subHeaderRows||[]),footer=new Set(opts.footerRows||[]);
+  const center=new Set(opts.centerCols||[]),right=new Set(opts.rightCols||[]);
+  const wrap=new Set(opts.wrapCols||[]),boldCols=new Set(opts.boldCols||[]),headerRange=new Set(opts.headerRangeCols||[]);
+  const numeric=new Set(opts.numericCols||[]),money=new Set(opts.moneyCols||[]);
+  const dateCols=new Set(opts.dateCols||[]),codeCols=new Set(opts.codeCols||[]);
+  const kecil=(opts.bodyFontSize||(jumlahKolom>12?10:11))===10;
+  const {xml:stylesXml,idx:S}=xlsxStylesXml();
+  const dataStart=opts.dataStartRow||(Math.max(0,...header,...subHeader)+1)||1;
+  const styleSel=(r:number,c:number,v:string):number=>{
+    const row=r+1;
+    if(judul.has(row))return S.title;
+    if(subjudul.has(row))return S.subtitle;
+    if(header.has(row))return kecil?S.headerSmall:S.header;
+    if(subHeader.has(row))return headerRange.has(c)?(kecil?S.headerSmall:S.header):S.subHeader;
+    if(footer.has(row)){
+      if(money.has(c))return S.footerMoney;
+      if(numeric.has(c))return S.footerNumber;
+      if(c===0&&v)return S.footerRight;
+      return center.has(c)?S.footerCenter:S.footer;
+    }
+    if(codeCols.has(c)&&v){
+      const tokens=v.toUpperCase().split('/').map(x=>x.trim());
+      if(tokens.some(k=>k==='A'||k==='S'))return S.codeA;
+      if(tokens.some(k=>['SD','RI','CT','CTAB','CKA','CKM'].includes(k)))return S.codeInfo;
+      if(tokens.some(k=>['LI','EO','NCI','NCO'].includes(k)))return S.codeWarn;
+      if(tokens.includes('H'))return S.codeH;
+      return S.codeNeutral;
+    }
+    const band=row>=dataStart&&((row-dataStart)%2===1);
+    const akhir=band?'Band':'';
+    const tebal=boldCols.has(c);
+    if(money.has(c))return S[(kecil?'smallMoney':'money')+(tebal?'Bold':'')+akhir];
+    if(dateCols.has(c))return S[(kecil?'smallDate':'date')+akhir];
+    if(numeric.has(c))return S[(kecil?'smallNumber':'number')+(tebal?'Bold':'')+(center.has(c)?'Center':'')+akhir];
+    const dasar=kecil?(tebal?'smallBold':'small'):(tebal?'bold':'normal');
+    const arah=center.has(c)?'Center':right.has(c)?'Right':wrap.has(c)?'Wrap':'';
+    return S[dasar+arah+akhir];
+  };
+  const selXml=(v:string,r:number,c:number)=>{
+    const ref=`${kolomHuruf(c)}${r+1}`,style=styleSel(r,c,v);
+    if(v==='')return `<c r="${ref}" s="${style}"/>`;
+    if(dateCols.has(c)&&!header.has(r+1)&&!subHeader.has(r+1)){
+      const serial=serialTanggal(v);
+      if(serial!==null)return `<c r="${ref}" s="${style}"><v>${serial}</v></c>`;
+    }
+    if((numeric.has(c)||money.has(c))&&!header.has(r+1)&&!subHeader.has(r+1)){
+      const n=Number(String(v).replace(/[^\d.-]/g,''));
+      if(Number.isFinite(n)&&String(v).trim()!=='')return `<c r="${ref}" s="${style}"><v>${n}</v></c>`;
+    }
+    return `<c r="${ref}" t="inlineStr" s="${style}"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`;
+  };
+  const tinggiBaris=(row:number)=>{
+    if(opts.rowHeights?.[row])return opts.rowHeights[row];
+    if(judul.has(row))return 26;
+    if(subjudul.has(row))return 19;
+    if(header.has(row))return jumlahKolom>20?38:34;
+    if(subHeader.has(row))return 20;
+    if(footer.has(row))return 21;
+    return kecil?17:18;
+  };
+  const lebar=Array.from({length:jumlahKolom},(_,c)=>{
+    if(opts.lebar?.[c])return opts.lebar[c];
+    if(dateCols.has(c))return 13;
+    if(money.has(c))return 17;
+    if(codeCols.has(c))return 8;
+    let maks=String(grid[[...header][0]-1]?.[c]||grid[0]?.[c]||'').length;
+    if(opts.autoWidth!==false){
+      for(const r of grid.slice(0,250))maks=Math.max(maks,String(r[c]||'').length);
+    }
+    return Math.min(opts.maxWidth||38,Math.max(opts.minWidth||11,money.has(c)?17:numeric.has(c)?13:11,maks+2));
+  });
+  let freezeXml='';
+  if(opts.freeze){
+    const x=/xSplit="(\d+)"/.test(opts.freeze),y=/ySplit="(\d+)"/.test(opts.freeze);
+    const pane=x&&y?'bottomRight':y?'bottomLeft':'topRight';
+    const topLeft=(opts.freeze.match(/topLeftCell="([A-Z]+\d+)"/)||[])[1]||'A1';
+    freezeXml=`<pane ${opts.freeze} activePane="${pane}" state="frozen"/><selection pane="${pane}" activeCell="${topLeft}" sqref="${topLeft}"/>`;
+  }
+  const sheetName=namaSheetAman(opts.sheetName||'Data');
+  const print=opts.print||{};
+  const orientasi=print.orientation||(jumlahKolom>8?'landscape':'portrait');
+  const paper=print.paperSize||(jumlahKolom>20?8:9); // 8=A3, 9=A4
+  const judulCetak=escXml(opts.title||sheetName);
   const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
-     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+`<dimension ref="A1:${kolomHuruf(jumlahKolom-1)}${semuaBaris.length}"/>`+freeze+
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+    '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'+
+    `<dimension ref="A1:${kolomHuruf(jumlahKolom-1)}${jumlahBaris}"/>`+
+    `<sheetViews><sheetView showGridLines="0" workbookViewId="0">${freezeXml}</sheetView></sheetViews>`+
+    `<sheetFormatPr baseColWidth="8" defaultRowHeight="${kecil?15:16}"/>`+
     '<cols>'+lebar.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>'+
-    '<sheetData>'+semuaBaris.map((r,i)=>barisXml(r,i+1)).join('')+'</sheetData>'+
-    (opts.filter?`<autoFilter ref="${opts.filter}"/>`:'')+'</worksheet>';
+    '<sheetData>'+grid.map((r,i)=>`<row r="${i+1}" ht="${tinggiBaris(i+1)}" customHeight="1">`+
+      r.map((v,c)=>selXml(v,i,c)).join('')+'</row>').join('')+'</sheetData>'+
+    (opts.filter?`<autoFilter ref="${opts.filter}"/>`:'')+
+    (opts.merges?.length?`<mergeCells count="${opts.merges.length}">`+opts.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')+'</mergeCells>':'')+
+    '<printOptions horizontalCentered="1"/>'+
+    '<pageMargins left="0.25" right="0.25" top="0.45" bottom="0.45" header="0.25" footer="0.25"/>'+
+    `<pageSetup orientation="${orientasi}" paperSize="${paper}" fitToWidth="${print.fitToWidth??1}" fitToHeight="${print.fitToHeight??0}"/>`+
+    `<headerFooter><oddHeader>&amp;C&amp;"Calibri,Bold"&amp;11 ${judulCetak}</oddHeader>`+
+    '<oddFooter>&amp;CLockin — Halaman &amp;P dari &amp;N&amp;R&amp;D</oddFooter></headerFooter>'+
+    '</worksheet>';
+  const defined:string[]=[];
+  if(opts.filter)defined.push(`<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${escXml(sheetName)}'!$${opts.filter.replace(':',' :$').replace(' ','')}</definedName>`);
+  const printTitles=[print.repeatRows?`'${escXml(sheetName)}'!$${print.repeatRows.replace(':',' :$').replace(' ','')}`:'',
+    print.repeatCols?`'${escXml(sheetName)}'!$${print.repeatCols.replace(':',' :$').replace(' ','')}`:''].filter(Boolean).join(',');
+  if(printTitles)defined.push(`<definedName name="_xlnm.Print_Titles" localSheetId="0">${printTitles}</definedName>`);
+  defined.push(`<definedName name="_xlnm.Print_Area" localSheetId="0">'${escXml(sheetName)}'!$A$1:$${kolomHuruf(jumlahKolom-1)}$${jumlahBaris}</definedName>`);
+  const workbook='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+    `<sheets><sheet name="${escXml(sheetName)}" sheetId="1" r:id="rId1"/></sheets>`+
+    `<definedNames>${defined.join('')}</definedNames></workbook>`;
   const files=[
     {name:'[Content_Types].xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>')},
     {name:'_rels/.rels',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')},
-    {name:'xl/workbook.xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Worksheet" sheetId="1" r:id="rId1"/></sheets></workbook>')},
+    {name:'xl/workbook.xml',data:enc.encode(workbook)},
     {name:'xl/_rels/workbook.xml.rels',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')},
-    {name:'xl/styles.xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')},
+    {name:'xl/styles.xml',data:enc.encode(stylesXml)},
     {name:'xl/worksheets/sheet1.xml',data:enc.encode(sheet)},
   ];
   return zipStore(files);
 }
-export async function buatXlsx(headers:string[],rows:string[][]):Promise<Blob>{
-  return buatXlsxBaris([headers,...rows],{barisTebal:[1],freeze:'ySplit="1" topLeftCell="A2"',filter:`A1:${kolomHuruf(headers.length-1)}${rows.length+1}`});
+
+const LEBAR_KARYAWAN:Record<string,number>={
+  'Employee ID':16,'Full Name':28,'Barcode':14,'Organization':20,'Job Position':22,'Job Level':16,
+  'Join Date':13,'Resign Date':13,'Status Employee':17,'End Date':13,'Sign Date':13,'Email':30,
+  'Birth Date':13,'Age':20,'Birth Place':18,'Citizen ID Address':38,'Residential Address':38,
+  'NPWP':22,'PTKP Status':13,'Employee Tax Status':19,'Tax Config':16,'Bank Name':16,
+  'Bank Account':20,'Bank Account Holder':26,'BPJS Ketenagakerjaan':22,'BPJS Kesehatan':22,
+  'NIK (NPWP 16 Digit)':22,'Mobile Phone':18,'Phone':18,'Branch Name':28,'Parent Branch Name':20,
+  'Religion':14,'Gender':13,'Marital Status':16,'Blood Type':13,'Nationality Code':16,'Currency':12,
+  'Length Of Service':20,'Payment Schedule':17,'Approval Line':26,'Manager':26,'Grade':12,'Class':12,
+  'Profile Picture':15,'Cost Center':16,'Cost Center Category':20,'SBU':14,
+  'NPWP 16 digit (new)':22,'Passport':18,'Passport Expiration Date':20,
+  'Jenis Dok. Referensi Bukti Potong':24,'Nomor Dok. Referensi Bukti Potong':24,
+  'Tanggal Dok. Referensi Bukti Potong':24,'TIN (Taxpayer Identification Number)':26,
+};
+export async function buatXlsx(headers:string[],rows:string[][],opts:OpsiXlsx={}):Promise<Blob>{
+  const karyawan=headers.length===EMPLOYEE_HEADERS.length&&headers.every((h,i)=>h===EMPLOYEE_HEADERS[i]);
+  const dateCols=opts.dateCols||headers.map((h,i)=>/date|tanggal|mulai|akhir/i.test(h)&&!/id/i.test(h)?i:-1).filter(i=>i>=0);
+  const moneyCols=opts.moneyCols||headers.map((h,i)=>/gaji|pembayaran|payment|potongan|pajak|prorata|lembur/i.test(h)?i:-1).filter(i=>i>=0);
+  const numericCols=opts.numericCols||headers.map((h,i)=>/^(jumlah|hari|total|durasi)/i.test(h)||/\(hari\)/i.test(h)?i:-1).filter(i=>i>=0);
+  const centerCols=opts.centerCols||headers.map((h,i)=>
+    /status|gender|level|ptkp|blood|grade|class|date|tanggal|jumlah|hari|durasi|picture/i.test(h)?i:-1).filter(i=>i>=0);
+  const wrapCols=opts.wrapCols||headers.map((h,i)=>/address|alamat|catatan|alasan|keterangan/i.test(h)?i:-1).filter(i=>i>=0);
+  const boldCols=opts.boldCols||headers.map((h,i)=>/total|gaji bersih|^prorata$/i.test(h)?i:-1).filter(i=>i>=0);
+  return buatXlsxBaris([headers,...rows],{
+    sheetName:karyawan?'Karyawan':'Data',title:karyawan?'Data Karyawan':'Data Lockin',
+    headerRows:[1],dataStartRow:2,bodyFontSize:karyawan?10:11,
+    freeze:'xSplit="2" ySplit="1" topLeftCell="C2"',
+    filter:`A1:${kolomHuruf(headers.length-1)}${rows.length+1}`,
+    lebar:karyawan?headers.map(h=>LEBAR_KARYAWAN[h]||16):opts.lebar,
+    dateCols,moneyCols,numericCols,centerCols,wrapCols,boldCols,
+    print:{orientation:'landscape',paperSize:karyawan?8:9,fitToWidth:karyawan?2:1,fitToHeight:0,repeatRows:'1:1',repeatCols:'A:B'},
+    ...opts,
+    // Opsi turunan di atas tetap dipakai bila pemanggil tidak menimpanya.
+    ...(opts.print?{print:{orientation:'landscape',paperSize:karyawan?8:9,fitToWidth:karyawan?2:1,fitToHeight:0,repeatRows:'1:1',repeatCols:'A:B',...opts.print}}:{}),
+  });
 }
 
 // ---------- XLSX / CSV baca ----------
@@ -442,8 +684,16 @@ export function barisAbsensiKeGrid(rows:BarisAbsensi[],period:string,company:str
 
 export async function buatXlsxAbsensi(rows:BarisAbsensi[],period:string,company:string,cutoff:string,holidays:Record<string,string>={}):Promise<Blob>{
   const grid=barisAbsensiKeGrid(rows,period,company,cutoff,holidays);
-  const lebar=[6,16,26,20,24,20,16,13,13,18,...Array(31).fill(7),...ATTENDANCE_TOTAL_HEADERS.map(h=>Math.min(24,Math.max(13,h.length+2)))];
-  return buatXlsxBaris(grid,{lebar,barisTebal:[1,4,5,6],freeze:'xSplit="10" ySplit="6" topLeftCell="K7"',filter:`A6:BH${Math.max(6,grid.length)}`});
+  const lebar=[6,16,28,20,26,20,16,13,13,18,...Array(31).fill(7.5),...ATTENDANCE_TOTAL_HEADERS.map(h=>Math.min(22,Math.max(13,h.length+2)))];
+  return buatXlsxBaris(grid,{lebar,sheetName:'Laporan Absensi',title:`Laporan Absensi ${namaBulanEn(period)} ${period.slice(0,4)}`,
+    judulRows:[1],subjudulRows:[2],headerRows:[4],subHeaderRows:[5,6],dataStartRow:7,bodyFontSize:10,
+    merges:['A1:BH1','A2:BH2',...Array.from({length:10},(_,i)=>`${kolomHuruf(i)}4:${kolomHuruf(i)}6`),'K4:AO4','K5:AO5',...Array.from({length:19},(_,i)=>`${kolomHuruf(41+i)}4:${kolomHuruf(41+i)}6`)],rowHeights:{3:6,4:24,5:19,6:19},headerRangeCols:[...Array.from({length:10},(_,i)=>i),...Array.from({length:19},(_,i)=>41+i)],
+    centerCols:[0,1,6,7,8,9,...Array.from({length:50},(_,i)=>10+i)],
+    wrapCols:[2,3,4,5],boldCols:Array.from({length:19},(_,i)=>41+i),
+    numericCols:Array.from({length:19},(_,i)=>41+i),dateCols:[7,8],
+    codeCols:Array.from({length:31},(_,i)=>10+i),
+    freeze:'xSplit="10" ySplit="6" topLeftCell="K7"',filter:`A6:BH${Math.max(6,grid.length)}`,
+    print:{orientation:'landscape',paperSize:8,fitToWidth:2,fitToHeight:0,repeatRows:'1:6',repeatCols:'A:J'}});
 }
 
 function periodeDariGrid(grid:string[][],fallback:string):string{
@@ -563,8 +813,14 @@ export function barisLemburKeGrid(rows:BarisLembur[],period:string,company:strin
 }
 export async function buatXlsxLembur(rows:BarisLembur[],period:string,company:string,opts:{sembunyikanPembayaran?:boolean}={}):Promise<Blob>{
   const grid=barisLemburKeGrid(rows,period,company,opts);
-  const lebar=[16,28,26,22,20,18,18,12,...Array(31).fill(8),16,18];
-  return buatXlsxBaris(grid,{lebar,barisTebal:[1,2,3,grid.length],freeze:'xSplit="2" ySplit="4" topLeftCell="C5"',filter:`A3:AO${Math.max(4,grid.length-1)}`});
+  const lebar=[16,28,26,22,20,18,18,12,...Array(31).fill(8.5),16,19];
+  return buatXlsxBaris(grid,{lebar,sheetName:'Laporan Lembur',title:`Laporan Lembur ${namaBulanEn(period)} ${period.slice(0,4)}`,
+    subjudulRows:[1],judulRows:[2],headerRows:[3],subHeaderRows:[4],footerRows:[grid.length],dataStartRow:5,bodyFontSize:10,
+    merges:['A1:AO1','A2:AO2',...Array.from({length:41},(_,i)=>`${kolomHuruf(i)}3:${kolomHuruf(i)}4`),`A${grid.length}:AM${grid.length}`],rowHeights:{1:19,2:26,3:24,4:18},headerRangeCols:Array.from({length:41},(_,i)=>i),
+    centerCols:[0,5,6,7,...Array.from({length:32},(_,i)=>8+i)],wrapCols:[1,2,3,4],
+    boldCols:[39,40],moneyCols:[40],
+    freeze:'xSplit="2" ySplit="4" topLeftCell="C5"',filter:`A3:AO${Math.max(4,grid.length-1)}`,
+    print:{orientation:'landscape',paperSize:8,fitToWidth:1,fitToHeight:0,repeatRows:'1:4',repeatCols:'A:B'}});
 }
 function periodeLemburDariGrid(grid:string[][],fallback:string,namaFile:string):string{
   const teks=[...grid.slice(0,3).flat(),namaFile].join(' ');

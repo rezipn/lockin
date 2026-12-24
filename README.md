@@ -102,6 +102,18 @@ npm run build && npm start     # http://localhost:3000
 `GET/PUT /api/settings` (PUT Super Admin) · `GET/PUT /api/approval-routes` (PUT Super Admin) ·
 `GET /api/payroll` (Super Admin semua, karyawan slip sendiri, Admin 403) · `GET /api/recap?month=YYYY-MM`
 
+## Format semua ekspor Excel
+Semua ekspor `.xlsx` Lockin (karyawan 54 kolom, laporan absensi 60 kolom,
+laporan lembur 41 kolom, cuti, prorata, PTKP, pindah karyawan, penggajian)
+memakai tabel rapi yang sama: judul 16pt tebal, subjudul/perusahaan 11pt
+tebal, header navy teks putih tebal rata tengah, isi Calibri 10pt untuk
+laporan lebar / 11pt untuk tabel kecil, baris selang-seling, garis tabel
+tipis, lebar kolom dan tinggi baris diatur, freeze pane, AutoFilter,
+gridlines disembunyikan, angka/tanggal/Rp memakai format Excel asli, dan
+print setup landscape (A3 untuk laporan lebar, A4 untuk tabel kecil) dengan
+fit-to-width, header/kolom identitas berulang, nomor halaman, serta print area.
+Template prorata tetap CSV karena format itu yang dipakai impor prorata.
+
 ## Ekspor / impor karyawan (Excel 54 kolom) + Inbox
 Format mengikuti file ekspor HRIS yang dicek 2026-12-23: 1 sheet, 54 kolom
 (Employee ID … TIN), status Probation/TRAINING/Contract/Permanent, aktif =
