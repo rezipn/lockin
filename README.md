@@ -69,7 +69,7 @@ npm run build && npm start     # http://localhost:3000
   | Role | Wewenang |
   |---|---|
   | **Super Admin** (`super_admin`) | Tertinggi. Seluruh request karyawan secara default diteruskan ke Super Admin untuk disetujui, kecuali ditetapkan lain pada jalur approval berdasarkan job position. Satu-satunya yang melihat gaji & pajak semua karyawan, mengubah pengaturan perusahaan dan jalur approval. Tetap bisa memutuskan pengajuan jalur jabatan. |
-  | **Admin** (`admin`) | Hampir sama untuk operasional/input data: karyawan baru, saldo cuti, attendance, shift/jadwal, rekap. **Tanpa informasi gaji dan pajak** (`GET /api/payroll` → 403, menu Penggajian tidak tampil), tanpa keputusan approval, tanpa ubah pengaturan/jalur. |
+  | **Admin** (`admin`) | Hampir sama untuk operasional/input data: karyawan baru, saldo cuti, attendance, shift/jadwal, rekap. **Tanpa informasi gaji dan pajak** (`GET /api/payroll` → 403; menu Penggajian tampil hanya untuk Laporan Absensi, nominal terkunci), tanpa keputusan approval, tanpa ubah pengaturan/jalur. |
   | **User (Employee)** (`karyawan`) | ESS (Employee Self Service): absensi, pengajuan, rekap, profil, dan slip gaji **dirinya sendiri**. Bila jabatannya ditunjuk jalur approval, ia juga bisa memutuskan pengajuan yang diteruskan ke jabatannya (bukan pengajuannya sendiri). |
 - **Jalur approval berdasarkan job position** (diatur Super Admin di Pengaturan /
   `PUT /api/approval-routes`): bawaan Operator→Pemimpin, Staf→Pemimpin,
@@ -121,6 +121,29 @@ Resign Date kosong.
 - Hasil ekspor tersimpan di browser (maks 10 terakhir); di mode server data
   diambil segar dari API saat ekspor. Jangan impor data asli ke demo publik
   (GitHub Pages) — data asli hanya di VPS setelah persetujuan + backup.
+
+## Laporan Absensi (Attendance Simplify 60 kolom)
+Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Absensi**
+(juga bisa dibuka dari Waktu → Laporan Waktu).
+- Format `.xlsx`: judul, perusahaan, baris kosong, header bertingkat baris
+  4–6, data mulai baris 7; 10 kolom identitas + 31 kolom tanggal + 19 total.
+- Kode harian: `H` hadir, `A` absen, `LI` terlambat, `EO` pulang awal,
+  `NCI` tidak check-in, `NCO` tidak check-out, `SD` sakit surat dokter,
+  `RI` rawat inap, `CT` cuti tahunan, `CTAB` cuti setengah hari,
+  `CKA` khitanan anak, `CKM` keluarga meninggal, `S` sakit tanpa surat.
+  Kombinasi dipisah `/`, misalnya `H/LI/NCO`.
+- **Cutoff:** tanggal setelah hari ini selalu kosong dan tidak dihitung absen.
+  Pada hari berjalan, `A` dan `NCO` masih provisional sehingga tidak dihitung.
+  Total selalu dihitung ulang dari kode harian, bukan dipercaya dari file impor.
+- **Ekspor:** pilih periode/saringan → Ekspor ke Inbox → hasil muncul di
+  Inbox kategori Absensi dengan tombol Unduh.
+- **Impor:** Super Admin/Admin memilih `.xlsx`/`.csv` → pratinjau agregat
+  (periode, karyawan, kode, sel masa depan dibersihkan, total tidak cocok) →
+  Terapkan snapshot. Snapshot tersimpan di browser; jangan impor data asli ke
+  demo publik. Karyawan ESS hanya melihat/mengekspor baris dirinya.
+- Kalender libur bawaan demo masih terbatas; hari kerja dihitung Senin–Jumat
+  dan Sabtu–Minggu sebagai day off. Master kalender perusahaan perlu diisi
+  sebelum laporan dipakai untuk payroll resmi.
 
 ## Sisa celah sebelum pilot (jujur)
 - Jalur PostgreSQL belum diuji di mesin pengembangan ini (tidak ada PostgreSQL/Docker);

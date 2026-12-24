@@ -227,18 +227,20 @@ const escXml=(s:string)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
 const kolomHuruf=(i:number)=>{let s='';let n=i+1;
   while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;};
 
-export async function buatXlsx(headers:string[],rows:string[][]):Promise<Blob>{
+export async function buatXlsxBaris(semuaBaris:string[][],opts:{lebar?:number[];barisTebal?:number[];freeze?:string;filter?:string}={}):Promise<Blob>{
   const enc=new TextEncoder();
-  const barisXml=(sel:string[],r:number,tebal:boolean)=>
+  const tebal=new Set(opts.barisTebal||[]);
+  const barisXml=(sel:string[],r:number)=>
     `<row r="${r}">`+sel.map((v,c)=>v===''?''
-      :`<c r="${kolomHuruf(c)}${r}" t="inlineStr"${tebal?' s="1"':''}><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join('')+'</row>';
-  const lebar=headers.map(h=>Math.min(34,Math.max(12,h.length+3)));
+      :`<c r="${kolomHuruf(c)}${r}" t="inlineStr"${tebal.has(r)?' s="1"':''}><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join('')+'</row>';
+  const jumlahKolom=Math.max(1,...semuaBaris.map(r=>r.length));
+  const lebar=opts.lebar||Array.from({length:jumlahKolom},(_,i)=>Math.min(34,Math.max(12,String(semuaBaris[0]?.[i]||'').length+3)));
+  const freeze=opts.freeze?`<sheetViews><sheetView workbookViewId="0"><pane ${opts.freeze} activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="A1" sqref="A1"/></sheetView></sheetViews>`:'<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
   const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
-    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
-    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`+
+     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+`<dimension ref="A1:${kolomHuruf(jumlahKolom-1)}${semuaBaris.length}"/>`+freeze+
     '<cols>'+lebar.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>'+
-    '<sheetData>'+barisXml(headers,1,true)+rows.map((r,i)=>barisXml(r,i+2,false)).join('')+'</sheetData>'+
-    `<autoFilter ref="A1:${kolomHuruf(headers.length-1)}${rows.length+1}"/></worksheet>`;
+    '<sheetData>'+semuaBaris.map((r,i)=>barisXml(r,i+1)).join('')+'</sheetData>'+
+    (opts.filter?`<autoFilter ref="${opts.filter}"/>`:'')+'</worksheet>';
   const files=[
     {name:'[Content_Types].xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>')},
     {name:'_rels/.rels',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')},
@@ -248,6 +250,9 @@ export async function buatXlsx(headers:string[],rows:string[][]):Promise<Blob>{
     {name:'xl/worksheets/sheet1.xml',data:enc.encode(sheet)},
   ];
   return zipStore(files);
+}
+export async function buatXlsx(headers:string[],rows:string[][]):Promise<Blob>{
+  return buatXlsxBaris([headers,...rows],{barisTebal:[1],freeze:'ySplit="1" topLeftCell="A2"',filter:`A1:${kolomHuruf(headers.length-1)}${rows.length+1}`});
 }
 
 // ---------- XLSX / CSV baca ----------
@@ -323,7 +328,7 @@ export function parseCsv(teks:string):string[][]{
   return rows.filter(r=>r.some(c=>String(c).trim()!==''));
 }
 export type HasilBaca={headers:string[];rows:Record<string,string>[];namaFile:string};
-export async function bacaFileKaryawan(f:File):Promise<HasilBaca>{
+export async function bacaGridFile(f:File):Promise<string[][]>{
   let grid:string[][];
   if(/\.csv$/i.test(f.name)) grid=parseCsv(await f.text());
   else if(/\.xlsx$/i.test(f.name)){
@@ -338,7 +343,11 @@ export async function bacaFileKaryawan(f:File):Promise<HasilBaca>{
     const namaSheet=[...zip.keys()].find(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k));
     if(!namaSheet) throw new Error('Sheet tidak ditemukan di file .xlsx ini.');
     grid=parseSheetXml(teksXml(zip.get(namaSheet)!),shared);
-  }else throw new Error('Format belum didukung. Pakai file .xlsx atau .csv hasil ekspor karyawan.');
+  }else throw new Error('Format belum didukung. Pakai file .xlsx atau .csv.');
+  return grid;
+}
+export async function bacaFileKaryawan(f:File):Promise<HasilBaca>{
+  let grid=await bacaGridFile(f);
   grid=grid.filter(r=>r&&r.some(c=>String(c??'').trim()!==''));
   if(grid.length<2) throw new Error('File kosong / hanya berisi header.');
   const headers=grid[0].map(h=>String(h??'').trim());
@@ -351,4 +360,146 @@ export async function bacaFileKaryawan(f:File):Promise<HasilBaca>{
     return o;
   }).filter(r=>Object.values(r).some(v=>v!==''));
   return {headers:headersResmi,rows,namaFile:f.name};
+}
+
+// ---------- Laporan Absensi (Attendance Simplify, 60 kolom) ----------
+// Struktur sama dengan file contoh: baris 1 judul, 2 perusahaan, 3 kosong,
+// 4-6 header bertingkat, data mulai baris 7. 10 identitas + 31 hari + 19 total.
+export const ATTENDANCE_IDENTITY_HEADERS=['NO','Employee ID','Name','Department','Branch','Job Position','Job Level','Join Date','Resign Date','Employment Status'];
+export const ATTENDANCE_TOTAL_HEADERS=['Total Present','Total Present Workday','Total Present Day Off','Total Dayoff & Holiday','Total Dayoff','Total Company Holiday','Total National Holiday','Total Special Holiday','Total Absence','Cuti Keluarga Meninggal','Cuti Khitanan Anak','Cuti Tahunan','Cuti Tahunan Half Day','Sakit Dengan Surat Dokter','Sakit Rawat Inap','Total Late In','Total Early Out','Total No Check In','Total No Check Out'];
+export const ATTENDANCE_CODE_LABELS:Record<string,string>={
+  H:'Hadir',A:'Absen',LI:'Terlambat masuk',EO:'Pulang awal',NCI:'Tidak check-in',NCO:'Tidak check-out',
+  SD:'Sakit dengan surat dokter',RI:'Sakit rawat inap',CT:'Cuti tahunan',CTAB:'Cuti tahunan setengah hari',
+  CKA:'Cuti khitanan anak',CKM:'Cuti keluarga meninggal',S:'Sakit tanpa surat dokter',
+};
+export type BarisAbsensi={
+  no:number;employeeId:string;name:string;department:string;branch:string;position:string;level:string;
+  joinDate:string;resignDate:string;status:string;codes:string[];totals:number[];
+  holidayCounts?:{company:number;national:number;special:number};
+};
+export type HasilBacaAbsensi={
+  namaFile:string;period:string;rows:BarisAbsensi[];kolom:number;headerRow:number;
+  kode:Record<string,number>;kodeTakDikenal:string[];masaDepanDibersihkan:number;
+  diLuarMasaKerjaDibersihkan:number;totalTidakCocok:number;cutoff:string;
+};
+const BULAN_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+export const namaBulanEn=(period:string)=>BULAN_EN[Math.max(0,Math.min(11,Number(period.slice(5,7))-1))]||'';
+export const hariDalamBulan=(period:string)=>new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),0)).getUTCDate();
+const isoHari=(period:string,day:number)=>`${period}-${String(day).padStart(2,'0')}`;
+const tokenKode=(code:string)=>String(code||'').toUpperCase().split('/').map(x=>x.trim()).filter(Boolean);
+
+export function hitungTotalAbsensi(row:Pick<BarisAbsensi,'codes'|'joinDate'|'resignDate'|'holidayCounts'>,period:string,cutoff:string,holidays:Record<string,string>={}):number[]{
+  const t=Array(ATTENDANCE_TOTAL_HEADERS.length).fill(0);
+  const jumlahHari=hariDalamBulan(period);
+  let company=row.holidayCounts?.company||0,national=row.holidayCounts?.national||0,special=row.holidayCounts?.special||0;
+  for(let day=1;day<=31;day++){
+    if(day>jumlahHari) continue;
+    const date=isoHari(period,day);
+    if(date>cutoff) continue;
+    if(row.joinDate&&date<row.joinDate) continue;
+    if(row.resignDate&&date>row.resignDate) continue;
+    const dow=new Date(date+'T00:00:00Z').getUTCDay();
+    const weekend=dow===0||dow===6;
+    const holiday=holidays[date];
+    if(holiday==='company')company++; else if(holiday==='national')national++; else if(holiday==='special')special++;
+    const tokens=tokenKode(row.codes[day-1]||'');
+    const has=(k:string)=>tokens.includes(k);
+    if(weekend)t[4]++;
+    if(has('H')){t[0]++; if(weekend||holiday)t[2]++; else t[1]++;}
+    if(has('A')||has('S'))t[8]++;
+    if(has('CKM'))t[9]++;
+    if(has('CKA'))t[10]++;
+    if(has('CT'))t[11]++;
+    if(has('CTAB'))t[12]++;
+    if(has('SD'))t[13]++;
+    if(has('RI'))t[14]++;
+    if(has('LI'))t[15]++;
+    if(has('EO'))t[16]++;
+    if(has('NCI'))t[17]++;
+    if(has('NCO'))t[18]++;
+  }
+  t[5]=company;t[6]=national;t[7]=special;t[3]=t[4]+company+national+special;
+  return t;
+}
+
+export function barisAbsensiKeGrid(rows:BarisAbsensi[],period:string,company:string,cutoff:string,holidays:Record<string,string>={}):string[][]{
+  const kosong=()=>Array(60).fill('');
+  const judul=kosong();judul[0]='Attendance Simplify Report';
+  const perusahaan=kosong();perusahaan[0]=company;
+  const header=kosong();
+  ATTENDANCE_IDENTITY_HEADERS.forEach((h,i)=>header[i]=h);
+  header[10]='Date';
+  ATTENDANCE_TOTAL_HEADERS.forEach((h,i)=>header[41+i]=h);
+  const bulan=kosong();for(let d=0;d<31;d++)bulan[10+d]=namaBulanEn(period);
+  const tanggal=kosong();for(let d=0;d<31;d++)tanggal[10+d]=String(d+1).padStart(2,'0');
+  const data=rows.map((r,i)=>{
+    const totals=hitungTotalAbsensi(r,period,cutoff,holidays);
+    return [String(i+1),r.employeeId,r.name,r.department,r.branch,r.position,r.level,r.joinDate,r.resignDate,r.status,
+      ...Array.from({length:31},(_,d)=>r.codes[d]||''),...totals.map(String)];
+  });
+  return [judul,perusahaan,kosong(),header,bulan,tanggal,...data];
+}
+
+export async function buatXlsxAbsensi(rows:BarisAbsensi[],period:string,company:string,cutoff:string,holidays:Record<string,string>={}):Promise<Blob>{
+  const grid=barisAbsensiKeGrid(rows,period,company,cutoff,holidays);
+  const lebar=[6,16,26,20,24,20,16,13,13,18,...Array(31).fill(7),...ATTENDANCE_TOTAL_HEADERS.map(h=>Math.min(24,Math.max(13,h.length+2)))];
+  return buatXlsxBaris(grid,{lebar,barisTebal:[1,4,5,6],freeze:'xSplit="10" ySplit="6" topLeftCell="K7"',filter:`A6:BH${Math.max(6,grid.length)}`});
+}
+
+function periodeDariGrid(grid:string[][],fallback:string):string{
+  const teks=grid.slice(0,3).flat().join(' ');
+  const m=teks.match(/(20\d{2})-(\d{2})-\d{2}/);
+  if(m)return `${m[1]}-${m[2]}`;
+  const bulan=grid.flat().map(x=>String(x||'').trim()).find(x=>BULAN_EN.includes(x));
+  const tahun=teks.match(/20\d{2}/)?.[0]||fallback.slice(0,4);
+  if(bulan)return `${tahun}-${String(BULAN_EN.indexOf(bulan)+1).padStart(2,'0')}`;
+  return fallback;
+}
+
+export function parseGridAbsensi(gridAsli:string[][],opts:{namaFile:string;periodFallback:string;cutoff:string;holidays?:Record<string,string>}):HasilBacaAbsensi{
+  const grid=gridAsli.map(r=>Array.from({length:Math.max(60,r.length)},(_,i)=>String(r[i]??'').trim()));
+  const headerIdx=grid.findIndex(r=>r[1]?.toLowerCase()==='employee id'&&r.some(c=>c.toLowerCase()==='total present'));
+  if(headerIdx<0)throw new Error('Format laporan absensi tidak dikenal. Header Employee ID dan Total Present tidak ditemukan.');
+  const period=periodeDariGrid(grid,opts.periodFallback);
+  const kode:Record<string,number>={};const takDikenal=new Set<string>();
+  let masaDepanDibersihkan=0,diLuarMasaKerjaDibersihkan=0,totalTidakCocok=0;
+  const rows:BarisAbsensi[]=[];
+  for(const r of grid.slice(headerIdx+3)){
+    if(!r[1]&&!r[2])continue;
+    const joinDate=normalTanggal(r[7]||''),resignDate=normalTanggal(r[8]||'');
+    const codes=Array.from({length:31},(_,d)=>{
+      let code=String(r[10+d]||'').toUpperCase().replace(/\s+/g,'');
+      if(!code)return '';
+      const date=isoHari(period,d+1);
+      if(d+1>hariDalamBulan(period)||date>opts.cutoff){masaDepanDibersihkan++;return '';}
+      if((joinDate&&date<joinDate)||(resignDate&&date>resignDate)){diLuarMasaKerjaDibersihkan++;return '';}
+      if(date===opts.cutoff){
+        const tokens=tokenKode(code).filter(k=>k!=='A'&&k!=='NCO');
+        if(tokens.length!==tokenKode(code).length)masaDepanDibersihkan++;
+        code=tokens.join('/');
+        if(!code)return '';
+      }
+      tokenKode(code).forEach(k=>{kode[k]=(kode[k]||0)+1;if(!ATTENDANCE_CODE_LABELS[k])takDikenal.add(k);});
+      return code;
+    });
+    const holidayCounts={
+      company:Number(r[46])||0,national:Number(r[47])||0,special:Number(r[48])||0,
+    };
+    const row:BarisAbsensi={
+      no:rows.length+1,employeeId:r[1]||'',name:r[2]||'',department:r[3]||'',branch:r[4]||'',
+      position:r[5]||'',level:r[6]||'',joinDate,resignDate,status:r[9]||'',codes,totals:[],
+      holidayCounts,
+    };
+    row.totals=hitungTotalAbsensi(row,period,opts.cutoff,opts.holidays||{});
+    const totalFile=ATTENDANCE_TOTAL_HEADERS.map((_,i)=>Number(r[41+i])||0);
+    if(totalFile.some((v,i)=>v!==row.totals[i]))totalTidakCocok++;
+    rows.push(row);
+  }
+  if(!rows.length)throw new Error('Tidak ada baris karyawan pada laporan absensi ini.');
+  return {namaFile:opts.namaFile,period,rows,kolom:Math.max(...grid.map(r=>r.length)),headerRow:headerIdx+1,
+    kode,kodeTakDikenal:[...takDikenal],masaDepanDibersihkan,diLuarMasaKerjaDibersihkan,totalTidakCocok,cutoff:opts.cutoff};
+}
+
+export async function bacaFileAbsensi(f:File,opts:{periodFallback:string;cutoff:string;holidays?:Record<string,string>}):Promise<HasilBacaAbsensi>{
+  return parseGridAbsensi(await bacaGridFile(f),{namaFile:f.name,...opts});
 }
