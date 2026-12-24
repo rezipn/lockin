@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ATTENDANCE_CODE_LABELS, ATTENDANCE_TOTAL_HEADERS, EMPLOYEE_HEADERS, SALARY_ALLOWANCE_HEADERS, SALARY_DEDUCTION_HEADERS, analisisImpor, bacaFileAbsensi, bacaFileGaji, bacaFileKaryawan, barisKeEmp, buatXlsx, buatXlsxAbsensi, buatXlsxGaji, buatXlsxLembur, bacaFileLembur, formatDurasi, empKeBaris, hariDalamBulan, hitungBarisGaji, hitungTotalAbsensi } from './excel';
 import type { BarisAbsensi, BarisGaji, BarisLembur, HasilBacaAbsensi, HasilBacaGaji, HasilBacaLembur } from './excel';
 
-type View = 'home'|'profile'|'employees'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'recruitment'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings'|'inbox'|'account';
+type View = 'home'|'profile'|'employees'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings'|'inbox'|'account';
 type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number; email?:string; phone?:string; birthPlace?:string; birthDate?:string; marital?:string; religion?:string; blood?:string; address?:string;
   // hasil impor/ekspor Excel 54 kolom (opsional; sensitif hanya Super Admin)
   position?:string; levelRaw?:string; statusRaw?:string; resignDate?:string; endDate?:string; signDate?:string;
@@ -376,7 +376,7 @@ export default function App(){
 
  const nav:[View,string,string][]=isKaryawan
    ?[['home','home','Beranda ESS'],['profile','user','Profil Saya'],['payroll','pay','Slip Gaji Saya']]
-   :[['home','home','Beranda'],['profile','user','Profil Karyawan'],['employees','users','Karyawan'],['recruitment','flag','Rekrutmen']];
+   :[['home','home','Beranda'],['profile','user','Profil Karyawan'],['employees','users','Karyawan']];
  const nav2:[View,string,string][]=isKaryawan?[]
    :isAdmin?[['finance','wallet','Keuangan'],['payroll','pay','Penggajian'],['productivity','task','Produktivitas'],['company','building','Perusahaan']]
    :[['finance','wallet','Keuangan'],['payroll','pay','Penggajian'],['productivity','task','Produktivitas'],['company','building','Perusahaan']];
@@ -1033,7 +1033,7 @@ export default function App(){
   </header>
 
   <aside className={'sidebar '+(drawer?'open':'')}>
-    {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}{(v==='employees'||v==='recruitment')&&<i><Icon n="chevR" size={15}/></i>}</button>)}
+    {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}{v==='employees'&&<i><Icon n="chevR" size={15}/></i>}</button>)}
     <div className="waktuWrap">
     <button className={['timeoff','attendance','overtime','calendar','shift','recap','liveness','approval'].includes(view)?'active':''} onClick={()=>setTimeOpen(!timeOpen)} aria-expanded={timeOpen}><span><Icon n="clock" size={19}/></span>Waktu<i><Icon n={timeOpen?'chevD':'chevR'} size={15}/></i></button>
     {timeOpen&&<div className="waktuFlyout" role="menu" aria-label="Menu Waktu">
@@ -1108,7 +1108,7 @@ export default function App(){
       <section className="card reveal sideCard"><h3>Tautan Cepat</h3>
         {([['profile','user','Profil Karyawan'],['addEmployee','users','Tambah Karyawan'],['transfer','swap','Pindah Karyawan'],['settings','building','Pengaturan Perusahaan'],['integrations','link','Integrasi']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}</button>)}
         <h3 className="appsTitle">Aplikasi</h3>
-        {([['productivity','form','Formulir'],['productivity','chart','Penilaian Kinerja'],['recruitment','users','Pengembangan Karyawan'],['recap','eye','Wawasan'],['attendance','clock','Lembar Waktu'],['company','report','Templat Dokumen'],['recruitment','flag','Rekrutmen'],['apps','book','Pembelajaran'],['recap','chart','Analitik'],['apps','apps','Pasar Aplikasi']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}{(l==='Pengembangan Karyawan'||l==='Rekrutmen'||l==='Pembelajaran')&&<em className="newTag">Baru</em>}</button>)}
+        {([['productivity','form','Formulir'],['productivity','chart','Penilaian Kinerja'],['recap','eye','Wawasan'],['attendance','clock','Lembar Waktu'],['company','report','Templat Dokumen'],['apps','book','Pembelajaran'],['recap','chart','Analitik'],['apps','apps','Pasar Aplikasi']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}{l==='Pembelajaran'&&<em className="newTag">Baru</em>}</button>)}
         <h3 className="appsTitle">Unduh Lockin Mobile</h3>
         <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span><Icon n="play" size={17}/></span>App Store</button>
         <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span><Icon n="play" size={17}/></span>Google Play</button>
@@ -1584,10 +1584,10 @@ export default function App(){
       </tbody></table></div></section>})()}
   </div>}
 
-  {(['recruitment','finance','productivity','apps','integrations'] as View[]).includes(view)&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Di Luar Akses ESS</h1><p className="muted">Menu ini untuk Super Admin/Admin. Sebagai User (Employee), gunakan Beranda ESS, Absensi Saya, Pengajuan Saya, Rekap Saya, dan Slip Gaji Saya.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>}
-  {(['recruitment','finance','productivity','apps','integrations'] as View[]).includes(view)&&!isKaryawan&&<section className="card reveal">
-    <h1 className="pageTitle">{{recruitment:'Rekrutmen',finance:'Keuangan',productivity:'Produktivitas',apps:'Aplikasi',integrations:'Integrasi'}[view as string]}</h1>
-    <p className="muted">{view==='recruitment'?'Lowongan & pipeline kandidat.':view==='finance'?'Klaim, reimbursement, dan kasbon karyawan.':view==='productivity'?'Tugas, formulir, dan penilaian kinerja.':view==='apps'?'Formulir, pembelajaran, analitik, dan pasar aplikasi.':view==='integrations'?'Hubungkan Lockin dengan sistem perusahaan lain.':'Struktur perusahaan dan unit kerja.'}</p>
+  {(['finance','productivity','apps','integrations'] as View[]).includes(view)&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Di Luar Akses ESS</h1><p className="muted">Menu ini untuk Super Admin/Admin. Sebagai User (Employee), gunakan Beranda ESS, Absensi Saya, Pengajuan Saya, Rekap Saya, dan Slip Gaji Saya.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>}
+  {(['finance','productivity','apps','integrations'] as View[]).includes(view)&&!isKaryawan&&<section className="card reveal">
+    <h1 className="pageTitle">{{finance:'Keuangan',productivity:'Produktivitas',apps:'Aplikasi',integrations:'Integrasi'}[view as string]}</h1>
+    <p className="muted">{view==='finance'?'Klaim, reimbursement, dan kasbon karyawan.':view==='productivity'?'Tugas, formulir, dan penilaian kinerja.':view==='apps'?'Formulir, pembelajaran, analitik, dan pasar aplikasi.':view==='integrations'?'Hubungkan Lockin dengan sistem perusahaan lain.':'Struktur perusahaan dan unit kerja.'}</p>
     <div className="grid3">{[['Total karyawan',String(totalEmp)],['Departemen',String(server?new Set(emps.map(e=>e.dept)).size:8)],['Menunggu persetujuan',String(pending)]].map(([k,v])=><div className="stat" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
     <div className="row wrap"><button className="primary" onClick={()=>say('Formulir dibuka (demo).')}>Buat baru</button><button onClick={()=>go('employees')}>Lihat karyawan</button><button onClick={()=>go('recap')}>Lihat rekap</button></div>
   </section>}
