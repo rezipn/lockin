@@ -730,3 +730,8 @@ input,select,textarea{min-width:0}
 }
 .overtimeTable{min-width:3300px}.overtimeTable .oc1{left:0;width:132px;min-width:132px}.overtimeTable .oc2{left:132px;width:190px;min-width:190px}
 @media(max-width:900px){.overtimeTable .oc1{width:112px;min-width:112px}.overtimeTable .oc2{left:112px;width:150px;min-width:150px}}
+.salaryTable{min-width:2700px}.salaryTable .oc1{left:0;width:132px;min-width:132px}.salaryTable .oc2{left:132px;width:190px;min-width:190px}
+.salaryTable th.groupCol{text-align:center;background:#eef4ff}.salaryTable th.subCol{background:#f2f6fc;font-size:12px}
+.salaryTable .moneyCell{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.reportMenu{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+@media(max-width:900px){.salaryTable .oc1{width:112px;min-width:112px}.salaryTable .oc2{left:112px;width:150px;min-width:150px}.reportMenu{grid-template-columns:1fr}}

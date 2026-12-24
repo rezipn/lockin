@@ -871,3 +871,128 @@ export function parseGridLembur(gridAsli:string[][],opts:{namaFile:string;period
 export async function bacaFileLembur(f:File,opts:{periodFallback:string;cutoff:string;sembunyikanPembayaran?:boolean}):Promise<HasilBacaLembur>{
   return parseGridLembur(await bacaGridFile(f),{namaFile:f.name,...opts});
 }
+
+// ---------- Laporan Rincian Gaji (Salary Detail, 21 kolom) ----------
+// Struktur file contoh: baris 1 perusahaan, 2 "Salary Report MM YYYY",
+// header bertingkat baris 3-4 (Allowance G3:J3, Deduction L3:Q3),
+// data mulai baris 5, baris total akhir (label ter-merge A:E).
+// 5 identitas + Basic Salary + 4 tunjangan + Total Allowance +
+// 6 potongan + Total Deduction + Take Home Pay + Bank Account + Holder.
+// Seluruh nominal adalah data gaji: hanya Super Admin (semua karyawan)
+// dan karyawan ESS (baris dirinya). Admin tidak membuka laporan ini.
+export const SALARY_ALLOWANCE_HEADERS=['Tunjangan Profesi','Tunjangan Posisi','Overtime','Tax Allowance'];
+export const SALARY_DEDUCTION_HEADERS=['Potongan Keterlambatan','Absence','Jaminan Pensiun Employee','BPJS K Employee','JHT Employees','PPH 21'];
+export type BarisGaji={
+  employeeId:string;name:string;position:string;organization:string;level:string;
+  basicSalary:number;allowances:number[];totalAllowance:number;
+  deductions:number[];totalDeduction:number;takeHomePay:number;
+  bankAccount:string;bankHolder:string;
+};
+export type HasilBacaGaji={
+  namaFile:string;period:string;rows:BarisGaji[];kolom:number;headerRow:number;
+  tunjanganKosong:number;potonganKosong:number;totalKosong:number;
+  totalTidakCocok:number;thpTidakCocok:number;
+  bankKosong:number;holderKosong:number;gajiPokokKosong:number;
+};
+export const hitungBarisGaji=(r:Pick<BarisGaji,'basicSalary'|'allowances'|'deductions'>)=>{
+  const totalAllowance=r.allowances.reduce((a,b)=>a+(Number(b)||0),0);
+  const totalDeduction=r.deductions.reduce((a,b)=>a+(Number(b)||0),0);
+  return {totalAllowance,totalDeduction,
+    takeHomePay:(Number(r.basicSalary)||0)+totalAllowance-totalDeduction};
+};
+export function barisGajiKeGrid(rows:BarisGaji[],period:string,company:string):string[][]{
+  const kosong=()=>Array(21).fill('');
+  const perusahaan=kosong();perusahaan[0]=company;
+  const judul=kosong();judul[0]=`Salary Report ${period.slice(5,7)} ${period.slice(0,4)}`;
+  const header1=['Employee ID','Full Name','Job Position','Organization','Job Level','Basic Salary',
+    'Allowance','','','','Total Allowance','Deduction','','','','','','Total Deduction',
+    'Take Home Pay','Bank Account','Bank Account Holder'];
+  const header2=['','','','','','',...SALARY_ALLOWANCE_HEADERS,'',...SALARY_DEDUCTION_HEADERS,'','','',''];
+  const data=rows.map(r=>{
+    const h=hitungBarisGaji(r);
+    return [r.employeeId,r.name,r.position,r.organization,r.level,String(Math.round(r.basicSalary||0)),
+      ...Array.from({length:4},(_,i)=>String(Math.round(r.allowances[i]||0))),
+      String(Math.round(h.totalAllowance)),
+      ...Array.from({length:6},(_,i)=>String(Math.round(r.deductions[i]||0))),
+      String(Math.round(h.totalDeduction)),String(Math.round(h.takeHomePay)),
+      r.bankAccount||'',r.bankHolder||''];
+  });
+  const footer=kosong();footer[0]='GRAND TOTAL';
+  for(let c=5;c<=18;c++)footer[c]=String(data.reduce((a,r)=>a+(Number(r[c])||0),0));
+  return [perusahaan,judul,header1,header2,...data,footer];
+}
+export async function buatXlsxGaji(rows:BarisGaji[],period:string,company:string):Promise<Blob>{
+  const grid=barisGajiKeGrid(rows,period,company);
+  const lebar=[16,28,22,20,16,17,17,17,15,16,18,19,14,21,17,16,14,18,18,20,26];
+  const vertikal=[0,1,2,3,4,5,10,17,18,19,20];
+  return buatXlsxBaris(grid,{lebar,sheetName:'Rincian Gaji',
+    title:`Laporan Rincian Gaji ${namaBulanEn(period)} ${period.slice(0,4)}`,
+    subjudulRows:[1],judulRows:[2],headerRows:[3],subHeaderRows:[4],
+    footerRows:[grid.length],dataStartRow:5,bodyFontSize:10,
+    merges:['A1:U1','A2:U2','G3:J3','L3:Q3',
+      ...vertikal.map(i=>`${kolomHuruf(i)}3:${kolomHuruf(i)}4`),
+      `A${grid.length}:E${grid.length}`],
+    rowHeights:{1:19,2:26,3:24,4:30},
+    headerRangeCols:vertikal,
+    centerCols:[0,4],wrapCols:[1,2,3,20],
+    boldCols:[10,17,18],moneyCols:Array.from({length:14},(_,i)=>5+i),
+    freeze:'xSplit="2" ySplit="4" topLeftCell="C5"',
+    filter:`A3:U${Math.max(4,grid.length-1)}`,
+    print:{orientation:'landscape',paperSize:8,fitToWidth:1,fitToHeight:0,repeatRows:'1:4',repeatCols:'A:B'}});
+}
+function periodeGajiDariGrid(grid:string[][],fallback:string,namaFile:string):string{
+  const teks=[...grid.slice(0,3).flat(),namaFile].join(' ');
+  const bulanTahun=teks.match(new RegExp('('+BULAN_EN.join('|')+')\\s+(20\\d{2})','i'));
+  if(bulanTahun)return `${bulanTahun[2]}-${String(BULAN_EN.findIndex(b=>b.toLowerCase()===bulanTahun[1].toLowerCase())+1).padStart(2,'0')}`;
+  const my=teks.match(/(?:^|\D)(0[1-9]|1[0-2])[-_/ ](20\d{2})(?:\D|$)/);
+  if(my)return `${my[2]}-${my[1]}`;
+  const ym=teks.match(/(20\d{2})[-_/](0[1-9]|1[0-2])(?:\D|$)/);
+  if(ym)return `${ym[1]}-${ym[2]}`;
+  return fallback;
+}
+export function parseGridGaji(gridAsli:string[][],opts:{namaFile:string;periodFallback:string}):HasilBacaGaji{
+  const grid=gridAsli.map(r=>Array.from({length:Math.max(21,r.length)},(_,i)=>String(r[i]??'').trim()));
+  const headerIdx=grid.findIndex(r=>r[0]?.toLowerCase()==='employee id'&&
+    r.some(c=>c.toLowerCase()==='basic salary')&&r.some(c=>c.toLowerCase()==='take home pay'));
+  if(headerIdx<0)throw new Error('Format rincian gaji tidak dikenal. Header Employee ID, Basic Salary, dan Take Home Pay tidak ditemukan.');
+  const period=periodeGajiDariGrid(grid,opts.periodFallback,opts.namaFile);
+  const rows:BarisGaji[]=[];
+  let tunjanganKosong=0,potonganKosong=0,totalKosong=0,totalTidakCocok=0,thpTidakCocok=0;
+  let bankKosong=0,holderKosong=0,gajiPokokKosong=0;
+  for(const r of grid.slice(headerIdx+2)){
+    if(!r[0]&&!r[1])continue;
+    if(/total/i.test(r[0])&&!r[1])continue;
+    const allowances=Array.from({length:4},(_,i)=>{
+      if(!String(r[6+i]||'').trim())tunjanganKosong++;
+      return angkaUang(r[6+i]);
+    });
+    const deductions=Array.from({length:6},(_,i)=>{
+      if(!String(r[11+i]||'').trim())potonganKosong++;
+      return angkaUang(r[11+i]);
+    });
+    if(!String(r[5]||'').trim())gajiPokokKosong++;
+    const basicSalary=angkaUang(r[5]);
+    const h=hitungBarisGaji({basicSalary,allowances,deductions});
+    // Total file boleh kosong (file contoh memang begitu): hitung ulang,
+    // dan hanya tandai tidak cocok bila total terisi tetapi berbeda.
+    for(const [idx,hitung] of [[10,h.totalAllowance],[17,h.totalDeduction]] as [number,number][]){
+      if(!String(r[idx]||'').trim())totalKosong++;
+      else if(angkaUang(r[idx])!==hitung)totalTidakCocok++;
+    }
+    if(!String(r[18]||'').trim())totalKosong++;
+    else if(angkaUang(r[18])!==h.takeHomePay)thpTidakCocok++;
+    if(!r[19])bankKosong++;
+    if(!r[20])holderKosong++;
+    rows.push({employeeId:r[0]||'',name:r[1]||'',position:r[2]||'',organization:r[3]||'',level:r[4]||'',
+      basicSalary,allowances,totalAllowance:h.totalAllowance,
+      deductions,totalDeduction:h.totalDeduction,takeHomePay:h.takeHomePay,
+      bankAccount:r[19]||'',bankHolder:r[20]||''});
+  }
+  if(!rows.length)throw new Error('Tidak ada baris karyawan pada rincian gaji ini.');
+  return {namaFile:opts.namaFile,period,rows,kolom:Math.max(...grid.map(r=>r.length)),headerRow:headerIdx+1,
+    tunjanganKosong,potonganKosong,totalKosong,totalTidakCocok,thpTidakCocok,
+    bankKosong,holderKosong,gajiPokokKosong};
+}
+export async function bacaFileGaji(f:File,opts:{periodFallback:string}):Promise<HasilBacaGaji>{
+  return parseGridGaji(await bacaGridFile(f),{namaFile:f.name,...opts});
+}

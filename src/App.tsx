@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ATTENDANCE_CODE_LABELS, ATTENDANCE_TOTAL_HEADERS, EMPLOYEE_HEADERS, analisisImpor, bacaFileAbsensi, bacaFileKaryawan, barisKeEmp, buatXlsx, buatXlsxAbsensi, buatXlsxLembur, bacaFileLembur, formatDurasi, empKeBaris, hariDalamBulan, hitungTotalAbsensi } from './excel';
-import type { BarisAbsensi, BarisLembur, HasilBacaAbsensi, HasilBacaLembur } from './excel';
+import { ATTENDANCE_CODE_LABELS, ATTENDANCE_TOTAL_HEADERS, EMPLOYEE_HEADERS, SALARY_ALLOWANCE_HEADERS, SALARY_DEDUCTION_HEADERS, analisisImpor, bacaFileAbsensi, bacaFileGaji, bacaFileKaryawan, barisKeEmp, buatXlsx, buatXlsxAbsensi, buatXlsxGaji, buatXlsxLembur, bacaFileLembur, formatDurasi, empKeBaris, hariDalamBulan, hitungBarisGaji, hitungTotalAbsensi } from './excel';
+import type { BarisAbsensi, BarisGaji, BarisLembur, HasilBacaAbsensi, HasilBacaGaji, HasilBacaLembur } from './excel';
 
 type View = 'home'|'profile'|'employees'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'recruitment'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'finance'|'payroll'|'productivity'|'company'|'apps'|'integrations'|'settings'|'inbox'|'account';
 type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number; email?:string; phone?:string; birthPlace?:string; birthDate?:string; marital?:string; religion?:string; blood?:string; address?:string;
@@ -153,6 +153,13 @@ export default function App(){
  const [lemburPanel,setLemburPanel]=useState(''); const [lemburPage,setLemburPage]=useState(1);
  const [imporLembur,setImporLembur]=useState<HasilBacaLembur|null>(null);
  const [snapshotLembur,setSnapshotLembur]=useState<any>(()=>load('overtimeSnapshot',null));
+ const [gajiPeriod,setGajiPeriod]=useState(()=>new URLSearchParams(location.search).get('period')||today().slice(0,7));
+ const [gajiQ,setGajiQ]=useState(''); const [gajiDept,setGajiDept]=useState('Semua organisasi');
+ const [gajiPanel,setGajiPanel]=useState(''); const [gajiPage,setGajiPage]=useState(1);
+ const [imporGaji,setImporGaji]=useState<HasilBacaGaji|null>(null);
+ // Snapshot rincian gaji SENGAJA hanya di memori sesi (tidak localStorage):
+ // nominal gaji + nomor rekening tidak boleh menetap di browser demo.
+ const [snapshotGaji,setSnapshotGaji]=useState<any>(null);
  const [loginPw,setLoginPw]=useState('demo123');
  const server=mode==='server';
  const modeLabel=server?(dbMode==='postgresql-ok'?'Terhubung VPS':'Terhubung server demo'):'Demo lokal';
@@ -167,7 +174,7 @@ export default function App(){
  useEffect(()=>{localStorage.setItem('lockin-leaveTx',JSON.stringify(leaveTx))},[leaveTx]);
  useEffect(()=>{localStorage.setItem('lockin-leaveBlocks',JSON.stringify(leaveBlocks))},[leaveBlocks]);
  useEffect(()=>{localStorage.setItem('lockin-user',JSON.stringify(user))},[user]);
- useEffect(()=>{try{localStorage.setItem('lockin-exports',JSON.stringify(exportJobs.slice(0,10)))}catch{/* file ekspor besar: tetap di memori sesi ini */}},[exportJobs]);
+ useEffect(()=>{try{localStorage.setItem('lockin-exports',JSON.stringify(exportJobs.filter((j:any)=>!j.sensitif).slice(0,10)))}catch{/* file ekspor besar: tetap di memori sesi ini */}},[exportJobs]);
  useEffect(()=>{try{if(snapshotAbsensi)localStorage.setItem('lockin-attendanceSnapshot',JSON.stringify(snapshotAbsensi));else localStorage.removeItem('lockin-attendanceSnapshot')}catch{/* snapshot besar: tetap di memori sesi ini */}},[snapshotAbsensi]);
  useEffect(()=>{try{if(snapshotLembur)localStorage.setItem('lockin-overtimeSnapshot',JSON.stringify(snapshotLembur));else localStorage.removeItem('lockin-overtimeSnapshot')}catch{/* snapshot besar: tetap di memori sesi ini */}},[snapshotLembur]);
  useEffect(()=>{if(token)localStorage.setItem('lockin-token',token);else localStorage.removeItem('lockin-token')},[token]);
@@ -697,6 +704,161 @@ export default function App(){
       </div>
       <div className="row wrap reportPager"><span className="muted">Menampilkan {tampil.length} dari {terfilter.length} karyawan · geser tabel untuk 31 hari + total</span>
         <span className="spacer"/><button disabled={page<=1} onClick={()=>setLemburPage(page-1)}>Sebelumnya</button><b>Halaman {page} / {pages}</b><button disabled={page>=pages} onClick={()=>setLemburPage(page+1)}>Berikutnya</button></div>
+    </section>;
+  })();
+
+  // Laporan Rincian Gaji format Salary Detail 21 kolom.
+  // Lokasi: Penggajian -> Proses Penggajian -> Laporan -> Rincian Gaji.
+  // Akses: Super Admin semua karyawan; karyawan ESS hanya baris dirinya;
+  // Admin TERKUNCI (nominal gaji, potongan, pajak, rekening bukan wewenangnya).
+  const rp=(n:number)=>'Rp'+Math.round(n||0).toLocaleString('id-ID');
+  const buatBarisGaji=():BarisGaji[]=>{
+    if(isAdmin)return [];
+    if(snapshotGaji?.period===gajiPeriod){
+      return (snapshotGaji.rows as BarisGaji[])
+        .filter(r=>!isKaryawan||r.employeeId===(saya?.nik||''))
+        .map(r=>({...r,...hitungBarisGaji(r)}))
+        .sort((a,b)=>a.name.localeCompare(b.name));
+    }
+    const awal=`${gajiPeriod}-01`,akhir=`${gajiPeriod}-${String(hariDalamBulan(gajiPeriod)).padStart(2,'0')}`;
+    const sumber=emps.filter(e=>(!isKaryawan||e.id===user.employeeId)&&(!e.join||e.join<=akhir)&&(!e.resignDate||e.resignDate>=awal))
+      .sort((a,b)=>a.name.localeCompare(b.name));
+    const lemburMap=new Map(barisLembur.map(r=>[r.employeeId,r.totalPayment]));
+    return sumber.map(e=>{
+      const apiRow=server&&payrollApi?payrollApi.find((r:any)=>r.employee_id===e.id):null;
+      const basicSalary=apiRow?Number(apiRow.gaji_pokok)||0
+        :e.level==='Manajer'?8500000:e.level==='Pemimpin'?6200000:e.level==='Staf'?4800000:4200000;
+      const overtime=gajiPeriod===lemburPeriod?(lemburMap.get(e.nik)||0):0;
+      const allowances=[
+        e.level==='Operator'?0:250000,                 // Tunjangan Profesi (dummy)
+        e.level==='Manajer'?750000:e.level==='Pemimpin'?400000:0, // Tunjangan Posisi
+        overtime,                                       // dari Laporan Lembur periode sama
+        0];                                             // Tax Allowance
+      const deductions=[
+        0,                                              // Potongan Keterlambatan
+        0,                                              // Absence
+        Math.round(basicSalary*0.01),                   // Jaminan Pensiun Employee (simulasi)
+        Math.round(basicSalary*0.01),                   // BPJS K Employee (simulasi)
+        Math.round(basicSalary*0.02),                   // JHT Employees (simulasi)
+        apiRow?Number(apiRow.pajak)||0:Math.round(basicSalary*0.01)]; // PPH 21 simulasi
+      const row:BarisGaji={employeeId:e.nik,name:e.name,position:e.position||e.level,
+        organization:e.dept,level:e.levelRaw||e.level,basicSalary,allowances,totalAllowance:0,
+        deductions,totalDeduction:0,takeHomePay:0,
+        bankAccount:e.bankAccount||('1234567'+String(100+e.id)),bankHolder:e.bankHolder||e.name};
+      return {...row,...hitungBarisGaji(row)};
+    });
+  };
+  const barisGaji=buatBarisGaji();
+  const saringGaji=(rows:BarisGaji[])=>rows.filter(r=>(gajiDept==='Semua organisasi'||r.organization===gajiDept)&&
+    (r.name+r.employeeId+r.organization+r.position).toLowerCase().includes(gajiQ.toLowerCase()));
+  const buatEksporGaji=async()=>{
+    if(isAdmin)return say('Rincian gaji terkunci untuk Admin.');
+    const terpilih=saringGaji(barisGaji);
+    if(!terpilih.length)return say('Tidak ada karyawan pada saringan itu, ekspor dibatalkan.');
+    const blob=await buatXlsxGaji(terpilih,gajiPeriod,settings.company);
+    const cap=new Date();const pad=(n:number)=>String(n).padStart(2,'0');
+    const namaFile=`Report_Salary_Detail_${gajiPeriod.slice(5,7)}_${gajiPeriod.slice(0,4)}_${cap.getFullYear()}${pad(cap.getMonth()+1)}${pad(cap.getDate())}${pad(cap.getHours())}${pad(cap.getMinutes())}${pad(cap.getSeconds())}.xlsx`;
+    const dataUrl=await new Promise<string>(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result));fr.readAsDataURL(blob);});
+    // sensitif: hasil ekspor gaji tidak disimpan ke localStorage, hanya sesi ini.
+    setExportJobs([{id:Date.now(),title:'Ekspor Laporan Rincian Gaji Selesai',cat:'Penggajian',namaFile,jumlah:terpilih.length,
+      filter:`Periode ${gajiPeriod} · 21 kolom · ${isKaryawan?'baris sendiri (ESS)':'semua karyawan terpilih'}`,
+      ukuran:blob.size,waktu:cap.toLocaleString('id-ID'),dataUrl,oleh:user.name,sensitif:true},...exportJobs]);
+    say(`Ekspor rincian gaji ${terpilih.length} karyawan selesai — hasilnya ada di Inbox (lonceng) untuk diunduh.`);
+  };
+  const unduhTemplateGaji=async()=>{
+    const contoh:BarisGaji[]=[{employeeId:'EMP-1001',name:'Karyawan Contoh',position:'Operator',
+      organization:'Produksi',level:'Operator',basicSalary:4200000,
+      allowances:[0,0,250000,0],totalAllowance:250000,
+      deductions:[0,0,42000,42000,84000,42000],totalDeduction:210000,takeHomePay:4240000,
+      bankAccount:'1234567890',bankHolder:'Karyawan Contoh'}];
+    const blob=await buatXlsxGaji(contoh,gajiPeriod,settings.company);
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='template-rincian-gaji-lockin.xlsx';a.click();
+    say('Template rincian gaji 21 kolom terunduh (data contoh).');
+  };
+  const laporanGaji=(()=>{
+    if(isAdmin)return <section className="card reveal lockCard">
+      <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><span>Proses Penggajian</span><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>Rincian Gaji</b></div>
+      <div className="lockIcon"><Icon n="eye" size={30}/></div>
+      <h1 className="pageTitle">Rincian Gaji Khusus Super Admin</h1>
+      <p className="muted">Akses Admin sama seperti Super Admin untuk input data — karyawan baru, saldo cuti, absensi, jadwal, Laporan Absensi dan Lembur — <b>kecuali informasi gaji dan pajak</b>. Gaji pokok, tunjangan, potongan, BPJS, PPh 21, Take Home Pay, dan nomor rekening tidak ditampilkan, tidak diekspor, dan tidak bisa diimpor dari akun Admin.</p>
+      <div className="row wrap"><button className="primary" onClick={()=>setPayrollReport('absensi')}>Buka Laporan Absensi</button><button onClick={()=>setPayrollReport('lembur')}>Buka Laporan Lembur</button><button onClick={()=>go('employees')}>Input data karyawan</button></div>
+    </section>;
+    const orgs=[...new Set(barisGaji.map(r=>r.organization).filter(Boolean))].sort();
+    const terfilter=saringGaji(barisGaji);
+    const perPage=25,pages=Math.max(1,Math.ceil(terfilter.length/perPage)),page=Math.min(gajiPage,pages);
+    const tampil=terfilter.slice((page-1)*perPage,page*perPage);
+    const jumlah=(f:(r:BarisGaji)=>number)=>terfilter.reduce((a,r)=>a+f(r),0);
+    const labelPeriode=new Date(gajiPeriod+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+    return <section className="card reveal attendanceReport">
+      <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><span>Proses Penggajian</span><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>Rincian Gaji</b></div>
+      <div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Rincian Gaji Saya':'Laporan Rincian Gaji'}</h1>
+        <p className="muted">Format Salary Detail 21 kolom · {labelPeriode}. Total tunjangan, total potongan, dan Take Home Pay dihitung ulang dari komponennya.{snapshotGaji?.period===gajiPeriod?' Sumber: snapshot impor '+snapshotGaji.namaFile+' (hanya sesi ini).':server?' Sumber: data server (simulasi).':' Sumber: DEMO · DATA DUMMY.'}</p></div>
+        <div className="row wrap">
+          {isSuper&&<button onClick={()=>setGajiPanel(gajiPanel==='impor'?'':'impor')}><Icon n="report" size={16}/> Impor</button>}
+          <button onClick={()=>window.print()}>Cetak</button>
+          <button className="primary" onClick={buatEksporGaji}><Icon n="external" size={16}/> Ekspor ke Inbox</button>
+        </div></div>
+      <div className="banner info"><Icon n="info" size={17}/><span>{isKaryawan?<><b>ESS:</b> kamu hanya melihat dan mengekspor rincian gajimu sendiri. Nominal demo adalah simulasi, bukan slip resmi.</>:<><b>Khusus Super Admin:</b> Admin tidak dapat membuka, mengekspor, atau mengimpor laporan ini. Komponen BPJS/JHT/PPh 21 demo adalah simulasi, bukan hitungan payroll resmi.</>}</span></div>
+      {gajiPanel==='impor'&&isSuper&&<div className="panelEkspor reveal">
+        <h3>Impor rincian gaji (.xlsx / .csv, 21 kolom)</h3>
+        <p className="muted">Parser membaca header bertingkat baris 3–4, menghitung ulang Total Allowance, Total Deduction, dan Take Home Pay (total kosong di file tidak dipercaya). Pratinjau hanya agregat hitungan, tanpa nominal individu. Snapshot hanya di memori sesi ini dan hilang saat keluar/muat ulang. Jangan impor data asli ke demo publik.</p>
+        <div className="row wrap">
+          <label className="fileBtn primaryFile">Pilih file<input type="file" accept=".xlsx,.csv" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const h=await bacaFileGaji(f,{periodFallback:gajiPeriod});setImporGaji(h);say('Pratinjau impor siap: '+h.rows.length+' karyawan, periode '+h.period+'.')}catch(err){gagal(err)}e.target.value='';}}/></label>
+          <button onClick={unduhTemplateGaji}>Unduh template dummy</button>
+          {snapshotGaji&&<button className="danger" onClick={()=>{setSnapshotGaji(null);say('Snapshot impor rincian gaji dihapus dari sesi ini.')}}>Hapus snapshot impor</button>}
+        </div>
+        {imporGaji&&<div className="importPreview">
+          <div className="grid4 statGrid">
+            <div className="stat"><span>Periode terbaca</span><b>{imporGaji.period}</b></div>
+            <div className="stat"><span>Karyawan</span><b>{imporGaji.rows.length}</b></div>
+            <div className="stat"><span>Kolom / header</span><b>{imporGaji.kolom} / baris {imporGaji.headerRow}</b></div>
+            <div className="stat"><span>Total kosong di file</span><b>{imporGaji.totalKosong} sel</b></div>
+          </div>
+          <p className="muted">Komponen tunjangan kosong: {imporGaji.tunjanganKosong} sel · komponen potongan kosong: {imporGaji.potonganKosong} sel · gaji pokok kosong: {imporGaji.gajiPokokKosong} baris.<br/>
+          Total file tidak cocok setelah hitung ulang: {imporGaji.totalTidakCocok} sel · Take Home Pay tidak cocok: {imporGaji.thpTidakCocok} baris · rekening kosong: {imporGaji.bankKosong} baris · pemilik rekening kosong: {imporGaji.holderKosong} baris.</p>
+          <div className="row wrap"><button className="primary" onClick={()=>{setSnapshotGaji({...imporGaji,diimporPada:new Date().toLocaleString('id-ID')});setGajiPeriod(imporGaji.period);setGajiPage(1);setGajiPanel('');say('Snapshot rincian gaji diterapkan untuk periode '+imporGaji.period+' (hanya sesi ini).')}}>Terapkan snapshot</button>
+          <button onClick={()=>setImporGaji(null)}>Batal</button></div>
+        </div>}
+      </div>}
+      <div className="filterRow reportFilters">
+        <label>Periode<input type="month" value={gajiPeriod} onChange={e=>{setGajiPeriod(e.target.value);setGajiPage(1)}}/></label>
+        {!isKaryawan&&<label>Organisasi<select value={gajiDept} onChange={e=>{setGajiDept(e.target.value);setGajiPage(1)}}><option>Semua organisasi</option>{orgs.map(d=><option key={d}>{d}</option>)}</select></label>}
+        {!isKaryawan&&<label className="grow">Cari karyawan<input placeholder="Nama, Employee ID, organisasi, jabatan" value={gajiQ} onChange={e=>{setGajiQ(e.target.value);setGajiPage(1)}}/></label>}
+      </div>
+      <div className="grid4 statGrid reportStats">
+        <div className="stat"><span>Karyawan tampil</span><b>{terfilter.length}</b></div>
+        <div className="stat"><span>Total tunjangan</span><b>{rp(jumlah(r=>r.totalAllowance))}</b></div>
+        <div className="stat"><span>Total potongan</span><b>{rp(jumlah(r=>r.totalDeduction))}</b></div>
+        <div className="stat"><span>Total Take Home Pay</span><b>{rp(jumlah(r=>r.takeHomePay))}</b></div>
+      </div>
+      <div className="tableWrap attendanceWrap"><table className="attendanceTable salaryTable">
+        <thead>
+          <tr><th className="stickyCol oc1" rowSpan={2}>Employee ID</th><th className="stickyCol oc2" rowSpan={2}>Full Name</th>
+            <th rowSpan={2}>Job Position</th><th rowSpan={2}>Organization</th><th rowSpan={2}>Job Level</th>
+            <th rowSpan={2}>Basic Salary</th><th className="groupCol" colSpan={4}>Allowance</th>
+            <th className="totalCol" rowSpan={2}>Total Allowance</th>
+            <th className="groupCol" colSpan={6}>Deduction</th>
+            <th className="totalCol" rowSpan={2}>Total Deduction</th>
+            <th className="totalCol" rowSpan={2}>Take Home Pay</th>
+            <th rowSpan={2}>Bank Account</th><th rowSpan={2}>Bank Account Holder</th></tr>
+          <tr>{SALARY_ALLOWANCE_HEADERS.map(h=><th key={h} className="subCol">{h}</th>)}
+            {SALARY_DEDUCTION_HEADERS.map(h=><th key={h} className="subCol">{h}</th>)}</tr>
+        </thead>
+        <tbody>{tampil.map(r=><tr key={r.employeeId+r.name}>
+          <td className="stickyCol oc1">{r.employeeId}</td><td className="stickyCol oc2"><b>{r.name}</b></td>
+          <td>{r.position}</td><td>{r.organization}</td><td>{r.level}</td>
+          <td className="moneyCell">{rp(r.basicSalary)}</td>
+          {r.allowances.map((v,i)=><td key={'a'+i} className="moneyCell">{rp(v)}</td>)}
+          <td className="totalCell moneyCell">{rp(r.totalAllowance)}</td>
+          {r.deductions.map((v,i)=><td key={'d'+i} className="moneyCell">{rp(v)}</td>)}
+          <td className="totalCell moneyCell">{rp(r.totalDeduction)}</td>
+          <td className="totalCell moneyCell">{rp(r.takeHomePay)}</td>
+          <td>{r.bankAccount||'-'}</td><td>{r.bankHolder||'-'}</td>
+        </tr>)}</tbody></table>
+        {tampil.length===0&&<p className="emptyNote">Tidak ada karyawan pada saringan ini.</p>}
+      </div>
+      <div className="row wrap reportPager"><span className="muted">Menampilkan {tampil.length} dari {terfilter.length} karyawan · geser tabel untuk 21 kolom</span>
+        <span className="spacer"/><button disabled={page<=1} onClick={()=>setGajiPage(page-1)}>Sebelumnya</button><b>Halaman {page} / {pages}</b><button disabled={page>=pages} onClick={()=>setGajiPage(page+1)}>Berikutnya</button></div>
     </section>;
   })();
 
@@ -1272,24 +1434,25 @@ export default function App(){
 
   {view==='payroll'&&<div className="payrollWrap">
     <section className="card reveal payrollHead">
-      <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><b>Proses Penggajian</b>{payrollTab==='laporan'&&<><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>{payrollReport==='lembur'?'Lembur':'Absensi'}</b></>}</div>
+      <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><b>Proses Penggajian</b>{payrollTab==='laporan'&&<><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>{payrollReport==='lembur'?'Lembur':payrollReport==='gaji'?'Rincian Gaji':'Absensi'}</b></>}</div>
       <div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Penggajian Saya':'Proses Penggajian'}</h1>
-      <p className="muted">{isAdmin?'Admin dapat membuka Laporan Absensi dan Lembur untuk input dan pengecekan jam. Nominal gaji, pembayaran lembur, rekening, pajak, dan BPJS tetap terkunci.':isKaryawan?'Slip gaji, laporan absensi, dan laporan lembur dirimu sendiri (ESS).':'Proses penggajian, lalu Laporan → Absensi (60 kolom) atau Lembur (41 kolom).'}</p></div></div>
+      <p className="muted">{isAdmin?'Admin dapat membuka Laporan Absensi dan Lembur untuk input dan pengecekan jam. Rincian Gaji, nominal gaji, pembayaran lembur, rekening, pajak, dan BPJS tetap terkunci.':isKaryawan?'Slip gaji, laporan absensi, lembur, dan rincian gaji dirimu sendiri (ESS).':'Proses penggajian, lalu Laporan → Absensi (60 kolom), Lembur (41 kolom), atau Rincian Gaji (21 kolom).'}</p></div></div>
       <div className="payrollTabs" role="tablist" aria-label="Menu proses penggajian">
         <button role="tab" aria-selected={payrollTab==='proses'} className={payrollTab==='proses'?'on':''} onClick={()=>setPayrollTab('proses')}><Icon n="pay" size={17}/>{isKaryawan?'Slip Gaji':'Proses Penggajian'}</button>
         <button role="tab" aria-selected={payrollTab==='laporan'} className={payrollTab==='laporan'?'on':''} onClick={()=>setPayrollTab('laporan')}><Icon n="report" size={17}/>Laporan</button>
       </div>
       {payrollTab==='laporan'&&<div className="reportMenu" aria-label="Pilihan laporan">
         <button className={payrollReport==='absensi'?'on':''} onClick={()=>setPayrollReport('absensi')}><Icon n="clock" size={18}/><span><b>Absensi</b><small>Attendance Simplify · 60 kolom · ekspor ke Inbox</small></span></button>
-        <button className={payrollReport==='lembur'?'on':''} onClick={()=>setPayrollReport('lembur')}><Icon n="chart" size={18}/><span><b>Lembur</b><small>Overtime Report · 41 kolom · ekspor ke Inbox</small></span><em className="newTag">Baru</em></button>
+        <button className={payrollReport==='lembur'?'on':''} onClick={()=>setPayrollReport('lembur')}><Icon n="chart" size={18}/><span><b>Lembur</b><small>Overtime Report · 41 kolom · ekspor ke Inbox</small></span></button>
+        <button className={payrollReport==='gaji'?'on':''} onClick={()=>setPayrollReport('gaji')}><Icon n="pay" size={18}/><span><b>Rincian Gaji</b><small>{isAdmin?'Salary Detail · 21 kolom · terkunci untuk Admin':isKaryawan?'Salary Detail · 21 kolom · baris sendiri':'Salary Detail · 21 kolom · ekspor ke Inbox'}</small></span><em className="newTag">{isAdmin?'Terkunci':'Baru'}</em></button>
         <button onClick={()=>go('timeoff')}><Icon n="calendar" size={18}/><span><b>Cuti</b><small>Pengajuan, transaksi, dan saldo cuti</small></span></button>
       </div>}
     </section>
-    {payrollTab==='laporan'&&(payrollReport==='lembur'?laporanLembur:laporanAbsensi)}
+    {payrollTab==='laporan'&&(payrollReport==='lembur'?laporanLembur:payrollReport==='gaji'?laporanGaji:laporanAbsensi)}
     {payrollTab==='proses'&&isAdmin&&<section className="card reveal lockCard"><div className="lockIcon"><Icon n="eye" size={30}/></div>
       <h1 className="pageTitle">Gaji & Pajak Khusus Super Admin</h1>
       <p className="muted">Akses Admin sama seperti Super Admin untuk input data — karyawan baru, saldo cuti, absensi, jadwal — <b>kecuali informasi gaji dan pajak</b>. Nominal, potongan, dan PPh tidak ditampilkan untuk akun Admin.</p>
-      <div className="row wrap"><button className="primary" onClick={()=>{setPayrollReport('absensi');setPayrollTab('laporan')}}>Buka Laporan Absensi</button><button onClick={()=>{setPayrollReport('lembur');setPayrollTab('laporan')}}>Buka Laporan Lembur</button><button onClick={()=>go('employees')}>Input data karyawan</button></div></section>}
+      <div className="row wrap"><button className="primary" onClick={()=>{setPayrollReport('absensi');setPayrollTab('laporan')}}>Buka Laporan Absensi</button><button onClick={()=>{setPayrollReport('lembur');setPayrollTab('laporan')}}>Buka Laporan Lembur</button><button onClick={()=>{setPayrollReport('gaji');setPayrollTab('laporan')}}>Rincian Gaji (terkunci)</button><button onClick={()=>go('employees')}>Input data karyawan</button></div></section>}
     {payrollTab==='proses'&&!isAdmin&&(()=>{const rows=server&&payrollApi?payrollApi.map((r:any)=>({id:r.employee_id,name:r.name,hadir:'-',lembur:r.lembur,potongan:r.potongan,pajak:r.pajak,bersih:r.gaji_bersih}))
         :recapRows.filter(r=>!isKaryawan||r.e.id===user.employeeId).slice(0,15).map(r=>{const bruto=4500000+r.lembur*25000-r.alpha*150000;const pajak=Math.round(bruto*0.05);return{id:r.e.id,name:r.e.name,hadir:r.hadir,lembur:r.lembur*25000,potongan:r.alpha*150000,pajak,bersih:bruto-pajak}});
       return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Simulasi dummy — nominal & PPh 21 bukan hitungan resmi.</p></div>

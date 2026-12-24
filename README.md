@@ -69,7 +69,7 @@ npm run build && npm start     # http://localhost:3000
   | Role | Wewenang |
   |---|---|
   | **Super Admin** (`super_admin`) | Tertinggi. Seluruh request karyawan secara default diteruskan ke Super Admin untuk disetujui, kecuali ditetapkan lain pada jalur approval berdasarkan job position. Satu-satunya yang melihat gaji & pajak semua karyawan, mengubah pengaturan perusahaan dan jalur approval. Tetap bisa memutuskan pengajuan jalur jabatan. |
-  | **Admin** (`admin`) | Hampir sama untuk operasional/input data: karyawan baru, saldo cuti, attendance, shift/jadwal, rekap. **Tanpa informasi gaji dan pajak** (`GET /api/payroll` → 403; menu Penggajian tampil hanya untuk Laporan Absensi, nominal terkunci), tanpa keputusan approval, tanpa ubah pengaturan/jalur. |
+  | **Admin** (`admin`) | Hampir sama untuk operasional/input data: karyawan baru, saldo cuti, attendance, shift/jadwal, rekap. **Tanpa informasi gaji dan pajak** (`GET /api/payroll` → 403; menu Penggajian tampil hanya untuk Laporan Absensi/Lembur; Rincian Gaji terkunci), tanpa keputusan approval, tanpa ubah pengaturan/jalur. |
   | **User (Employee)** (`karyawan`) | ESS (Employee Self Service): absensi, pengajuan, rekap, profil, dan slip gaji **dirinya sendiri**. Bila jabatannya ditunjuk jalur approval, ia juga bisa memutuskan pengajuan yang diteruskan ke jabatannya (bukan pengajuannya sendiri). |
 - **Jalur approval berdasarkan job position** (diatur Super Admin di Pengaturan /
   `PUT /api/approval-routes`): bawaan Operator→Pemimpin, Staf→Pemimpin,
@@ -104,7 +104,8 @@ npm run build && npm start     # http://localhost:3000
 
 ## Format semua ekspor Excel
 Semua ekspor `.xlsx` Lockin (karyawan 54 kolom, laporan absensi 60 kolom,
-laporan lembur 41 kolom, cuti, prorata, PTKP, pindah karyawan, penggajian)
+laporan lembur 41 kolom, rincian gaji 21 kolom, cuti, prorata, PTKP,
+pindah karyawan, penggajian)
 memakai tabel rapi yang sama: judul 16pt tebal, subjudul/perusahaan 11pt
 tebal, header navy teks putih tebal rata tengah, isi Calibri 10pt untuk
 laporan lebar / 11pt untuk tabel kecil, baris selang-seling, garis tabel
@@ -173,6 +174,27 @@ Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Lembur**.
   lembur dengan kolom pembayaran dikosongkan dan impor Admin tidak menyimpan
   nominal. Karyawan ESS hanya melihat/mengekspor baris dirinya. Pembayaran
   demo memakai tarif simulasi, bukan hitungan payroll resmi.
+
+## Laporan Rincian Gaji (Salary Detail 21 kolom)
+Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Rincian Gaji**.
+- Format `.xlsx`: perusahaan, `Salary Report MM YYYY`, header bertingkat
+  baris 3–4 (`Allowance` 4 komponen, `Deduction` 6 komponen), data mulai
+  baris 5, baris `GRAND TOTAL`; 5 identitas + Basic Salary + tunjangan +
+  Total Allowance + potongan + Total Deduction + Take Home Pay +
+  Bank Account + Bank Account Holder.
+- Total Allowance, Total Deduction, dan Take Home Pay selalu dihitung
+  ulang dari komponen; total kosong/tidak cocok di file impor dilaporkan
+  sebagai hitungan agregat di pratinjau (tanpa nominal individu).
+- **Ekspor:** pilih periode/saringan → Ekspor ke Inbox → hasil muncul di
+  Inbox kategori Penggajian dengan tombol Unduh. Hasil ekspor gaji tidak
+  disimpan ke localStorage, hanya sesi browser berjalan.
+- **Impor:** hanya Super Admin; pratinjau agregat → Terapkan snapshot.
+  Snapshot hanya di memori sesi (hilang saat keluar/muat ulang), tidak
+  menetap di browser. Jangan impor data asli ke demo publik.
+- **Akses:** Super Admin semua karyawan; karyawan ESS hanya baris dirinya;
+  Admin terkunci penuh — tidak membuka, mengekspor, atau mengimpor
+  rincian gaji. Komponen BPJS/JHT/PPh 21 demo adalah simulasi, bukan
+  hitungan payroll resmi.
 
 ## Sisa celah sebelum pilot (jujur)
 - Jalur PostgreSQL belum diuji di mesin pengembangan ini (tidak ada PostgreSQL/Docker);
