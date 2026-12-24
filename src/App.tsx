@@ -179,6 +179,15 @@ export default function App(){
  useEffect(()=>{try{if(snapshotLembur)localStorage.setItem('lockin-overtimeSnapshot',JSON.stringify(snapshotLembur));else localStorage.removeItem('lockin-overtimeSnapshot')}catch{/* snapshot besar: tetap di memori sesi ini */}},[snapshotLembur]);
  useEffect(()=>{if(token)localStorage.setItem('lockin-token',token);else localStorage.removeItem('lockin-token')},[token]);
  useEffect(()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const t=setInterval(()=>setSlide(s=>(s+1)%2),5000);return ()=>clearInterval(t)},[]);
+ // Ripple halus dari titik kursor/sentuhan untuk navigasi (sidebar, topbar, bottom nav)
+ useEffect(()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+   const h=(e:PointerEvent)=>{const t=(e.target as HTMLElement).closest('.sidebar button,.topbar button,.bottomNav button') as HTMLElement|null;if(!t)return;
+     const r=t.getBoundingClientRect();if(!r.width||!r.height)return;
+     t.style.setProperty('--rx',(((e.clientX-r.left)/r.width)*100)+'%');
+     t.style.setProperty('--ry',(((e.clientY-r.top)/r.height)*100)+'%');
+     t.classList.remove('rippling');void t.offsetWidth;t.classList.add('rippling');
+     window.setTimeout(()=>t.classList.remove('rippling'),620)};
+   document.addEventListener('pointerdown',h);return ()=>document.removeEventListener('pointerdown',h)},[]);
  const say=(m:string)=>{setToast(m);setTimeout(()=>setToast(''),3200)};
  const roleKey=user?.roleKey||'super_admin'; const isSuper=roleKey==='super_admin'; const isAdmin=roleKey==='admin'; const isKaryawan=roleKey==='karyawan'; const bisaInput=isSuper||isAdmin;
  const go=(v:View)=>{setView(v);setDrawer(false);setPop('');window.scrollTo({top:0,behavior:'smooth'})};
