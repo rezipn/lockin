@@ -993,3 +993,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 .card,.banner,.heroCard,.promo{width:100%}
 .tableWrap{width:100%}
 @media(max-width:760px){.main{padding:14px 12px 100px}}
+
+/* ===== Flyout Waktu di luar sidebar: tidak ke-clip overflow/backdrop sidebar ===== */
+.waktuFlyout{position:fixed;left:calc(var(--sideW) + 12px);top:188px;width:238px;max-height:calc(100dvh - 208px);overflow-y:auto;z-index:120}
+.popover,.accountPanel{z-index:120}
+.aksiMenu{z-index:110}
+@media(max-width:760px){
+ .waktuFlyout{left:12px;right:12px;top:calc(var(--topH) + 8px);width:auto;max-height:calc(100dvh - var(--topH) - 24px);z-index:130}
+ .popover,.accountPanel{z-index:130}
+}

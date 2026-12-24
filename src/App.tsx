@@ -190,7 +190,7 @@ export default function App(){
    document.addEventListener('pointerdown',h);return ()=>document.removeEventListener('pointerdown',h)},[]);
  const say=(m:string)=>{setToast(m);setTimeout(()=>setToast(''),3200)};
  const roleKey=user?.roleKey||'super_admin'; const isSuper=roleKey==='super_admin'; const isAdmin=roleKey==='admin'; const isKaryawan=roleKey==='karyawan'; const bisaInput=isSuper||isAdmin;
- const go=(v:View)=>{setView(v);setDrawer(false);setPop('');window.scrollTo({top:0,behavior:'smooth'})};
+ const go=(v:View)=>{setView(v);setDrawer(false);setPop('');setTimeOpen(false);window.scrollTo({top:0,behavior:'smooth'})};
  const gagal=(e:any)=>{const m=e?.message||'Terjadi kesalahan. Coba lagi.';setApiError(m);say(m)};
  const muatServer=async(tk:string)=>{
    const [e,sh,at,rq,st,rc,rt]=await Promise.all([
@@ -1036,14 +1036,6 @@ export default function App(){
     {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}{v==='employees'&&<i><Icon n="chevR" size={15}/></i>}</button>)}
     <div className="waktuWrap">
     <button className={['timeoff','attendance','overtime','calendar','shift','recap','liveness','approval'].includes(view)?'active':''} onClick={()=>setTimeOpen(!timeOpen)} aria-expanded={timeOpen}><span><Icon n="clock" size={19}/></span>Waktu<i><Icon n={timeOpen?'chevD':'chevR'} size={15}/></i></button>
-    {timeOpen&&<div className="waktuFlyout" role="menu" aria-label="Menu Waktu">
-      <small>WAKTU</small>
-      {([['timeoff','Cuti'],['attendance','Absensi'],['overtime','Lembur'],['calendar','Kalender'],['shift','Penjadwal'],['recap','Laporan Waktu']] as [View,string][]).map(([v,label])=>
-        <button key={v} role="menuitem" className={view===v?'on':''} onClick={()=>{go(v);setTimeOpen(false)}}>{label}{v==='recap'&&<em className="newTag">Baru</em>}</button>)}
-      <button role="menuitem" className={view==='approval'?'on':''} onClick={()=>{go('approval');setTimeOpen(false)}}>Persetujuan{(isKaryawan?pendingSaya:pending)>0&&<em className="badge">{isKaryawan?pendingSaya:pending}</em>}</button>
-      <small className="addons">TAMBAHAN</small>
-      <button role="menuitem" className={view==='liveness'?'on':''} onClick={()=>{go('liveness');setTimeOpen(false)}}>Liveness<span className="liveDot"><Icon n="eye" size={14}/></span></button>
-    </div>}
     </div>
     {nav2.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}<i><Icon n="chevR" size={15}/></i></button>)}
     {!isKaryawan&&<><div className="sideSep"/>
@@ -1053,7 +1045,15 @@ export default function App(){
     <button className={view==='settings'?'active':''} onClick={()=>go('settings')}><span><Icon n="gear" size={19}/></span>Pengaturan</button></>}
     <div className="sideFoot"><b>{user.role}</b><br/>{isSuper?'Approval default + gaji/pajak':isAdmin?'Input data · tanpa gaji/pajak':'ESS · data sendiri'}{server?' · '+modeLabel:<> · DEMO LOKAL</>}</div>
   </aside>
-  {drawer&&<div className="scrim" onClick={()=>setDrawer(false)}/>}
+    {timeOpen&&<div className="waktuFlyout" role="menu" aria-label="Menu Waktu">
+      <small>WAKTU</small>
+      {([['timeoff','Cuti'],['attendance','Absensi'],['overtime','Lembur'],['calendar','Kalender'],['shift','Penjadwal'],['recap','Laporan Waktu']] as [View,string][]).map(([v,label])=>
+        <button key={v} role="menuitem" className={view===v?'on':''} onClick={()=>{go(v);setTimeOpen(false)}}>{label}{v==='recap'&&<em className="newTag">Baru</em>}</button>)}
+      <button role="menuitem" className={view==='approval'?'on':''} onClick={()=>{go('approval');setTimeOpen(false)}}>Persetujuan{(isKaryawan?pendingSaya:pending)>0&&<em className="badge">{isKaryawan?pendingSaya:pending}</em>}</button>
+      <small className="addons">TAMBAHAN</small>
+      <button role="menuitem" className={view==='liveness'?'on':''} onClick={()=>{go('liveness');setTimeOpen(false)}}>Liveness<span className="liveDot"><Icon n="eye" size={14}/></span></button>
+    </div>}
+  {drawer&&<div className="scrim" onClick={()=>{setDrawer(false);setTimeOpen(false)}}/>}
 
   <main className="main" key={view}>
   {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}
