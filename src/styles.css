@@ -748,8 +748,7 @@ input,select,textarea{min-width:0}
 .brandJumpwin b{font-size:25px;letter-spacing:-.035em;color:#101828}
 .brandJumpwin span{margin-top:5px;font-size:10.5px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:#667085;white-space:nowrap}
 .brandDivider{width:1px;height:50px;background:#d0d5dd;flex:none}
-.lockinMark{width:50px;height:50px;border-radius:14px;background:linear-gradient(145deg,#2e90fa,#175cd3 55%,#0b2a5b);display:grid;place-items:center;flex:none;box-shadow:0 10px 22px rgba(23,92,211,.25)}
-.lockinMark svg{width:34px;height:34px}
+.lockinLogo{width:64px;height:46px;object-fit:contain;flex:none}
 .brandLockin span{font-size:21px;font-weight:800;color:#667085;letter-spacing:-.04em}
 .brandLockin b{font-size:32px;letter-spacing:-.055em;color:#101828}
 .loginCard h1{font-size:31px;margin:0 0 14px;letter-spacing:-.02em}.loginModeLine{display:flex;align-items:center;gap:9px;margin:0 0 18px}.loginModeLine small{font-weight:800;color:#b54708}
@@ -771,8 +770,8 @@ input,select,textarea{min-width:0}
 .loginDemo>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.loginDemo button{min-height:44px;border-radius:6px}.loginDemo small{color:#667085;line-height:1.45}
 .loginFooter{text-align:center;padding:28px 8px 0;color:#475467;animation-delay:.18s}.loginLegal{line-height:1.9}.loginLegal button{border:0;background:transparent;color:#344054;padding:3px 5px;font-weight:550}.loginLegal span{margin:0 5px}
 .loginLang{display:block;width:230px;margin:20px auto}.loginLang select{height:50px;margin:0;border-radius:5px;background:#fff;text-align:center;font-size:16px}
-.loginFootBrand{display:flex;align-items:center;justify-content:center;gap:9px}.loginFootBrand .lockinMark{width:36px;height:36px;border-radius:10px;box-shadow:none}.loginFootBrand .lockinMark svg{width:25px;height:25px}.loginFootBrand b{font-size:28px;letter-spacing:-.05em;color:#344054}
+.loginFootBrand{display:flex;align-items:center;justify-content:center;gap:9px}.loginFootBrand .lockinLogo{width:46px;height:33px}.loginFootBrand b{font-size:28px;letter-spacing:-.05em;color:#344054}
 .loginFooter p{line-height:1.55;margin:10px 0 0;color:#667085}.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
-@media(max-width:760px){.loginMain{padding:22px 14px 30px}.loginCard{padding:28px 22px 24px}.loginBrand{gap:13px;margin-bottom:26px}.brandJumpwin,.brandLockin{gap:8px}.brandJumpwin img{width:48px;height:42px}.brandJumpwin b{font-size:20px}.brandJumpwin span{font-size:8.5px;letter-spacing:.07em}.brandDivider{height:44px}.lockinMark{width:44px;height:44px;border-radius:12px}.lockinMark svg{width:30px;height:30px}.brandLockin span{font-size:17px}.brandLockin b{font-size:26px}.loginCard h1{font-size:29px}.captchaBox{padding:12px}.captchaCheck{font-size:15px;gap:11px}.loginDemo>div{grid-template-columns:1fr}.loginAlt button{font-size:15px;padding-left:10px;padding-right:10px}}
+@media(max-width:760px){.loginMain{padding:22px 14px 30px}.loginCard{padding:28px 22px 24px}.loginBrand{gap:11px;margin-bottom:26px}.brandJumpwin,.brandLockin{gap:8px}.brandJumpwin img{width:48px;height:42px}.brandJumpwin b{font-size:20px}.brandJumpwin span{font-size:8.5px;letter-spacing:.07em}.brandDivider{height:44px}.lockinLogo{width:48px;height:34px}.brandLockin span{font-size:17px}.brandLockin b{font-size:26px}.loginCard h1{font-size:29px}.captchaBox{padding:12px}.captchaCheck{font-size:15px;gap:11px}.loginDemo>div{grid-template-columns:1fr}.loginAlt button{font-size:15px;padding-left:10px;padding-right:10px}}
 @media(min-width:761px){.loginMain{padding-top:48px}.loginCard{padding:40px 44px 32px}}
 .loginModeLine .modeTag{display:inline-block!important}

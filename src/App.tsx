@@ -300,7 +300,7 @@ export default function App(){
          <div className="loginBrand" aria-label="Jumpwin dan Lockin">
            <div className="brandJumpwin"><img src="logo.svg" alt="Logo Jumpwin"/><div><b>Jumpwin</b><span>Sports Indonesia</span></div></div>
            <span className="brandDivider" aria-hidden="true"/>
-           <div className="brandLockin"><span className="lockinMark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M16 21v-4a8 8 0 0 1 16 0v4" stroke="#fff" strokeWidth="4" strokeLinecap="round"/><rect x="12" y="21" width="24" height="17" rx="4" fill="#fff"/><circle cx="24" cy="28.5" r="2.6" fill="#175cd3"/><path d="M24 30.5v3" stroke="#175cd3" strokeWidth="2.6" strokeLinecap="round"/></svg></span><div><span>lockin</span><b>account</b></div></div>
+           <div className="brandLockin"><img className="lockinLogo" src="lockin-logo.svg" alt="Logo Lockin"/><div><span>lockin</span><b>account</b></div></div>
          </div>
          <h1>{loginMode==='forgot'?(en?'Forgot password':'Lupa kata sandi'):loginMode==='sso'?'SAML SSO':en?'Sign in':'Masuk'}</h1>
          <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?(en?'Checking server…':'Memeriksa server…'):modeLabel}</span>{!server&&<small>DEMO · DATA DUMMY</small>}</p>
@@ -339,7 +339,7 @@ export default function App(){
            <button onClick={()=>setLoginInfo(en?'Lockin Account is the single sign-in for Lockin HRIS and Attendance.':'Akun Lockin adalah akses tunggal untuk Lockin HRIS dan Absensi.')}>{en?'About Lockin Account':'Tentang Akun Lockin'}</button>
          </div>
          <label className="loginLang"><span className="srOnly">{en?'Language':'Bahasa'}</span><select value={loginLang} onChange={e=>setLoginLang(e.target.value as 'id'|'en')}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
-         <div className="loginFootBrand"><span className="lockinMark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M16 21v-4a8 8 0 0 1 16 0v4" stroke="#fff" strokeWidth="4" strokeLinecap="round"/><rect x="12" y="21" width="24" height="17" rx="4" fill="#fff"/><circle cx="24" cy="28.5" r="2.6" fill="#175cd3"/><path d="M24 30.5v3" stroke="#175cd3" strokeWidth="2.6" strokeLinecap="round"/></svg></span><b>lockin</b></div>
+         <div className="loginFootBrand"><img className="lockinLogo" src="lockin-logo.svg" alt="Logo Lockin"/><b>lockin</b></div>
          <p>{en?'One account for Lockin HRIS and Attendance':'Satu akun untuk Lockin HRIS dan Absensi'}<br/>© 2026 PT Jumpwin Sports Indonesia</p>
        </footer>
      </main>
