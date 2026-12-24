@@ -58,6 +58,32 @@ npm run build && npm start     # http://localhost:3000
    lalu masukkan karyawan pilot. Akun login Admin/User dibuat manual di tabel `users` (role `admin`/`karyawan`)
    (kolom `employee_id` diisi id karyawan) — pembuatan akun massal belum ada di UI.
 
+
+## Login HP, captcha, ID/telepon, SSO, lupa kata sandi
+- Tampilan masuk mengikuti pola kartu akun di HP: header **Masuk**, logo Jumpwin +
+  **lockin account**, email/kata sandi + tombol mata, **Saya bukan robot**, tombol
+  Masuk nonaktif sampai lengkap, pemisah “atau”, lalu **ID Karyawan**, **nomor
+  telepon**, **SAML SSO**, dan **Lupa kata sandi**. Footer privasi/ketentuan/
+  tentang akun, pilihan Bahasa Indonesia/English, dan branding Lockin terhubung.
+- Login backend menerima `identifierType: email|employee|phone`. ID karyawan
+  dicocokkan ke `employees.nik`; telepon dinormalisasi (`+62` = `0`) ke
+  `employees.phone`. Bila ID/telepon duplikat, login ditolak agar tidak menebak akun.
+- **Captcha demo jujur:** tanpa konfigurasi, checkbox “Saya bukan robot” hanya
+  **simulasi tampilan**, bukan bukti anti-bot. Produksi: buat widget Cloudflare
+  Turnstile (disarankan) atau Google reCAPTCHA untuk domain Lockin, isi
+  `CAPTCHA_PROVIDER`, `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY`, dan
+  `CAPTCHA_REQUIRED=true` di `.env` VPS. Frontend memuat widget resmi dan
+  mengirim token sekali pakai; **backend** memverifikasi token + secret ke
+  Cloudflare/Google sebelum memeriksa kata sandi. Secret tidak pernah ke browser.
+  Bila `CAPTCHA_REQUIRED=true` tetapi key belum lengkap, login produksi ditolak
+  (fail-closed), bukan diam-diam memakai simulasi.
+- SAML SSO dan email reset tidak dipalsukan: tombol membuka panel dan memanggil
+  backend, tetapi sampai metadata/sertifikat IdP atau SMTP dikonfigurasi,
+  server menjawab belum dikonfigurasi. Lupa kata sandi selalu menjawab generik
+  agar tidak membocorkan akun terdaftar; reset manual lewat Admin HR sampai
+  layanan email + token sekali pakai aktif.
+- Percobaan login/reset dibatasi per IP (login 12/15 menit, reset 5/15 menit).
+
 ## Backup (wajib sebelum data asli)
 - Database: `docker compose exec db pg_dump -U lockin lockin > backup-$(date +%F).sql`
 - Foto selfie: volume `uploads` (`docker compose cp app:/app/uploads ./backup-uploads-$(date +%F)`).
@@ -91,7 +117,7 @@ npm run build && npm start     # http://localhost:3000
   `supervisor` lama → `admin`.
 
 ## API ringkas (semua kecuali health & login wajib `Authorization: Bearer <token>`)
-`GET /api/health` · `POST /api/auth/login` · `GET /api/auth/me` ·
+`GET /api/health` · `GET /api/auth/options` · `POST /api/auth/login` · `POST /api/auth/forgot` · `POST /api/auth/sso/start` · `GET /api/auth/me` ·
 `PUT /api/auth/profile` · `PUT /api/auth/photo` · `POST /api/auth/change-password` ·
 `GET/POST /api/employees` (`?semua=1` Super Admin/Admin: termasuk resign, untuk ekspor) ·
 `PUT/DELETE /api/employees/:id` · `POST /api/employees/import` (massal, maks 5.000 baris) ·

@@ -116,7 +116,7 @@ const demo = {
   users: [
     { id: 1, email: 'superadmin@contoh.id', password: 'demo123', name: 'Super Admin', role: 'super_admin', employee_id: null },
     { id: 2, email: 'admin@contoh.id', password: 'demo123', name: 'Admin HR', role: 'admin', employee_id: null },
-    { id: 3, email: 'karyawan@contoh.id', password: 'demo123', name: 'Andi Pratama', role: 'karyawan', employee_id: 1 },
+    { id: 3, email: 'karyawan@contoh.id', password: 'demo123', name: 'Andi Pratama', role: 'karyawan', employee_id: 1, employee_code: 'EMP-1001', phone: '0812-0000-1001' },
   ],
 };
 demo.employees[9].level = 'Manajer'; // contoh pemohon tanpa jalur jabatan -> approval default Super Admin
@@ -172,6 +172,53 @@ async function bolehMemutuskan(user, r) {
   return !!saya && saya.level === r.approver_position;
 }
 
+
+// ---------- captcha produksi: Turnstile / reCAPTCHA diverifikasi BACKEND ----------
+// Frontend hanya mengirim token sekali pakai. Secret TIDAK pernah dikirim ke browser.
+// Tanpa CAPTCHA_SITE_KEY+CAPTCHA_SECRET_KEY, checkbox hanya simulasi demo dan
+// ditolak di production bila CAPTCHA_REQUIRED=true.
+const CAPTCHA_PROVIDER = ['turnstile','recaptcha'].includes(process.env.CAPTCHA_PROVIDER) ? process.env.CAPTCHA_PROVIDER : 'turnstile';
+const CAPTCHA_SITE_KEY = process.env.CAPTCHA_SITE_KEY || '';
+const CAPTCHA_SECRET_KEY = process.env.CAPTCHA_SECRET_KEY || '';
+const captchaSiap = Boolean(CAPTCHA_SITE_KEY && CAPTCHA_SECRET_KEY);
+const captchaWajib = process.env.CAPTCHA_REQUIRED === 'true' || captchaSiap;
+const normalTelepon = (v) => String(v || '').replace(/\D/g, '').replace(/^62/, '0');
+const percobaanLogin = new Map();
+function batasiPercobaan(req, kunci, maks = 12, jendelaMs = 15 * 60 * 1000) {
+  const id = `${req.ip || 'local'}:${kunci}`; const kini = Date.now();
+  const daftar = (percobaanLogin.get(id) || []).filter((t) => kini - t < jendelaMs);
+  if (daftar.length >= maks) return false;
+  daftar.push(kini); percobaanLogin.set(id, daftar); return true;
+}
+async function verifikasiCaptcha(req, res) {
+  if (!captchaSiap) {
+    if (process.env.NODE_ENV === 'production' && captchaWajib) {
+      res.status(503).json({ error: 'Captcha produksi belum dikonfigurasi di server. Hubungi IT.' }); return false;
+    }
+    if (req.body?.captchaSimulation !== true) {
+      res.status(400).json({ error: 'Centang “Saya bukan robot” dulu.' }); return false;
+    }
+    return true; // simulasi demo saja, bukan bukti keamanan
+  }
+  const token = typeof req.body?.captchaToken === 'string' ? req.body.captchaToken : '';
+  if (!token) { res.status(400).json({ error: 'Verifikasi “Saya bukan robot” wajib diselesaikan.' }); return false; }
+  const url = CAPTCHA_PROVIDER === 'turnstile'
+    ? 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+    : 'https://www.google.com/recaptcha/api/siteverify';
+  try {
+    const body = new URLSearchParams({ secret: CAPTCHA_SECRET_KEY, response: token });
+    if (req.ip) body.set('remoteip', req.ip);
+    const r = await fetch(url, { method: 'POST', body, signal: AbortSignal.timeout(8000) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || j?.success !== true) {
+      res.status(400).json({ error: 'Verifikasi captcha gagal atau kedaluwarsa. Coba lagi.' }); return false;
+    }
+    return true;
+  } catch {
+    res.status(502).json({ error: 'Server captcha tidak terjangkau. Coba lagi sebentar.' }); return false;
+  }
+}
+
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' })); // selfie terkompres ~80-120KB
@@ -183,21 +230,61 @@ app.get('/api/health', bungkus(async (_req, res) => {
 }));
 
 // ---------- masuk ----------
+app.get('/api/auth/options', (_req, res) => {
+  res.json({
+    captcha: { provider: CAPTCHA_PROVIDER, siteKey: captchaSiap ? CAPTCHA_SITE_KEY : '', required: captchaWajib, simulation: !captchaSiap },
+    ssoConfigured: Boolean(process.env.SAML_IDP_METADATA_URL && process.env.SAML_ENTITY_ID && process.env.SAML_ACS_URL),
+    passwordResetEmailConfigured: Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM),
+  });
+});
 app.post('/api/auth/login', bungkus(async (req, res) => {
-  const email = teks(req.body?.email, 160).toLowerCase();
+  if (!batasiPercobaan(req, 'login')) return res.status(429).json({ error: 'Terlalu banyak percobaan masuk. Tunggu 15 menit lalu coba lagi.' });
+  if (!(await verifikasiCaptcha(req, res))) return;
+  const type = ['email','employee','phone'].includes(req.body?.identifierType) ? req.body.identifierType : 'email';
+  const identifier = teks(req.body?.identifier || req.body?.email, 160);
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  if (!email || !password) return res.status(400).json({ error: 'Email dan kata sandi wajib diisi.' });
+  if (!identifier || !password) return res.status(400).json({ error: 'Identitas dan kata sandi wajib diisi.' });
   let u = null;
   if (!pool) {
-    const d = demo.users.find((x) => x.email === email && x.password === password);
-    if (d) u = d;
+    const cocok = demo.users.filter((x) => type === 'email'
+      ? x.email === identifier.toLowerCase()
+      : type === 'employee'
+        ? String(x.employee_code || '').toUpperCase() === identifier.toUpperCase()
+        : normalTelepon(x.phone) === normalTelepon(identifier));
+    if (cocok.length === 1 && cocok[0].password === password) u = cocok[0];
   } else {
-    const { rows } = await pool.query('SELECT * FROM users WHERE lower(email)=$1', [email]);
-    if (rows[0] && verifyPw(password, rows[0].password_hash)) u = rows[0];
+    const nilai = type === 'email' ? identifier.toLowerCase() : type === 'employee' ? identifier.toUpperCase() : normalTelepon(identifier);
+    const kondisi = type === 'email' ? 'lower(u.email)=$1'
+      : type === 'employee' ? 'upper(e.nik)=$1'
+      : "regexp_replace(regexp_replace(coalesce(e.phone,''),'[^0-9]','','g'),'^62','0')=$1";
+    const { rows } = await pool.query(
+      `SELECT u.* FROM users u LEFT JOIN employees e ON e.id=u.employee_id WHERE ${kondisi} LIMIT 2`, [nilai]);
+    // Nomor telepon/ID harus unik; bila duplikat, jangan tebak akun mana.
+    if (rows.length === 1 && verifyPw(password, rows[0].password_hash)) u = rows[0];
   }
-  if (!u) return res.status(401).json({ error: 'Email atau kata sandi salah.' });
+  if (!u) return res.status(401).json({ error: 'Identitas atau kata sandi salah.' });
   const user = { id: u.id, name: u.name, role: u.role, email: u.email, employee_id: u.employee_id ?? null, photo: u.photo || null, password_changed_at: u.password_changed_at || null };
   res.json({ token: sign({ ...user, exp: Date.now() + 864e5 }), user });
+}));
+app.post('/api/auth/forgot', bungkus(async (req, res) => {
+  if (!batasiPercobaan(req, 'forgot', 5)) return res.status(429).json({ error: 'Terlalu banyak permintaan reset. Tunggu 15 menit lalu coba lagi.' });
+  if (!(await verifikasiCaptcha(req, res))) return;
+  const identifier = teks(req.body?.identifier, 160);
+  if (!identifier) return res.status(400).json({ error: 'Isi email, ID karyawan, atau nomor telepon dulu.' });
+  // Jawaban selalu generik agar tidak membocorkan akun mana yang terdaftar.
+  // Pengiriman tautan sekali pakai baru aktif setelah SMTP + tabel token reset
+  // dikonfigurasi; sampai saat itu jangan berpura-pura email terkirim.
+  const emailSiap = Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM);
+  res.json({ ok: true, message: emailSiap
+    ? 'Jika akun ditemukan, petunjuk reset akan dikirim ke email terdaftar.'
+    : 'Jika akun ditemukan, hubungi Admin HR untuk reset kata sandi. Layanan email reset belum dikonfigurasi di server ini.' });
+}));
+app.post('/api/auth/sso/start', bungkus(async (req, res) => {
+  const domain = teks(req.body?.domain, 160);
+  if (!domain) return res.status(400).json({ error: 'Isi email kerja atau domain perusahaan dulu.' });
+  const siap = Boolean(process.env.SAML_IDP_METADATA_URL && process.env.SAML_ENTITY_ID && process.env.SAML_ACS_URL);
+  if (!siap) return res.status(501).json({ error: 'SAML SSO belum dikonfigurasi. IT perlu metadata Identity Provider, sertifikat, Entity ID, dan ACS URL perusahaan.' });
+  return res.status(501).json({ error: 'Konfigurasi SAML terdeteksi, tetapi konektor Identity Provider belum diaktifkan. Hubungi IT untuk uji metadata dan sertifikat.' });
 }));
 
 // ---------- pengaturan akun (foto profil, nama, ganti kata sandi) ----------

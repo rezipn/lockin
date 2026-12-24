@@ -44,7 +44,7 @@ const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
 const NAMES=['Andi Pratama','Budi Santoso','Citra Lestari','Dewi Anggraini','Eko Wijaya','Fitri Rahmawati','Galih Permana','Hana Kusuma','Irfan Hakim','Joko Susilo','Kartika Sari','Lukman Nulhakim','Maya Putri','Nanda Rizki','Oktavia Rini','Putra Mahesa','Rina Amelia','Sigit Prasetyo','Tania Dewi','Umar Faruq','Vina Melati','Wahyu Hidayat','Yuni Astuti','Zaki Ramadhan'];
-const seedEmp:Emp[]=NAMES.map((name,i)=>({id:i+1,nik:'EMP-'+String(1001+i),name,dept:DEPTS[i%DEPTS.length],level:i===9?'Manajer':i%9===0?'Pemimpin':i%5===0?'Staf':'Operator',status:i%7===0?'Kontrak':i%4===0?'Percobaan':'Tetap',gender:i%3===0?'Laki-laki':'Perempuan',shift:['Pagi','Siang','Malam'][i%3],join:`202${2+(i%3)}-0${1+(i%9)}-15`,leaveBalance:12-(i%5)}));
+const seedEmp:Emp[]=NAMES.map((name,i)=>({id:i+1,nik:'EMP-'+String(1001+i),name,dept:DEPTS[i%DEPTS.length],level:i===9?'Manajer':i%9===0?'Pemimpin':i%5===0?'Staf':'Operator',status:i%7===0?'Kontrak':i%4===0?'Percobaan':'Tetap',gender:i%3===0?'Laki-laki':'Perempuan',shift:['Pagi','Siang','Malam'][i%3],join:`202${2+(i%3)}-0${1+(i%9)}-15`,leaveBalance:12-(i%5),email:['superadmin@contoh.id','admin@contoh.id','karyawan@contoh.id'][i]||`karyawan${i+1}@contoh.id`,phone:'0812-0000-'+String(1001+i)}));
 const seedShift:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
 const today=()=>new Date().toISOString().slice(0,10);
 const seedAtt:Att[]=seedEmp.slice(0,18).map((e,i)=>({id:i+1,empId:e.id,date:today(),type:'Masuk',time:`0${6+(i%2)}:${String(42+i).padStart(2,'0')}`,lat:-6.9667,lng:110.4167,dist:40+i*7,status:i>14?'Telat':'Tepat waktu',note:'GPS + selfie'}));
@@ -126,7 +126,7 @@ export default function App(){
  const [token,setToken]=useState(()=>localStorage.getItem('lockin-token')||'');
  const [apiError,setApiError]=useState('');
  const [recapApi,setRecapApi]=useState<any[]|null>(null);
- const [loginEmail,setLoginEmail]=useState('superadmin@contoh.id');
+ const [loginEmail,setLoginEmail]=useState(''); const [loginMode,setLoginMode]=useState<'email'|'employee'|'phone'|'sso'|'forgot'>('email'); const [loginId,setLoginId]=useState(''); const [loginPhone,setLoginPhone]=useState(''); const [loginSso,setLoginSso]=useState(''); const [showPw,setShowPw]=useState(false); const [captchaOk,setCaptchaOk]=useState(false); const [captchaToken,setCaptchaToken]=useState(''); const [captchaCfg,setCaptchaCfg]=useState<any>(null); const [loginLang,setLoginLang]=useState<'id'|'en'>('id'); const [loginInfo,setLoginInfo]=useState(''); const [loginBusy,setLoginBusy]=useState(false); const captchaRef=useRef<HTMLDivElement>(null);
  const [rute,setRute]=useState<any>(()=>load('rute',RUTE_AWAL));
  const [profileTab,setProfileTab]=useState(()=>new URLSearchParams(location.search).get('tab')||'umum'); const [umumTab,setUmumTab]=useState(()=>new URLSearchParams(location.search).get('sub')||'pribadi'); const [waktuTab,setWaktuTab]=useState('cuti'); const [profilEmpId,setProfilEmpId]=useState(1);
  const [transfers,setTransfers]=useState<any[]>(()=>load('transfers',[]));
@@ -160,7 +160,7 @@ export default function App(){
  // Snapshot rincian gaji SENGAJA hanya di memori sesi (tidak localStorage):
  // nominal gaji + nomor rekening tidak boleh menetap di browser demo.
  const [snapshotGaji,setSnapshotGaji]=useState<any>(null);
- const [loginPw,setLoginPw]=useState('demo123');
+ const [loginPw,setLoginPw]=useState('');
  const server=mode==='server';
  const modeLabel=server?(dbMode==='postgresql-ok'?'Terhubung VPS':'Terhubung server demo'):'Demo lokal';
  const videoRef=useRef<HTMLVideoElement>(null); const streamRef=useRef<MediaStream|null>(null);
@@ -205,7 +205,7 @@ export default function App(){
      const r=await fetch('/api/health',{signal:ctl.signal});clearTimeout(t);
      const j=await r.json().catch(()=>null);
      if(!r.ok||j?.status!=='ok')throw new Error('bukan backend');
-     if(!hidup)return; setDbMode(j.database||''); setMode('server');
+     if(!hidup)return; setDbMode(j.database||''); setMode('server'); try{const o=await fetch('/api/auth/options').then(r=>r.json()); if(hidup)setCaptchaCfg(o)}catch{}
      const tk=localStorage.getItem('lockin-token')||'';
      if(tk){ try{await muatServer(tk)}catch(e:any){ if(hidup){setToken('');setUser(null);setApiError('Sesi berakhir atau server bermasalah: '+(e?.message||''))} } }
      else if(hidup) setUser(null);
@@ -213,14 +213,60 @@ export default function App(){
    return ()=>{hidup=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
+
+ useEffect(()=>{ const c=captchaCfg?.captcha; if(user||!c?.siteKey||!captchaRef.current)return; const w=window as any; let id:any;
+   const render=()=>{ if(!captchaRef.current)return; captchaRef.current.innerHTML='';
+     if(c.provider==='turnstile'&&w.turnstile)id=w.turnstile.render(captchaRef.current,{sitekey:c.siteKey,callback:(t:string)=>{setCaptchaToken(t);setCaptchaOk(true)},'expired-callback':()=>{setCaptchaToken('');setCaptchaOk(false)},'error-callback':()=>{setCaptchaToken('');setCaptchaOk(false)}});
+     else if(c.provider==='recaptcha'&&w.grecaptcha?.render)id=w.grecaptcha.render(captchaRef.current,{sitekey:c.siteKey,callback:(t:string)=>{setCaptchaToken(t);setCaptchaOk(true)},'expired-callback':()=>{setCaptchaToken('');setCaptchaOk(false)}}); };
+   const src=c.provider==='turnstile'?'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit':'https://www.google.com/recaptcha/api.js?render=explicit';
+   let sc=document.querySelector(`script[src="${src}"]`) as HTMLScriptElement|null;
+   if(!sc){sc=document.createElement('script');sc.src=src;sc.async=true;sc.defer=true;document.head.appendChild(sc)}
+   sc.addEventListener('load',render); render();
+   return ()=>{sc?.removeEventListener('load',render); try{if(id!=null&&w.turnstile)w.turnstile.remove(id)}catch{}};
+ },[captchaCfg,user,loginMode]);
  const masuk=async()=>{
-   if(!server){const rk=loginEmail.startsWith('admin@')?'admin':loginEmail.startsWith('karyawan@')?'karyawan':'super_admin';setUser({name:rk==='admin'?'Admin HR':rk==='karyawan'?'Andi Pratama':'Super Admin',role:ROLE_LABEL[rk],roleKey:rk,email:loginEmail,employeeId:rk==='karyawan'?1:undefined});return}
+   const identifier=loginMode==='employee'?loginId.trim():loginMode==='phone'?loginPhone.trim():loginEmail.trim();
+   if(!identifier||!loginPw){setApiError(loginLang==='id'?'Isi identitas dan kata sandi dulu.':'Enter your identifier and password.');return}
+   if(!captchaOk){setApiError(loginLang==='id'?'Centang “Saya bukan robot” dulu.':'Complete the “I’m not a robot” check first.');return}
+   setLoginBusy(true);setApiError('');setLoginInfo('');
    try{
-     const j=await api('/api/auth/login','',{method:'POST',body:JSON.stringify({email:loginEmail,password:loginPw})});
+     if(!server){
+       // Demo lokal: hanya akun contoh. Captcha di sini SIMULASI tampilan, bukan verifikasi keamanan.
+       const norm=(v:string)=>v.replace(/\D/g,'').replace(/^62/,'0');
+       let rk='';
+       if(loginMode==='email')rk=identifier.toLowerCase()==='admin@contoh.id'?'admin':identifier.toLowerCase()==='karyawan@contoh.id'?'karyawan':identifier.toLowerCase()==='superadmin@contoh.id'?'super_admin':'';
+       else if(loginMode==='employee')rk=identifier.toUpperCase()==='EMP-1001'?'karyawan':'';
+       else if(loginMode==='phone')rk=norm(identifier)==='081200001001'?'karyawan':'';
+       if(!rk||loginPw!=='demo123')throw new Error('Identitas atau kata sandi demo salah. Gunakan tombol akses demo di bawah bila ragu.');
+       setUser({name:rk==='admin'?'Admin HR':rk==='karyawan'?'Andi Pratama':'Super Admin',role:ROLE_LABEL[rk],roleKey:rk,email:rk==='admin'?'admin@contoh.id':rk==='karyawan'?'karyawan@contoh.id':'superadmin@contoh.id',employeeId:rk==='karyawan'?1:undefined});
+       return;
+     }
+     const j=await api('/api/auth/login','',{method:'POST',body:JSON.stringify({identifierType:loginMode,identifier,email:loginEmail,password:loginPw,captchaToken,captchaSimulation:!captchaCfg?.captcha?.siteKey&&captchaOk})});
      setToken(j.token);
      setUser({name:j.user.name,role:ROLE_LABEL[j.user.role]||j.user.role,roleKey:j.user.role,email:j.user.email,employeeId:j.user.employee_id,photo:j.user.photo||'',passwordChangedAt:j.user.password_changed_at||''});
      await muatServer(j.token); say('Berhasil masuk. Data dimuat dari server.');
-   }catch(e){gagal(e)}
+   }catch(e){gagal(e);setCaptchaOk(false);setCaptchaToken('')}finally{setLoginBusy(false)}
+ };
+ const lupaSandi=async()=>{
+   const identifier=(loginEmail||loginId||loginPhone).trim();
+   if(!identifier){setApiError('Isi email, ID karyawan, atau nomor telepon dulu.');return}
+   if(!captchaOk){setApiError('Centang “Saya bukan robot” dulu.');return}
+   setLoginBusy(true);setApiError('');
+   try{
+     if(!server){setLoginInfo('SIMULASI DEMO: tautan reset tidak dikirim. Di produksi, server mengirim tautan sekali pakai ke email terdaftar setelah layanan email dikonfigurasi; bila belum, hubungi Admin HR.');return}
+     const j=await api('/api/auth/forgot','',{method:'POST',body:JSON.stringify({identifier,captchaToken,captchaSimulation:!captchaCfg?.captcha?.siteKey&&captchaOk})});
+     setLoginInfo(j.message||'Jika akun ditemukan, petunjuk reset akan dikirim ke email terdaftar.');
+   }catch(e){gagal(e)}finally{setLoginBusy(false)}
+ };
+ const mulaiSso=async()=>{
+   const domain=loginSso.trim();
+   if(!domain){setApiError('Isi email kerja atau domain perusahaan dulu.');return}
+   setLoginBusy(true);setApiError('');setLoginInfo('');
+   try{
+     if(!server){setLoginInfo('SIMULASI DEMO: SAML SSO belum terhubung ke Identity Provider. Produksi membutuhkan metadata IdP, sertifikat, Entity ID, dan ACS URL dari IT perusahaan.');return}
+     const j=await api('/api/auth/sso/start','',{method:'POST',body:JSON.stringify({domain})});
+     if(j.redirectUrl)location.href=j.redirectUrl; else setLoginInfo(j.message||'SSO belum dikonfigurasi.');
+   }catch(e){gagal(e)}finally{setLoginBusy(false)}
  };
  const keluar=()=>{setToken('');setUser(null);setRecapApi(null);setPayrollApi(null)};
  const kompresFoto=(f:File,ukuran:number,cb:(d:string)=>void)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=ukuran;c.height=ukuran;const sisi=Math.min(img.width,img.height);c.getContext('2d')?.drawImage(img,(img.width-sisi)/2,(img.height-sisi)/2,sisi,sisi,0,0,ukuran,ukuran);cb(c.toDataURL('image/jpeg',0.82))};img.src=URL.createObjectURL(f)};
@@ -236,21 +282,67 @@ export default function App(){
  const present=new Set(atts.filter(a=>a.date===today()&&a.type==='Masuk').map(a=>a.empId)).size;
  const late=atts.filter(a=>a.date===today()&&a.status==='Telat').length;
 
- if(!user) return <div className="login"><div className="loginCard reveal">
-   <div className="brand"><img className="logo" src="logo.svg" alt="Logo Lockin"/><div><b>Lockin</b><small>HRIS & Absensi</small></div></div>
-   <h1>Selamat datang</h1><p>Masuk sesuai aksesmu: <b>Super Admin</b> (approval & gaji/pajak), <b>Admin</b> (input data, tanpa gaji/pajak), atau <b>User (Employee)</b> lewat ESS.</p>
-   <p><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?'Memeriksa server…':modeLabel}</span></p>
-   {apiError&&<div className="banner error">{apiError}</div>}
-   <label>Email<input value={loginEmail} onChange={e=>setLoginEmail(e.target.value)}/></label>
-   <label>Kata sandi<input type="password" value={loginPw} onChange={e=>setLoginPw(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/></label>
-   <button className="primary big" onClick={masuk}>Masuk</button>
-   {!server&&<div className="demoRow">
-     <button onClick={()=>setUser({name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',email:'superadmin@contoh.id'})}>Demo Super Admin</button>
-     <button onClick={()=>setUser({name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',email:'admin@contoh.id'})}>Demo Admin</button>
-     <button onClick={()=>setUser({name:'Andi Pratama',role:ROLE_LABEL.karyawan,roleKey:'karyawan',employeeId:1,email:'karyawan@contoh.id'})}>Demo Karyawan (ESS)</button>
-   </div>}
-   <small className="muted">{server?'Data bersama dari server — semua HP melihat data yang sama.':'DEMO LOKAL · DATA DUMMY di browser ini saja — deploy VPS untuk data bersama.'}</small>
- </div></div>;
+ if(!user){
+   const en=loginLang==='en';
+   const identifier=loginMode==='employee'?loginId:loginMode==='phone'?loginPhone:loginEmail;
+   const canSubmit=!!identifier.trim()&&!!loginPw&&captchaOk&&!loginBusy;
+   const canForgot=!!(loginEmail||loginId||loginPhone).trim()&&captchaOk&&!loginBusy;
+   const captchaReal=!!captchaCfg?.captcha?.siteKey;
+   const captchaBox=<div className="captchaBox">
+     {captchaReal?<div ref={captchaRef} className="captchaWidget" aria-label={captchaCfg.captcha.provider==='turnstile'?'Cloudflare Turnstile':'Google reCAPTCHA'}/>
+     :<><label className="captchaCheck"><input type="checkbox" checked={captchaOk} onChange={e=>{setCaptchaOk(e.target.checked);setCaptchaToken('')}}/><span>{en?'I’m not a robot':'Saya bukan robot'}</span></label>
+       <div className="captchaMark"><Icon n="check" size={25}/><b>Lockin Verify</b><small>{en?'Demo simulation':'Simulasi demo'}</small></div></>}
+   </div>;
+   const passwordField=<label className="loginField"><span>{en?'Password':'Kata sandi'}</span><span className="pwWrap"><input type={showPw?'text':'password'} autoComplete="current-password" value={loginPw} onChange={e=>setLoginPw(e.target.value)} onKeyDown={e=>e.key==='Enter'&&canSubmit&&masuk()}/><button type="button" aria-label={showPw?(en?'Hide password':'Sembunyikan kata sandi'):(en?'Show password':'Tampilkan kata sandi')} onClick={()=>setShowPw(!showPw)}><Icon n="eye" size={21}/></button></span></label>;
+   return <div className="loginPage">
+     <header className="loginTop">{en?'Sign In':'Masuk'}</header>
+     <main className="loginMain">
+       <section className="loginCard reveal" aria-label={en?'Lockin sign in':'Masuk Lockin'}>
+         <div className="loginBrand"><img src="logo.svg" alt="Logo Jumpwin"/><div><span>lockin</span><b>account</b></div></div>
+         <h1>{loginMode==='forgot'?(en?'Forgot password':'Lupa kata sandi'):loginMode==='sso'?'SAML SSO':en?'Sign in':'Masuk'}</h1>
+         <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?(en?'Checking server…':'Memeriksa server…'):modeLabel}</span>{!server&&<small>DEMO · DATA DUMMY</small>}</p>
+         {apiError&&<div className="banner error" role="alert">{apiError}</div>}
+         {loginInfo&&<div className="banner info" role="status">{loginInfo}</div>}
+         {loginMode==='email'&&<label className="loginField"><span>Email</span><input type="email" autoComplete="username" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} onKeyDown={e=>e.key==='Enter'&&canSubmit&&masuk()}/></label>}
+         {loginMode==='employee'&&<label className="loginField"><span>{en?'Employee ID':'ID Karyawan'}</span><input autoComplete="username" placeholder="EMP-1001" value={loginId} onChange={e=>setLoginId(e.target.value)} onKeyDown={e=>e.key==='Enter'&&canSubmit&&masuk()}/></label>}
+         {loginMode==='phone'&&<label className="loginField"><span>{en?'Phone number':'Nomor telepon'}</span><input type="tel" inputMode="tel" autoComplete="tel" placeholder="0812-0000-1001" value={loginPhone} onChange={e=>setLoginPhone(e.target.value)} onKeyDown={e=>e.key==='Enter'&&canSubmit&&masuk()}/></label>}
+         {loginMode==='sso'&&<><label className="loginField"><span>{en?'Work email or company domain':'Email kerja atau domain perusahaan'}</span><input value={loginSso} onChange={e=>setLoginSso(e.target.value)} placeholder="nama@perusahaan.id" onKeyDown={e=>e.key==='Enter'&&mulaiSso()}/></label>
+           <p className="loginHint">{en?'You will be redirected to your company Identity Provider after SAML is configured.':'Kamu akan diarahkan ke Identity Provider perusahaan setelah SAML dikonfigurasi.'}</p>
+           <button className="loginSubmit" disabled={!loginSso.trim()||loginBusy} onClick={mulaiSso}>{loginBusy?(en?'Checking…':'Memeriksa…'):(en?'Continue with SAML SSO':'Lanjut dengan SAML SSO')}</button></>}
+         {loginMode==='forgot'&&<><label className="loginField"><span>{en?'Email, Employee ID, or phone':'Email, ID karyawan, atau nomor telepon'}</span><input value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} onKeyDown={e=>e.key==='Enter'&&canForgot&&lupaSandi()}/></label>
+           {captchaBox}
+           <button className="loginSubmit" disabled={!canForgot} onClick={lupaSandi}>{loginBusy?(en?'Sending…':'Mengirim…'):(en?'Send reset instructions':'Kirim petunjuk reset')}</button></>}
+         {(loginMode==='email'||loginMode==='employee'||loginMode==='phone')&&<>{passwordField}{captchaBox}
+           {!captchaReal&&<p className="captchaNote">{en?'Simulation only — not a security verification. Production uses Turnstile/reCAPTCHA verified by the backend.':'Simulasi tampilan saja — bukan verifikasi keamanan. Produksi memakai Turnstile/reCAPTCHA yang diverifikasi backend.'}</p>}
+           <button className="loginSubmit" disabled={!canSubmit} onClick={masuk}>{loginBusy?(en?'Signing in…':'Masuk…'):(en?'Sign in':'Masuk')}</button></>}
+         <div className="loginDivider"><span>{en?'or':'atau'}</span></div>
+         <div className="loginAlt">
+           {loginMode!=='employee'&&<button onClick={()=>{setLoginMode('employee');setApiError('');setLoginInfo('')}}>{en?'Sign in with Employee ID':'Masuk dengan ID Karyawan'}</button>}
+           {loginMode!=='phone'&&<button onClick={()=>{setLoginMode('phone');setApiError('');setLoginInfo('')}}>{en?'Sign in with phone number':'Masuk dengan nomor telepon'}</button>}
+           {loginMode!=='sso'&&<button onClick={()=>{setLoginMode('sso');setApiError('');setLoginInfo('')}}>{en?'Sign in with SAML SSO':'Masuk dengan SAML SSO'}</button>}
+           {loginMode!=='email'&&<button onClick={()=>{setLoginMode('email');setApiError('');setLoginInfo('')}}>{en?'Sign in with email':'Masuk dengan email'}</button>}
+         </div>
+         <button className="loginForgot" onClick={()=>{setLoginMode('forgot');setApiError('');setLoginInfo('')}}>{en?'Forgot password':'Lupa kata sandi'}</button>
+         {!server&&<div className="loginDemo"><span>{en?'Demo access':'Akses demo'}</span><div>
+           <button onClick={()=>setUser({name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',email:'superadmin@contoh.id'})}>Super Admin</button>
+           <button onClick={()=>setUser({name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',email:'admin@contoh.id'})}>Admin</button>
+           <button onClick={()=>setUser({name:'Andi Pratama',role:ROLE_LABEL.karyawan,roleKey:'karyawan',employeeId:1,email:'karyawan@contoh.id'})}>Karyawan ESS</button>
+         </div><small>{en?'Manual demo login: karyawan@contoh.id / EMP-1001 / 0812-0000-1001, password demo123.':'Login demo manual: karyawan@contoh.id / EMP-1001 / 0812-0000-1001, kata sandi demo123.'}</small></div>}
+       </section>
+       <footer className="loginFooter reveal">
+         <div className="loginLegal">
+           <button onClick={()=>setLoginInfo(en?'Privacy: Lockin processes employee data only for HRIS and attendance under company authorization.':'Privasi: Lockin memproses data karyawan hanya untuk HRIS dan absensi atas izin perusahaan.')}>{en?'Privacy policy':'Kebijakan privasi'}</button><span>•</span>
+           <button onClick={()=>setLoginInfo(en?'Terms: use only your own account and keep your password private.':'Ketentuan: gunakan akunmu sendiri dan jaga kata sandi tetap rahasia.')}>{en?'Terms of use':'Ketentuan penggunaan'}</button><br/>
+           <button onClick={()=>setLoginInfo(en?'Lockin Account is the single sign-in for Lockin HRIS and Attendance.':'Akun Lockin adalah akses tunggal untuk Lockin HRIS dan Absensi.')}>{en?'About Lockin Account':'Tentang Akun Lockin'}</button>
+         </div>
+         <label className="loginLang"><span className="srOnly">{en?'Language':'Bahasa'}</span><select value={loginLang} onChange={e=>setLoginLang(e.target.value as 'id'|'en')}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
+         <div className="loginFootBrand"><img src="logo.svg" alt=""/><b>lockin</b></div>
+         <p>{en?'One account for Lockin HRIS and Attendance':'Satu akun untuk Lockin HRIS dan Absensi'}<br/>© 2026 PT Jumpwin Sports Indonesia</p>
+       </footer>
+     </main>
+     {toast&&<div className="toast">{toast}</div>}
+   </div>;
+ }
 
  const nav:[View,string,string][]=isKaryawan
    ?[['home','home','Beranda ESS'],['profile','user','Profil Saya'],['payroll','pay','Slip Gaji Saya']]
