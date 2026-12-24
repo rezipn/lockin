@@ -294,6 +294,11 @@ export default function App(){
        <div className="captchaMark"><Icon n="check" size={25}/><b>Lockin Verify</b><small>{en?'Demo simulation':'Simulasi demo'}</small></div></>}
    </div>;
    const passwordField=<label className="loginField"><span>{en?'Password':'Kata sandi'}</span><span className="pwWrap"><input type={showPw?'text':'password'} autoComplete="current-password" value={loginPw} onChange={e=>setLoginPw(e.target.value)} onKeyDown={e=>e.key==='Enter'&&canSubmit&&masuk()}/><button type="button" aria-label={showPw?(en?'Hide password':'Sembunyikan kata sandi'):(en?'Show password':'Tampilkan kata sandi')} onClick={()=>setShowPw(!showPw)}><Icon n="eye" size={21}/></button></span></label>;
+   const loginStatusCards=[
+     {title:en?'GPS + selfie attendance':'Absensi GPS + selfie',detail:en?'Ready for today':'Siap untuk hari ini',state:en?'Active':'Aktif'},
+     {title:en?'Approval workflow':'Alur persetujuan',detail:en?'Leave, overtime & corrections':'Cuti, lembur & koreksi',state:en?'Done':'Selesai'},
+     {title:en?'Payroll reports':'Laporan penggajian',detail:en?'Attendance, overtime & salary detail':'Absensi, lembur & rincian gaji',state:en?'Ready':'Siap'}
+   ];
    return <div className="loginPage">
      <main className="loginMain">
       <div className="loginShell">
@@ -337,9 +342,11 @@ export default function App(){
          <div className="loginVisualCopy"><h2>{en?'Manage attendance, people & payroll':'Kelola absensi, karyawan & penggajian'}</h2><p>{en?'One secure workspace for attendance, approvals, employee data, and payroll reports.':'Satu ruang kerja aman untuk absensi, persetujuan, data karyawan, dan laporan penggajian.'}</p></div>
          <div className="loginGridFloor"/><div className="loginLogoTile"><img src="lockin-logo.svg" alt=""/></div>
          <div className="loginStatusStack">
-           <div><span className="statusDot"/><p><b>{en?'GPS + selfie attendance':'Absensi GPS + selfie'}</b><small>{en?'Ready for today':'Siap untuk hari ini'}</small></p><em>{en?'Active':'Aktif'}</em></div>
-           <div><span className="statusDot"/><p><b>{en?'Approval workflow':'Alur persetujuan'}</b><small>{en?'Leave, overtime & corrections':'Cuti, lembur & koreksi'}</small></p><em>{en?'Done':'Selesai'}</em></div>
-           <div><span className="statusDot"/><p><b>{en?'Payroll reports':'Laporan penggajian'}</b><small>{en?'Attendance, overtime & salary detail':'Absensi, lembur & rincian gaji'}</small></p><em>{en?'Ready':'Siap'}</em></div>
+           <div className="loginStatusTrack">
+             {[0,1].map(copy=><div className="loginStatusGroup" key={copy} aria-hidden={copy===1||undefined}>
+               {loginStatusCards.map(card=><div className="loginStatusCard" key={card.title}><span className="statusDot"/><p><b>{card.title}</b><small>{card.detail}</small></p><em>{card.state}</em></div>)}
+             </div>)}
+           </div>
          </div>
        </aside>
       </div>

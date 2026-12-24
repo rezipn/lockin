@@ -789,12 +789,17 @@ input,select,textarea{min-width:0}
 .loginVisualCopy{position:relative;z-index:3;max-width:390px;animation:rise .8s .15s ease both}.loginVisualCopy h2{font-size:clamp(28px,3vw,42px);line-height:1.08;letter-spacing:-.045em;margin:0 0 14px;color:#101828}.loginVisualCopy p{color:#475467;line-height:1.6;margin:0;max-width:360px}
 .loginGridFloor{position:absolute;z-index:1;left:-18%;right:-18%;top:25%;height:58%;background:linear-gradient(rgba(255,255,255,.75) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.75) 1px,transparent 1px);background-size:72px 72px;transform:perspective(700px) rotateX(58deg) rotateZ(-18deg);transform-origin:center;opacity:.72;mask-image:linear-gradient(180deg,transparent,#000 28%,#000 78%,transparent);animation:loginGrid 9s linear infinite}
 .loginLogoTile{position:absolute;z-index:2;right:11%;top:24%;width:150px;height:150px;border-radius:34px;background:linear-gradient(145deg,#2196f3,#0d47a1);display:grid;place-items:center;box-shadow:24px 34px 45px rgba(13,71,161,.35),inset 0 2px 0 #ffffff80;transform:rotateX(54deg) rotateZ(-38deg);animation:loginTile 5s ease-in-out infinite}.loginLogoTile img{width:72px;height:94px;object-fit:contain;filter:brightness(0) invert(1);transform:rotateZ(38deg) rotateX(-18deg)}
-.loginStatusStack{position:absolute;z-index:3;left:34px;right:34px;bottom:34px;display:grid;gap:10px}.loginStatusStack>div{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid #ffffff55;border-radius:13px;background:#ffffff2b;backdrop-filter:blur(14px);color:#fff;box-shadow:0 12px 30px rgba(13,71,161,.16);animation:rise .8s ease both}.loginStatusStack>div:nth-child(2){animation-delay:.18s}.loginStatusStack>div:nth-child(3){animation-delay:.36s}.loginStatusStack p{margin:0;flex:1;display:grid}.loginStatusStack b{font-size:14px}.loginStatusStack small{opacity:.78;margin-top:2px}.loginStatusStack em{font-style:normal;font-size:12px;font-weight:750}.statusDot{width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 6px #ffffff2e;animation:loginPulse 2s infinite}
+.loginStatusStack{position:absolute;z-index:3;left:34px;right:34px;bottom:26px;height:206px;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 34px,#000 calc(100% - 34px),transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 34px,#000 calc(100% - 34px),transparent 100%)}
+.loginStatusTrack{display:grid;gap:10px;will-change:transform;animation:loginStatusScroll 9s linear infinite}
+.loginStatusGroup{display:grid;gap:10px}
+.loginStatusCard{display:flex;align-items:center;gap:12px;min-height:62px;padding:11px 14px;border:1px solid #ffffff55;border-radius:13px;background:#ffffff2b;backdrop-filter:blur(14px);color:#fff;box-shadow:0 12px 30px rgba(13,71,161,.16)}
+.loginStatusStack p{margin:0;flex:1;display:grid}.loginStatusStack b{font-size:14px}.loginStatusStack small{opacity:.78;margin-top:2px}.loginStatusStack em{font-style:normal;font-size:12px;font-weight:750}.statusDot{width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#fff;box-shadow:0 0 0 6px #ffffff2e;animation:loginPulse 2s infinite}
 .loginFooter{position:absolute;left:56px;bottom:18px;padding:0;text-align:left;display:flex;align-items:center;gap:18px;font-size:12px}.loginLegal{line-height:1.5}.loginLegal br{display:none}.loginLang{width:auto;margin:0}.loginLang select{height:36px;border:0;background:transparent;font-size:13px}.loginFootBrand,.loginFooter p{display:none}
 @keyframes loginFloat{50%{transform:translateY(-6px) rotate(-2deg)}}
 @keyframes loginTile{50%{transform:rotateX(54deg) rotateZ(-38deg) translateZ(22px) translateY(-12px)}}
 @keyframes loginGrid{to{background-position:72px 72px,72px 72px}}
 @keyframes loginPulse{50%{box-shadow:0 0 0 11px #ffffff14}}
+@keyframes loginStatusScroll{from{transform:translateY(-36px)}to{transform:translateY(calc(-50% - 41px))}}
 @media(max-width:900px){.loginShell{grid-template-columns:1fr}.loginVisual{display:none}.loginCard{padding-inline:clamp(28px,8vw,72px)}}
 @media(max-width:760px){
  .loginPage{background:linear-gradient(180deg,#dfe8ff 0,#f5f7ff 34%,#fff 72%)}
@@ -807,12 +812,12 @@ input,select,textarea{min-width:0}
  .loginDemo>div{grid-template-columns:repeat(3,1fr)}.loginDemo button{padding:8px 4px;font-size:13px}
  .loginFooter{position:static;display:block;text-align:center;padding:8px 22px 30px}.loginLegal{line-height:1.9}.loginLegal br{display:block}.loginLang{width:230px;margin:16px auto}.loginLang select{height:48px;border:1px solid #d0d5dd;background:#fff}.loginFootBrand{display:flex}.loginFooter p{display:block}
 }
-@media(prefers-reduced-motion:reduce){.loginAppIcon,.loginLogoTile,.loginGridFloor,.statusDot{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.loginAppIcon,.loginLogoTile,.loginGridFloor,.statusDot,.loginStatusTrack{animation:none!important}.loginStatusStack{height:auto;overflow:visible;-webkit-mask-image:none;mask-image:none}.loginStatusGroup[aria-hidden="true"]{display:none}}
 @media(min-width:761px){
  .loginCard{justify-content:flex-start;padding-top:72px;padding-bottom:76px}
  .loginHero{margin:0 0 14px}.loginAppIcon{width:50px;height:50px;border-radius:15px;margin-bottom:12px}.loginAppIcon img{width:26px;height:34px}.loginHero h1{font-size:28px}
  .loginModeLine{margin-bottom:12px}.loginField{margin-bottom:10px}.loginField input{height:44px}.captchaBox{min-height:58px;margin-bottom:8px}.captchaNote{margin-bottom:9px}
  .loginSubmit{height:46px}.loginDivider{margin:13px 0}.loginAlt{gap:8px}.loginAlt button{min-height:42px}.loginForgot{margin-top:8px;padding:7px 14px}
  .loginDemo{margin-top:10px;padding-top:11px;gap:7px}.loginDemo button{min-height:38px}
- .loginVisualCopy h2{font-size:38px}.loginLogoTile{top:22%;width:138px;height:138px}.loginStatusStack{bottom:26px}.loginStatusStack>div{padding:11px 14px}
+ .loginVisualCopy h2{font-size:38px}.loginLogoTile{top:22%;width:138px;height:138px}.loginStatusStack{bottom:26px}.loginStatusCard{padding:11px 14px}
 }
