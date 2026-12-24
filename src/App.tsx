@@ -296,11 +296,14 @@ export default function App(){
    const passwordField=<label className="loginField"><span>{en?'Password':'Kata sandi'}</span><span className="pwWrap"><input type={showPw?'text':'password'} autoComplete="current-password" value={loginPw} onChange={e=>setLoginPw(e.target.value)} onKeyDown={e=>e.key==='Enter'&&canSubmit&&masuk()}/><button type="button" aria-label={showPw?(en?'Hide password':'Sembunyikan kata sandi'):(en?'Show password':'Tampilkan kata sandi')} onClick={()=>setShowPw(!showPw)}><Icon n="eye" size={21}/></button></span></label>;
    return <div className="loginPage">
      <main className="loginMain">
+      <div className="loginShell">
        <section className="loginCard reveal" aria-label={en?'Lockin sign in':'Masuk Lockin'}>
          <div className="loginBrand" aria-label="Lockin">
            <div className="brandLockin"><img className="lockinLogo" src="lockin-logo.svg" alt="Logo Lockin"/><div><span>lockin</span><b>account</b></div></div>
          </div>
-         <h1>{loginMode==='forgot'?(en?'Forgot password':'Lupa kata sandi'):loginMode==='sso'?'SAML SSO':en?'Sign in':'Masuk'}</h1>
+         <div className="loginHero"><div className="loginAppIcon"><img src="lockin-logo.svg" alt="Logo Lockin"/></div>
+         <h1>{loginMode==='forgot'?(en?'Forgot password':'Lupa kata sandi'):loginMode==='sso'?'SAML SSO':en?'Welcome back!':'Selamat datang kembali!'}</h1>
+         <p>{en?'Sign in to Lockin HRIS and Attendance':'Masuk ke Lockin HRIS dan Absensi'}</p></div>
          <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?(en?'Checking server…':'Memeriksa server…'):modeLabel}</span>{!server&&<small>DEMO · DATA DUMMY</small>}</p>
          {apiError&&<div className="banner error" role="alert">{apiError}</div>}
          {loginInfo&&<div className="banner info" role="status">{loginInfo}</div>}
@@ -330,6 +333,16 @@ export default function App(){
            <button onClick={()=>setUser({name:'Andi Pratama',role:ROLE_LABEL.karyawan,roleKey:'karyawan',employeeId:1,email:'karyawan@contoh.id'})}>Karyawan ESS</button>
          </div><small>{en?'Manual demo login: karyawan@contoh.id / EMP-1001 / 0812-0000-1001, password demo123.':'Login demo manual: karyawan@contoh.id / EMP-1001 / 0812-0000-1001, kata sandi demo123.'}</small></div>}
        </section>
+       <aside className="loginVisual" aria-hidden="true">
+         <div className="loginVisualCopy"><h2>{en?'Manage attendance, people & payroll':'Kelola absensi, karyawan & penggajian'}</h2><p>{en?'One secure workspace for attendance, approvals, employee data, and payroll reports.':'Satu ruang kerja aman untuk absensi, persetujuan, data karyawan, dan laporan penggajian.'}</p></div>
+         <div className="loginGridFloor"/><div className="loginLogoTile"><img src="lockin-logo.svg" alt=""/></div>
+         <div className="loginStatusStack">
+           <div><span className="statusDot"/><p><b>{en?'GPS + selfie attendance':'Absensi GPS + selfie'}</b><small>{en?'Ready for today':'Siap untuk hari ini'}</small></p><em>{en?'Active':'Aktif'}</em></div>
+           <div><span className="statusDot"/><p><b>{en?'Approval workflow':'Alur persetujuan'}</b><small>{en?'Leave, overtime & corrections':'Cuti, lembur & koreksi'}</small></p><em>{en?'Done':'Selesai'}</em></div>
+           <div><span className="statusDot"/><p><b>{en?'Payroll reports':'Laporan penggajian'}</b><small>{en?'Attendance, overtime & salary detail':'Absensi, lembur & rincian gaji'}</small></p><em>{en?'Ready':'Siap'}</em></div>
+         </div>
+       </aside>
+      </div>
        <footer className="loginFooter reveal">
          <div className="loginLegal">
            <button onClick={()=>setLoginInfo(en?'Privacy: Lockin processes employee data only for HRIS and attendance under company authorization.':'Privasi: Lockin memproses data karyawan hanya untuk HRIS dan absensi atas izin perusahaan.')}>{en?'Privacy policy':'Kebijakan privasi'}</button><span>•</span>
