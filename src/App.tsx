@@ -129,6 +129,13 @@ export default function App(){
  const [loginEmail,setLoginEmail]=useState(''); const [loginMode,setLoginMode]=useState<'email'|'employee'|'phone'|'sso'|'forgot'>('email'); const [loginId,setLoginId]=useState(''); const [loginPhone,setLoginPhone]=useState(''); const [loginSso,setLoginSso]=useState(''); const [showPw,setShowPw]=useState(false); const [captchaOk,setCaptchaOk]=useState(false); const [captchaToken,setCaptchaToken]=useState(''); const [captchaCfg,setCaptchaCfg]=useState<any>(null); const [loginLang,setLoginLang]=useState<'id'|'en'>('id'); const [loginInfo,setLoginInfo]=useState(''); const [loginBusy,setLoginBusy]=useState(false); const captchaRef=useRef<HTMLDivElement>(null);
  const [rute,setRute]=useState<any>(()=>load('rute',RUTE_AWAL));
  const [profileTab,setProfileTab]=useState(()=>new URLSearchParams(location.search).get('tab')||'umum'); const [umumTab,setUmumTab]=useState(()=>new URLSearchParams(location.search).get('sub')||'pribadi'); const [waktuTab,setWaktuTab]=useState('cuti'); const [profilEmpId,setProfilEmpId]=useState(1);
+ const [profAttMonth,setProfAttMonth]=useState(()=>today().slice(0,7)); const [profAttStatus,setProfAttStatus]=useState<string[]>([]); const [profAttStatusOpen,setProfAttStatusOpen]=useState(false); const [profAttSel,setProfAttSel]=useState<string[]>([]); const [profAttDetail,setProfAttDetail]=useState<any>(null); const [profAttAction,setProfAttAction]=useState(''); const [profAttRows,setProfAttRows]=useState(10); const [profAttPage,setProfAttPage]=useState(1); const [profAttShowMore,setProfAttShowMore]=useState(false);
+ const [profOtMonth,setProfOtMonth]=useState(()=>today().slice(0,7)); const [profOtStatus,setProfOtStatus]=useState('Semua status');
+ const [profShiftMonth,setProfShiftMonth]=useState(()=>today().slice(0,7)); const [profShiftStatus,setProfShiftStatus]=useState('Semua status');
+ const [profFileTab,setProfFileTab]=useState('karyawan'); const [profFileCat,setProfFileCat]=useState('Semua kategori'); const [profFileQ,setProfFileQ]=useState(''); const [profFiles,setProfFiles]=useState<any[]>(()=>load('profileFiles',[]));
+ const [profAssetCat,setProfAssetCat]=useState('Semua kategori aset'); const [profAssetQ,setProfAssetQ]=useState(''); const [profAssets,setProfAssets]=useState<any[]>(()=>load('profileAssets',[])); const [profAssetForm,setProfAssetForm]=useState(false);
+ const [profHistQ,setProfHistQ]=useState('');
+ const profilPertama=useRef(true);
  const [transfers,setTransfers]=useState<any[]>(()=>load('transfers',[]));
  const [saldoTab,setSaldoTab]=useState('ringkasan'); const [txAksi,setTxAksi]=useState(0); const [txQ,setTxQ]=useState(''); const [logJenis,setLogJenis]=useState('Semua jenis');
  const seedTx=[{id:1,empId:1,policy:'Cuti Tahunan',type:'Penetapan',amount:12,start:'2026-01-01',end:'2026-12-31',note:'Saldo awal tahun (dummy)',created:'2026-01-02'},
@@ -179,6 +186,8 @@ export default function App(){
  useEffect(()=>{try{if(snapshotLembur)localStorage.setItem('lockin-overtimeSnapshot',JSON.stringify(snapshotLembur));else localStorage.removeItem('lockin-overtimeSnapshot')}catch{/* snapshot besar: tetap di memori sesi ini */}},[snapshotLembur]);
  useEffect(()=>{if(token)localStorage.setItem('lockin-token',token);else localStorage.removeItem('lockin-token')},[token]);
  useEffect(()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const t=setInterval(()=>setSlide(s=>(s+1)%2),5000);return ()=>clearInterval(t)},[]);
+ useEffect(()=>{if(view!=='profile')return;if(profilPertama.current){profilPertama.current=false;return}
+   if(window.innerWidth>900)return;const t=setTimeout(()=>document.querySelector('.profileMain')?.scrollIntoView({behavior:'smooth',block:'start'}),80);return ()=>clearTimeout(t)},[view,profileTab,umumTab,waktuTab]);
  // Ripple halus dari titik kursor/sentuhan untuk navigasi (sidebar, topbar, bottom nav)
  useEffect(()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
    const h=(e:PointerEvent)=>{const t=(e.target as HTMLElement).closest('.sidebar button,.topbar button,.bottomNav button') as HTMLElement|null;if(!t)return;
@@ -1429,6 +1438,35 @@ export default function App(){
     const shiftOrang=shifts.find(x=>x.name===orang?.shift);
     const resignOrang=!!orang?.resignDate||orang?.status==='Resign';
     const keUmum=(sub:string)=>{setProfileTab('umum');setUmumTab(sub)};
+    const fmtTgl=(iso:string)=>iso?new Date(iso+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):'-';
+    const shiftProfil:any={'Pagi':['PRODUKSI SHIFT 1','07:00 - 16:00'],'Siang':['PRODUKSI SHIFT 2','15:00 - 23:00'],'Malam':['PRODUKSI SHIFT 3','23:00 - 07:00'],'Kantor':['KANTOR','08:00 - 17:00']};
+    const [shiftNama,shiftJam]=shiftProfil[orang?.shift||'Pagi']||[String(orang?.shift||'-').toUpperCase(),shiftOrang?shiftOrang.start+' - '+shiftOrang.end:'-'];
+    const tanggalBulan=(bulan:string,hari:number)=>{const [y,m]=bulan.split('-').map(Number);const maks=new Date(y,m,0).getDate();return `${bulan}-${String(Math.min(hari,maks)).padStart(2,'0')}`};
+    const attDummy=(profAttMonth<=today().slice(0,7)?[
+      {id:'dummy-att-23',requestDate:tanggalBulan(profAttMonth,23),attDate:tanggalBulan(profAttMonth,23),clock:'Clock masuk: 06:55',status:'Disetujui',attachment:false,reason:'Absensi dummy',approver:'Pemimpin Contoh (dummy)',approvedAt:tanggalBulan(profAttMonth,23)+' 08:10'},
+      {id:'dummy-att-17',requestDate:tanggalBulan(profAttMonth,17),attDate:tanggalBulan(profAttMonth,17),clock:'Clock masuk: 06:48',status:'Disetujui',attachment:true,reason:'Kendala koneksi (contoh dummy)',approver:'Pemimpin Contoh (dummy)',approvedAt:tanggalBulan(profAttMonth,17)+' 08:49'}]
+      .filter(r=>r.attDate<=today()):[]);
+    const attRowsAll=[
+      ...attOrang.map(a=>({id:'att-'+a.id,requestDate:a.date,attDate:a.date,clock:(a.type==='Masuk'?'Clock masuk':'Clock pulang')+': '+a.time,status:a.status==='Di luar radius'?'Menunggu':'Disetujui',attachment:true,reason:a.note||'GPS + selfie (dummy)',approver:'Pemimpin Contoh (dummy)',approvedAt:a.date+' '+a.time,selfie:a.selfie})),
+      ...reqOrang.filter(r=>r.kind==='Koreksi Absensi').map(r=>({id:'req-'+r.id,requestDate:r.date,attDate:r.date,clock:'Clock masuk: 06:55',status:r.status,attachment:true,reason:r.reason,approver:labelApprover(r),approvedAt:r.date+' 08:10'})),
+      ...attDummy]
+      .filter((r,i,arr)=>arr.findIndex(x=>x.attDate===r.attDate&&x.clock===r.clock)===i)
+      .sort((a,b)=>b.attDate.localeCompare(a.attDate));
+    const attRows=attRowsAll.filter(r=>r.requestDate.startsWith(profAttMonth)&&(!profAttStatus.length||profAttStatus.includes(r.status)));
+    const attTotalPages=Math.max(1,Math.ceil(attRows.length/profAttRows));
+    const attPageRows=attRows.slice((Math.min(profAttPage,attTotalPages)-1)*profAttRows,Math.min(profAttPage,attTotalPages)*profAttRows);
+    const lemburRows=lemburReq.filter(r=>r.date.startsWith(profOtMonth)&&(profOtStatus==='Semua status'||r.status===profOtStatus));
+    const shiftRows=reqOrang.filter(r=>r.kind==='Ganti Shift'&&r.date.startsWith(profShiftMonth)&&(profShiftStatus==='Semua status'||r.status===profShiftStatus));
+    const berkasPerusahaan=[{id:'company-1',empId:0,name:'Peraturan perusahaan (contoh dummy).pdf',cat:'Kebijakan',by:'HR Contoh',tab:'perusahaan'}];
+    const berkasRows=(profFileTab==='perusahaan'?berkasPerusahaan:profFiles.filter((f:any)=>f.empId===orang?.id))
+      .filter((f:any)=>(profFileCat==='Semua kategori'||f.cat===profFileCat)&&(f.name+f.cat+f.by).toLowerCase().includes(profFileQ.toLowerCase()));
+    const asetRows=profAssets.filter((a:any)=>a.empId===orang?.id&&(profAssetCat==='Semua kategori aset'||a.cat===profAssetCat)&&(a.name+a.cat+a.number).toLowerCase().includes(profAssetQ.toLowerCase()));
+    const penyesuaianRows=[{id:'202612001',type:'Tunjangan Posisi',effective:'2026-10-01',end:'-',amount:0}]
+      .filter(r=>(r.id+r.type).toLowerCase().includes(profHistQ.toLowerCase()));
+    const pindahRows=transfers.filter((t:any)=>t.empId===orang?.id)
+      .filter((t:any)=>(t.tanggal+t.keDept+t.keLevel+t.keShift+(t.alasan||'')).toLowerCase().includes(profHistQ.toLowerCase()));
+    const folderKosong=(judul:string,teks:string)=><div className="emptyFolder profEmpty"><svg viewBox="0 0 200 150" aria-hidden="true"><defs><linearGradient id="folderGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#35a7e8"/><stop offset="1" stopColor="#087fc4"/></linearGradient></defs><path d="M22 34a10 10 0 0 1 10-10h48l14 16h74a10 10 0 0 1 10 10v12H22z" fill="#1593d1"/><rect x="38" y="42" width="124" height="54" rx="7" fill="#eef6fb"/><path d="M12 62h176l-11 68a12 12 0 0 1-12 10H35a12 12 0 0 1-12-10z" fill="url(#folderGrad)"/></svg><b>{judul}</b><p className="muted">{teks}</p></div>;
+
     return <section className="card reveal profileCard"><div className="profileLayout">
     <aside className="profileSide">
       <div className="profileWho">
@@ -1475,15 +1513,30 @@ export default function App(){
       {(umumTab==='pendidikan'||umumTab==='tambahan')&&<InfoTambahanProfil orang={orang} mode={umumTab} say={say}/>}
 
     </div>}
-    {profileTab==='penggajian'&&<div className="profileBody"><h2 className="waktuTitle">Penggajian</h2>
+    {profileTab==='penggajian'&&<div className="profileBody payrollProfile">
       {isAdmin?<div className="banner warn lockBanner"><b>Info penggajian terkunci untuk Admin.</b><br/>Gaji, rekening, pajak, dan BPJS hanya untuk Super Admin (dan karyawan itu sendiri lewat ESS). Admin tetap bisa input data karyawan, saldo cuti, absensi, dan jadwal.</div>
       :<InfoPenggajian orang={orang} isKaryawan={isKaryawan} say={say} go={go}/>}
     </div>}
-    {profileTab==='riwayat'&&<div className="profileBody"><h2 className="waktuTitle">{{penyesuaian:'Penyesuaian',pindah:'Pindah',npp:'NPP',teguran:'Teguran'}[umumTab]||'Riwayat'}</h2><p className="muted">Riwayat {({penyesuaian:'penyesuaian data',pindah:'perpindahan karyawan',npp:'NPP',teguran:'teguran'} as any)[umumTab]||'pengajuan'} karyawan ini · data dummy.</p>
-      {reqOrang.length===0?<p className="emptyNote">Belum ada riwayat pengajuan.</p>
-      :<div className="tableWrap"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Alasan</th><th>Diteruskan ke</th><th>Status</th></tr></thead><tbody>
-      {reqOrang.map(r=><tr key={r.id}><td>{r.date}</td><td>{r.kind}</td><td>{r.reason}</td><td>{labelApprover(r)}</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td></tr>)}
-      </tbody></table></div>}</div>}
+    {profileTab==='riwayat'&&<div className="profileBody profPage">
+      <div className="profHead"><h2 className="waktuTitle">{umumTab==='pindah'?'Riwayat pindah':umumTab==='npp'?'NPP':umumTab==='teguran'?'Teguran':'Riwayat penyesuaian'}</h2>
+      <button className="profGuide" onClick={()=>say('Panduan riwayat profil (demo dummy).')}><Icon n="help" size={17}/>Panduan</button></div>
+      <div className="profCard">
+      <div className="profToolbar end"><label className="profSearch"><Icon n="search" size={17}/><input value={profHistQ} onChange={e=>setProfHistQ(e.target.value)} placeholder={umumTab==='pindah'?'Cari riwayat pindah':'Cari…'}/></label></div>
+      {umumTab==='penyesuaian'&&<>
+        <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>ID transaksi <span>↕</span></th><th>Jenis <span>↕</span></th><th>Tanggal efektif <span>↕</span></th><th>Tanggal akhir <span>↕</span></th><th>Jumlah <span>↕</span></th></tr></thead><tbody>
+        {penyesuaianRows.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.type}</td><td>{fmtTgl(r.effective)}</td><td>{r.end}</td><td>Rp{r.amount.toLocaleString('id-ID')}</td></tr>)}
+        </tbody></table></div>
+        {penyesuaianRows.length===0?folderKosong('Belum ada data','Riwayat penyesuaian akan tampil di sini.')
+        :<div className="pagerRow profPager"><span>Baris per halaman <select><option>10</option><option>25</option></select></span><span>Menampilkan 1 - {penyesuaianRows.length} dari {penyesuaianRows.length}</span><span className="profPageNav"><input className="pageInput" defaultValue="1"/> dari 1 halaman <button disabled aria-label="Halaman sebelumnya">‹</button><button disabled aria-label="Halaman berikutnya">›</button></span></div>}
+      </>}
+      {umumTab==='pindah'&&<>
+        <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Tanggal efektif <span>↕</span></th><th>Jenis pindah <span>↕</span></th><th>Item pindah</th><th>Dari</th><th>Ke</th><th>Catatan <span>↕</span></th></tr></thead><tbody>
+        {pindahRows.map((t:any,i:number)=><tr key={t.id||i}><td>{fmtTgl(t.tanggal)}</td><td>Organisasi / jabatan / shift</td><td>{orang?.name}</td><td>{t.dariDept} · {t.dariLevel} · {t.dariShift}</td><td>{t.keDept} · {t.keLevel} · {t.keShift}</td><td>{t.alasan||'-'}</td></tr>)}
+        </tbody></table></div>
+        {pindahRows.length===0&&folderKosong('Belum ada data','Data riwayat pindah akan tampil di sini.')}
+      </>}
+      {(umumTab==='npp'||umumTab==='teguran')&&folderKosong(umumTab==='npp'?'Belum ada NPP':'Belum ada teguran',(umumTab==='npp'?'Data NPP':'Data teguran')+' karyawan ini akan tampil di sini (dummy).')}
+      </div></div>}
     {profileTab==='keuangan'&&<div className="profileBody">
       <h2 className="waktuTitle">{umumTab==='pinjaman'?'Pinjaman':'Penggantian biaya'}</h2>
       <p className="muted">{umumTab==='pinjaman'?'Pinjaman karyawan ini · data dummy, nominal simulasi.':'Klaim penggantian biaya karyawan ini · data dummy.'}</p>
@@ -1493,18 +1546,42 @@ export default function App(){
         :[['Klaim diajukan','0'],['Klaim disetujui','0'],['Total diganti','Rp0 (dummy)'],['Status','Tidak ada klaim berjalan']])
         .map(([k,v])=><div className="detailRow" key={k}><span>{k}</span><b>{v}</b></div>)}</div></div>
       <div className="row wrap"><button className="primary" onClick={()=>say((umumTab==='pinjaman'?'Pengajuan pinjaman':'Pengajuan penggantian biaya')+' dicatat sebagai demo dummy.')}>{umumTab==='pinjaman'?'Ajukan pinjaman':'Ajukan penggantian biaya'}</button></div></div>}
-    {profileTab==='lainnya'&&<div className="profileBody">
-      <h2 className="waktuTitle">{umumTab==='aset'?'Aset':'Berkas'}</h2>
-      <p className="muted">{umumTab==='aset'?'Aset perusahaan yang dipinjam karyawan ini · data dummy.':'Dokumen karyawan ini · data dummy, jangan unggah dokumen asli ke demo.'}</p>
-      <div className="detailSection"><div className="detailSide"><h3>{umumTab==='aset'?'Daftar aset':'Daftar berkas'}</h3></div>
-      <div className="detailList">{(umumTab==='aset'
-        ?[['Laptop / komputer','-'],['Seragam','2 set (contoh)'],['Kartu akses','Aktif (contoh)']]
-        :[['KTP','Belum diunggah (demo)'],['Kontrak kerja','Belum diunggah (demo)'],['Dokumen pendukung','Belum diunggah (demo)']])
-        .map(([k,v])=><div className="detailRow" key={k}><span>{k}</span><b>{v}</b></div>)}</div></div>
-      <div className="row wrap">
-      <button onClick={()=>{setUmumTab('berkas')}}>Berkas</button>
-      <button onClick={()=>{setUmumTab('aset')}}>Aset</button>
-      <button onClick={()=>go('account')}>Pengaturan akun</button></div></div>}
+    {profileTab==='lainnya'&&<div className="profileBody profPage">
+      {umumTab==='berkas'&&<>
+        <div className="profHead"><h2 className="waktuTitle">Berkas</h2>
+        <label className="primary fileBtn profAdd"><Icon n="plus" size={17}/>Tambah berkas<input type="file" hidden onChange={e=>{const f=e.target.files?.[0];if(!f||!orang)return;const item={id:Date.now(),empId:orang.id,name:f.name,cat:'Dokumen karyawan',by:user.name};const next=[item,...profFiles];setProfFiles(next);localStorage.setItem('lockin-profileFiles',JSON.stringify(next));say('Nama berkas dicatat sebagai dummy lokal. Isi file tidak diunggah ke demo.');e.target.value=''}}/></label></div>
+        <div className="profTabs"><button className={profFileTab==='karyawan'?'on':''} onClick={()=>setProfFileTab('karyawan')}>Berkas karyawan</button><button className={profFileTab==='perusahaan'?'on':''} onClick={()=>setProfFileTab('perusahaan')}>Berkas perusahaan</button></div>
+        <div className="profCard">
+          <div className="profToolbar"><select className="profSelect" value={profFileCat} onChange={e=>setProfFileCat(e.target.value)} aria-label="Kategori berkas"><option>Semua kategori</option><option>Dokumen karyawan</option><option>Kebijakan</option><option>Kontrak</option><option>Lainnya</option></select>
+          <label className="profSearch"><Icon n="search" size={17}/><input value={profFileQ} onChange={e=>setProfFileQ(e.target.value)} placeholder="Cari…"/></label></div>
+          <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Nama berkas <span>↕</span></th><th>Kategori <span>↕</span></th><th>Ditambahkan oleh</th><th></th></tr></thead><tbody>
+          {berkasRows.map((f:any)=><tr key={f.id}><td>{f.name}</td><td>{f.cat}</td><td>{f.by}</td><td>{profFileTab==='karyawan'&&<button className="small danger" onClick={()=>{if(!confirm('Hapus catatan berkas dummy ini?'))return;const next=profFiles.filter((x:any)=>x.id!==f.id);setProfFiles(next);localStorage.setItem('lockin-profileFiles',JSON.stringify(next))}}>Hapus</button>}</td></tr>)}
+          </tbody></table></div>
+          {berkasRows.length===0&&folderKosong(profFileTab==='perusahaan'?'Belum ada berkas perusahaan':'Belum ada berkas karyawan',profFileTab==='perusahaan'?'Berkas perusahaan akan tampil di sini.':'Berkas yang ditambahkan ke profil ini akan tampil di sini.')}
+        </div>
+      </>}
+      {umumTab==='aset'&&<>
+        <div className="profHead"><h2 className="waktuTitle">Aset</h2><div className="row wrap">
+          <button onClick={()=>say('Bantuan aset: tetapkan aset perusahaan ke karyawan, lalu catat tanggal kembali (demo).')}>Bantuan <Icon n="chevD" size={15}/></button>
+          <button className="primary" onClick={()=>setProfAssetForm(!profAssetForm)}>Tetapkan aset</button></div></div>
+        {profAssetForm&&<form className="profCard profAssetForm" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const item={id:Date.now(),empId:orang?.id||0,name:String(f.get('name')),cat:String(f.get('cat')),number:String(f.get('number')),assigned:String(f.get('assigned')),returned:String(f.get('returned')||'-')};const next=[item,...profAssets];setProfAssets(next);localStorage.setItem('lockin-profileAssets',JSON.stringify(next));setProfAssetForm(false);say('Aset dummy ditetapkan ke '+(orang?.name||'karyawan')+'.')}}>
+          <label>Nama aset<input name="name" required placeholder="Laptop contoh"/></label>
+          <label>Kategori<select name="cat"><option>Perangkat</option><option>Seragam</option><option>Kartu akses</option><option>Lainnya</option></select></label>
+          <label>Nomor aset<input name="number" required placeholder="AST-0001 (dummy)"/></label>
+          <label>Tanggal ditetapkan<input name="assigned" type="date" defaultValue={today()} required/></label>
+          <label>Tanggal kembali<input name="returned" type="date"/></label>
+          <div className="row wrap"><button className="primary">Simpan aset</button><button type="button" onClick={()=>setProfAssetForm(false)}>Batal</button></div>
+        </form>}
+        <div className="profCard">
+          <div className="profToolbar"><select className="profSelect" value={profAssetCat} onChange={e=>setProfAssetCat(e.target.value)} aria-label="Kategori aset"><option>Semua kategori aset</option><option>Perangkat</option><option>Seragam</option><option>Kartu akses</option><option>Lainnya</option></select>
+          <label className="profSearch"><Icon n="search" size={17}/><input value={profAssetQ} onChange={e=>setProfAssetQ(e.target.value)} placeholder="Cari…"/></label></div>
+          <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Nama aset <span>↕</span></th><th>Kategori <span>↕</span></th><th>Nomor aset <span>↕</span></th><th>Tanggal ditetapkan <span>↕</span></th><th>Tanggal kembali <span>↕</span></th><th></th></tr></thead><tbody>
+          {asetRows.map((a:any)=><tr key={a.id}><td>{a.name}</td><td>{a.cat}</td><td>{a.number}</td><td>{fmtTgl(a.assigned)}</td><td>{a.returned&&a.returned!=='-'?fmtTgl(a.returned):'-'}</td><td><button className="small danger" onClick={()=>{if(!confirm('Hapus aset dummy ini?'))return;const next=profAssets.filter((x:any)=>x.id!==a.id);setProfAssets(next);localStorage.setItem('lockin-profileAssets',JSON.stringify(next))}}>Hapus</button></td></tr>)}
+          </tbody></table></div>
+          {asetRows.length===0&&folderKosong('Belum ada aset','Aset karyawan ini akan tampil di sini.')}
+        </div>
+      </>}
+    </div>}
     {profileTab==='waktu'&&<div className="profileBody profileWaktu">
       <div className="waktuMain">
       {waktuTab==='cuti'&&<>
@@ -1526,53 +1603,116 @@ export default function App(){
         {cutiReq.map(r=><tr key={r.id}><td>{r.date}</td><td>{r.kind.toUpperCase()}</td><td>{r.date}</td><td>{r.date}</td><td>-</td><td>{r.reason}</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td><td>{r.status==='Disetujui'?'1 hari':'-'}</td><td>-</td><td><button className="small" onClick={()=>say('Detail '+r.kind+' '+r.date+': '+r.reason+' · diteruskan ke '+labelApprover(r))}>Detail</button></td></tr>)}
         </tbody></table>{cutiReq.length===0&&<p className="emptyNote">Tidak ada data pada tabel</p>}</div>
       </>}
-      {waktuTab==='absensi'&&<>
-        <div className="headRow"><h2 className="waktuTitle">Absensi</h2><div className="row wrap">
+      {waktuTab==='absensi'&&<div className="profPage">
+        <div className="profHead"><h2 className="waktuTitle">Absensi</h2><div className="row wrap">
           <button onClick={()=>say('Bantuan absensi: clock masuk/pulang wajib GPS + selfie; di luar radius masuk persetujuan.')}>Bantuan</button>
           <button onClick={()=>go('recap')}>Ke log absensi</button>
           <button className="primary" onClick={()=>request('Koreksi Absensi')}>Ajukan absensi</button></div></div>
-        <div className="filterRow">
-          <label>Bulan<input type="month" defaultValue={today().slice(0,7)} onChange={e=>say('Periode absensi: '+e.target.value)}/></label>
-          <label>Status<select onChange={e=>say('Saringan status: '+e.target.value)}><option>Semua status</option><option>Tepat waktu</option><option>Telat</option><option>Di luar radius</option></select></label>
+        <div className="profCard">
+        <div className="profToolbar">
+          <label className="profMonth"><input type="month" value={profAttMonth} onChange={e=>{setProfAttMonth(e.target.value);setProfAttPage(1)}} aria-label="Bulan absensi"/><Icon n="calendar" size={17}/></label>
+          <div className="profStatusWrap">
+            <button type="button" className={'profStatusBtn'+(profAttStatusOpen?' open':'')} onClick={()=>setProfAttStatusOpen(!profAttStatusOpen)}>{profAttStatus.length?profAttStatus.join(', '):'Semua status'}<Icon n="chevD" size={16}/></button>
+            {profAttStatusOpen&&<div className="profStatusMenu">
+              {[['Menunggu','Menunggu persetujuan'],['Disetujui','Disetujui'],['Ditolak','Ditolak'],['Dibatalkan','Dibatalkan']].map(([v,l])=>
+              <label key={v}><input type="checkbox" checked={profAttStatus.includes(v)} onChange={e=>{setProfAttStatus(e.target.checked?[...profAttStatus,v]:profAttStatus.filter(x=>x!==v));setProfAttPage(1)}}/>{l}</label>)}
+              {profAttStatus.length>0&&<button type="button" className="small" onClick={()=>setProfAttStatus([])}>Bersihkan</button>}
+            </div>}
+          </div>
         </div>
-        <div className="tableWrap"><table><thead><tr><th></th><th>Tanggal pengajuan</th><th>Tanggal absensi</th><th>Data absensi</th><th>Shift</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
-        {attOrang.map(a=><tr key={a.id}><td><input type="checkbox" aria-label="Pilih baris"/></td><td>{a.date}</td><td>{a.date}</td>
-          <td>{a.type==='Masuk'?'Clock masuk':'Clock pulang'}: {a.time}{a.dist!=null?` · ${a.dist} m`:''}</td>
-          <td>{orang?.shift}<br/><small className="muted">{shiftOrang?shiftOrang.start+' - '+shiftOrang.end:''}</small></td>
-          <td><span className={'tag '+(a.status==='Tepat waktu'?'ok':a.status==='Telat'?'warnTag':'bad')}>{a.status}</span></td>
-          <td><button className="small" onClick={()=>say('Aksi absensi '+a.date+' '+a.time+': '+a.status+(a.note?' · '+a.note:''))}>Aksi<Icon n="chevD" size={15}/></button></td></tr>)}
-        </tbody></table>{attOrang.length===0&&<p className="emptyNote">Belum ada data absensi bulan ini.</p>}</div>
-        <div className="pagerRow"><span>Baris per halaman <select><option>10</option><option>25</option></select></span>
-        <span>Menampilkan {attOrang.length?1:0} - {attOrang.length} dari {attOrang.length}</span>
-        <span><input className="pageInput" defaultValue="1"/> dari 1 halaman</span></div>
-        <button className="primary" onClick={()=>go('attendance')}>Clock masuk / pulang (GPS + selfie)</button>
-      </>}
-      {waktuTab==='lembur'&&<>
-        <div className="headRow"><h2 className="waktuTitle">Pengajuan lembur</h2><div className="row wrap">
+        <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr>
+          <th><input type="checkbox" aria-label="Pilih semua absensi" checked={attPageRows.length>0&&attPageRows.every((r:any)=>profAttSel.includes(r.id))} onChange={e=>setProfAttSel(e.target.checked?attPageRows.map((r:any)=>r.id):[])}/></th>
+          <th>Tanggal pengajuan <span>↕</span></th><th>Tanggal absensi <span>↕</span></th><th>Data absensi</th><th>Shift</th><th>Status <span>↕</span></th><th></th></tr></thead><tbody>
+        {attPageRows.map((r:any)=><tr key={r.id}>
+          <td><input type="checkbox" aria-label="Pilih baris absensi" checked={profAttSel.includes(r.id)} onChange={e=>setProfAttSel(e.target.checked?[...profAttSel,r.id]:profAttSel.filter(x=>x!==r.id))}/></td>
+          <td>{fmtTgl(r.requestDate)}</td>
+          <td>{fmtTgl(r.attDate)}{r.attachment&&<><br/><button type="button" className="profLink" onClick={()=>{setProfAttDetail(r);setProfAttShowMore(false)}}>Lihat lampiran</button></>}</td>
+          <td>{r.clock}</td>
+          <td>{shiftNama}<br/><small className="muted">{shiftJam}</small></td>
+          <td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status}</span></td>
+          <td className="profActionCell"><button type="button" className="profActionBtn" onClick={()=>setProfAttAction(profAttAction===r.id?'':r.id)}>Aksi<Icon n="chevD" size={15}/></button>
+            {profAttAction===r.id&&<div className="profActionMenu">
+              <button type="button" onClick={()=>{setProfAttDetail(r);setProfAttAction('');setProfAttShowMore(false)}}>Lihat detail</button>
+              {r.attachment&&<button type="button" onClick={()=>{setProfAttDetail(r);setProfAttAction('')}}>Lihat lampiran</button>}
+              <button type="button" onClick={()=>{setProfAttAction('');say('Detail absensi '+fmtTgl(r.attDate)+': '+r.clock+' · '+r.status+' (dummy).')}}>Ringkasan</button>
+            </div>}</td></tr>)}
+        </tbody></table></div>
+        {attRows.length===0&&folderKosong('Belum ada absensi','Pengajuan absensi pada periode ini akan tampil di sini.')}
+        <div className="pagerRow profPager"><span>Baris per halaman <select value={profAttRows} onChange={e=>{setProfAttRows(Number(e.target.value));setProfAttPage(1)}}><option>10</option><option>25</option><option>50</option></select></span>
+        <span>Menampilkan {attRows.length?(Math.min(profAttPage,attTotalPages)-1)*profAttRows+1:0} - {Math.min(attRows.length,Math.min(profAttPage,attTotalPages)*profAttRows)} dari {attRows.length}</span>
+        <span className="profPageNav"><input className="pageInput" value={Math.min(profAttPage,attTotalPages)} onChange={e=>setProfAttPage(Math.max(1,Math.min(attTotalPages,Number(e.target.value)||1)))}/> dari {attTotalPages} halaman
+        <button disabled={profAttPage<=1} onClick={()=>setProfAttPage(profAttPage-1)} aria-label="Halaman sebelumnya">‹</button>
+        <button disabled={profAttPage>=attTotalPages} onClick={()=>setProfAttPage(profAttPage+1)} aria-label="Halaman berikutnya">›</button></span></div>
+        </div>
+        <button className="primary profClockBtn" onClick={()=>go('attendance')}>Clock masuk / pulang (GPS + selfie)</button>
+      </div>}
+      {waktuTab==='lembur'&&<div className="profPage">
+        <div className="profHead"><h2 className="waktuTitle">Pengajuan lembur</h2><div className="row wrap">
           <button onClick={()=>say('Bantuan lembur: ajukan sebelum lembur, diteruskan sesuai jalur approval jabatan.')}>Bantuan</button>
           <button className="primary" onClick={()=>request('Lembur')}>Ajukan lembur</button></div></div>
-        <div className="filterRow">
-          <label>Bulan<input type="month" defaultValue={today().slice(0,7)} onChange={e=>say('Periode lembur: '+e.target.value)}/></label>
-          <label>Status<select onChange={e=>say('Saringan status: '+e.target.value)}><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option></select></label>
-          <button aria-label="Ekspor lembur" onClick={()=>exportExcel('lembur.xlsx',[['Tanggal','Alasan','Status'],...lemburReq.map(r=>[r.date,r.reason,r.status])])}><Icon n="external" size={17}/></button>
+        <div className="profCard">
+        <div className="profToolbar">
+          <label className="profMonth"><input type="month" value={profOtMonth} onChange={e=>setProfOtMonth(e.target.value)} aria-label="Bulan lembur"/><Icon n="calendar" size={17}/></label>
+          <select className="profSelect" value={profOtStatus} onChange={e=>setProfOtStatus(e.target.value)} aria-label="Status lembur"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></select>
+          <button className="iconBtn profExport" aria-label="Ekspor lembur" onClick={()=>exportExcel('lembur-profil.xlsx',[['Tanggal pengajuan','Tanggal lembur','Durasi','Kompensasi','Status','Alasan'],...lemburRows.map(r=>[r.date,r.date,'2 jam','Upah lembur (simulasi)',r.status,r.reason])])}><Icon n="external" size={18}/></button>
         </div>
-        <div className="tableWrap"><table><thead><tr><th></th><th>Tanggal pengajuan</th><th>Tanggal lembur</th><th>Durasi</th><th>Kompensasi</th><th>Status</th></tr></thead><tbody>
-        {lemburReq.map(r=><tr key={r.id}><td><input type="checkbox" aria-label="Pilih baris"/></td><td>{r.date}</td><td>{r.date}</td><td>2 jam</td><td>Upah lembur (simulasi)</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td></tr>)}
+        <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th><input type="checkbox" aria-label="Pilih semua lembur"/></th><th>Tanggal pengajuan <span>↕</span></th><th>Tanggal lembur <span>↕</span></th><th>Durasi <span>↕</span></th><th>Kompensasi <span>↕</span></th><th>Status <span>↕</span></th></tr></thead><tbody>
+        {lemburRows.map(r=><tr key={r.id}><td><input type="checkbox" aria-label="Pilih baris lembur"/></td><td>{fmtTgl(r.date)}</td><td>{fmtTgl(r.date)}<br/><small className="muted">{r.reason}</small></td><td>2 jam</td><td>Upah lembur (simulasi)</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status}</span></td></tr>)}
         </tbody></table></div>
-        {lemburReq.length===0&&<div className="emptyFolder"><svg viewBox="0 0 200 150" aria-hidden="true"><path d="M18 38a10 10 0 0 1 10-10h52l14 16h78a10 10 0 0 1 10 10v14H18z" fill="#7cc4f5"/><path d="M10 62h180l-12 72a10 10 0 0 1-10 8H32a10 10 0 0 1-10-8z" fill="#1593d1"/></svg>
-          <b>Pengajuan lembur</b><p className="muted">Pengajuan lembur kamu akan tampil di sini.</p></div>}
-      </>}
-      {waktuTab==='shift'&&<>
-        <h2 className="waktuTitle">Shift</h2>
-        <div className="grid3"><div className="stat"><span>Shift saat ini</span><b>{orang?.shift||'-'}</b></div>
-        <div className="stat"><span>Jam kerja</span><b>{shiftOrang?shiftOrang.start+' - '+shiftOrang.end:'-'}</b></div>
-        <div className="stat"><span>Toleransi telat</span><b>{shiftOrang?shiftOrang.grace+' menit':'-'}</b></div></div>
-        <div className="row wrap">{isKaryawan?<button className="primary" onClick={()=>request('Izin')}>Ajukan ganti shift</button>
-        :<button className="primary" onClick={()=>go('shift')}>Atur shift & jadwal</button>}</div>
-      </>}
+        {lemburRows.length===0&&folderKosong('Pengajuan lembur','Pengajuan lembur kamu akan tampil di sini.')}
+        </div>
+      </div>}
+      {waktuTab==='shift'&&<div className="profPage">
+        <div className="profHead"><h2 className="waktuTitle">Shift</h2><div className="row wrap">
+          <button onClick={()=>say('Bantuan shift: pengajuan ganti shift diteruskan sesuai jalur approval jabatan.')}>Bantuan</button>
+          <button className="primary" onClick={()=>request('Ganti Shift')}>Ajukan ganti shift</button></div></div>
+        <div className="profCard">
+        <div className="profToolbar">
+          <label className="profMonth"><input type="month" value={profShiftMonth} onChange={e=>setProfShiftMonth(e.target.value)} aria-label="Bulan shift"/><Icon n="calendar" size={17}/></label>
+          <select className="profSelect" value={profShiftStatus} onChange={e=>setProfShiftStatus(e.target.value)} aria-label="Status shift"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></select>
+        </div>
+        <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th><input type="checkbox" aria-label="Pilih semua shift"/></th><th>Tanggal pengajuan <span>↕</span></th><th>Tanggal ganti shift <span>↕</span></th><th>Shift saat ini</th><th>Shift baru</th><th>Status <span>↕</span></th></tr></thead><tbody>
+        {shiftRows.map(r=><tr key={r.id}><td><input type="checkbox" aria-label="Pilih baris shift"/></td><td>{fmtTgl(r.date)}</td><td>{fmtTgl(r.date)}<br/><small className="muted">{r.reason}</small></td><td>{shiftNama}<br/><small className="muted">{shiftJam}</small></td><td>PRODUKSI SHIFT 2<br/><small className="muted">15:00 - 23:00</small></td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status}</span></td></tr>)}
+        </tbody></table></div>
+        {shiftRows.length===0&&folderKosong('Pengajuan shift','Pengajuan ganti shift kamu akan tampil di sini.')}
+        </div>
+        {!isKaryawan&&<button className="primary profClockBtn" onClick={()=>go('shift')}>Atur shift & jadwal</button>}
+      </div>}
       </div>
     </div>}
-    </div></div></section>})()}
+    </div></div>
+    {profAttDetail&&(()=>{const idx=attRows.findIndex((r:any)=>r.id===profAttDetail.id);const prev=idx>0?attRows[idx-1]:null;const next=idx>=0&&idx<attRows.length-1?attRows[idx+1]:null;
+      const unduh=()=>{const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="960"><rect width="720" height="960" fill="#e8f2fb"/><circle cx="360" cy="330" r="130" fill="#f2c9a4"/><path d="M150 960c20-230 105-340 210-340s190 110 210 340z" fill="#12365d"/><text x="360" y="900" text-anchor="middle" font-family="Arial" font-size="34" fill="white">SELFIE DUMMY LOCKIN</text></svg>`;
+        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download='lampiran-absensi-dummy.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+      return <div className="attDetailOverlay" role="dialog" aria-modal="true" aria-label="Detail pengajuan absensi">
+      <div className="attDetailTop"><div><b>Pengajuan absensi - {fmtTgl(profAttDetail.attDate)}</b><span className={'tag '+(profAttDetail.status==='Disetujui'?'ok':profAttDetail.status==='Ditolak'?'bad':'warnTag')}>{profAttDetail.status}</span></div>
+      <div className="row"><button className="iconBtn" disabled={!prev} onClick={()=>prev&&setProfAttDetail(prev)} aria-label="Pengajuan sebelumnya"><Icon n="chevL" size={19}/></button>
+      <button className="iconBtn" disabled={!next} onClick={()=>next&&setProfAttDetail(next)} aria-label="Pengajuan berikutnya"><Icon n="chevR" size={19}/></button>
+      <button className="iconBtn" onClick={()=>setProfAttDetail(null)} aria-label="Tutup detail"><Icon n="x" size={19}/></button></div></div>
+      <div className="attDetailBody">
+        <div className="attFileCard">
+          <div className="attFileHead"><span>1 dari 1 berkas · DEMO · DATA DUMMY</span><button className="iconBtn" onClick={unduh} aria-label="Unduh lampiran dummy"><Icon n="external" size={18}/></button></div>
+          <div className="attSelfieDummy" aria-label="Ilustrasi selfie dummy, bukan foto asli">
+            {profAttDetail.selfie?<img src={profAttDetail.selfie} alt="Selfie absensi dummy"/>
+            :<svg viewBox="0 0 520 700" role="img" aria-label="Ilustrasi orang dummy"><rect width="520" height="700" fill="#eef5f8"/><rect x="0" y="0" width="520" height="150" fill="#d8e6ee"/><path d="M0 150h520M70 0l70 150M210 0l45 150M350 0l-35 150M470 0l-80 150" stroke="#b9cbd8" strokeWidth="8"/><rect x="38" y="300" width="120" height="190" rx="8" fill="#cfe3d6"/><rect x="370" y="285" width="112" height="205" rx="8" fill="#e7ddc8"/><circle cx="260" cy="285" r="92" fill="#f0c39b"/><path d="M168 270c0-82 42-128 92-128s92 46 92 128c-24-58-52-82-92-82s-68 24-92 82z" fill="#263746"/><path d="M105 700c12-150 72-225 155-225s143 75 155 225z" fill="#12365d"/><path d="M215 475l45 58 45-58-45-24z" fill="#fff"/><circle cx="260" cy="565" r="17" fill="#2196f3"/><text x="260" y="625" textAnchor="middle" fill="#fff" fontFamily="Arial" fontWeight="700" fontSize="25">Lockin</text></svg>}
+          </div>
+        </div>
+        <aside className="attDetailSide">
+          {[['Tanggal pengajuan',fmtTgl(profAttDetail.requestDate)],['Tanggal absensi',fmtTgl(profAttDetail.attDate)],['Shift',<>{shiftNama}<br/><small className="muted">{shiftJam}</small></>],['Data absensi',profAttDetail.clock],['Alasan',profAttDetail.reason]].map(([k,v]:any)=>
+          <div className="attDetailRow" key={k}><span>{k}</span><b>{v}</b></div>)}
+          <div className="attDetailRow"><span>Status pengajuan</span><div>
+            <b className="attApprovedBy"><span className="attCheck"><Icon n="check" size={14}/></span>{profAttDetail.status==='Disetujui'?'Disetujui oleh':'Diteruskan ke'} {profAttDetail.approver}</b>
+            <small className="muted">{fmtTgl(String(profAttDetail.approvedAt).slice(0,10))} pukul {String(profAttDetail.approvedAt).slice(11,16)}</small>
+            {profAttShowMore&&<p className="muted">GPS dan selfie dummy tercatat untuk audit. Data asli hanya tampil di VPS perusahaan setelah persetujuan.</p>}
+            <button type="button" className="profLink" onClick={()=>setProfAttShowMore(!profAttShowMore)}>{profAttShowMore?'Tampilkan lebih sedikit':'Tampilkan lebih banyak'}</button>
+          </div></div>
+        </aside>
+      </div>
+      <div className="attDetailFoot"><span className="muted">DEMO · DATA DUMMY — bukan foto karyawan asli</span><div className="row">
+        <button disabled><Icon n="check" size={16}/>{profAttDetail.status}</button>
+        <button disabled={!next} onClick={()=>next&&setProfAttDetail(next)}>Pengajuan berikutnya</button></div></div>
+    </div>})()}
+    </section>})()}
 
   {view==='payroll'&&<div className="payrollWrap">
     <section className="card reveal payrollHead">
@@ -1752,7 +1892,7 @@ export default function App(){
     {modal.type==='request'&&<form onSubmit={submitRequest}><h2>Pengajuan {modal.kind}</h2>
       {isKaryawan?<><input type="hidden" name="empId" value={user.employeeId}/><p className="muted">Pengajuan untuk dirimu sendiri ({user.name}). Diteruskan ke {labelApprover({approverType:ruteUntuk(saya?.level||'',rute).approverType,approverPosition:ruteUntuk(saya?.level||'',rute).approverPosition} as Req)}.</p></>
       :<label>Karyawan<select name="empId">{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level}</option>)}</select></label>}
-      <label>Jenis<select name="kind" defaultValue={modal.kind}><option>Cuti</option><option>Lembur</option><option>Sakit</option><option>Koreksi Absensi</option><option>Izin</option></select></label>
+      <label>Jenis<select name="kind" defaultValue={modal.kind}><option>Cuti</option><option>Lembur</option><option>Sakit</option><option>Koreksi Absensi</option><option>Izin</option><option>Ganti Shift</option></select></label>
       <label>Tanggal<input name="date" type="date" defaultValue={today()} required/></label>
       <label>Alasan<textarea name="reason" required placeholder="Tulis alasan…"/></label>
       <button className="primary big">Kirim pengajuan</button></form>}
@@ -2193,23 +2333,21 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
  const simpan=(bagian:string)=>{localStorage.setItem('lockin-'+key,JSON.stringify(d));setEdit('');
   say(bagian+' '+(orang?.name||'')+' tersimpan (demo lokal — data dummy).');};
  const bisaUbah=!isKaryawan; // Super Admin mengubah; ESS hanya melihat miliknya
- const kepala=(judul:string,id:string)=><div className="headRow detailHead"><h3>{judul}</h3>
-   {bisaUbah&&(edit===id
-     ?<span className="row"><button className="primary small" onClick={()=>simpan(judul)}>Simpan</button><button className="small" onClick={()=>{setD(awal());setEdit('')}}>Batal</button></span>
-     :<button className="small" onClick={()=>setEdit(id)}>Ubah</button>)}</div>;
+ const kepala=(judul:string,id:string)=>bisaUbah?(edit===id
+     ?<span className="row detailEditBtns"><button className="primary small" onClick={()=>simpan(judul)}>Simpan</button><button className="small" onClick={()=>{setD(awal());setEdit('')}}>Batal</button></span>
+     :<button className="small detailEditBtns" onClick={()=>setEdit(id)}>Ubah</button>):null;
  const teks=(bagian:string,label:string,k:string,type='text')=>edit===bagian
   ?<div className="detailRow"><span>{label}</span><input type={type} value={d[k]} onChange={e=>set(k,type==='number'?Number(e.target.value):e.target.value)}/></div>
   :<BarisDetail label={label} value={type==='number'?rp(d[k]):(d[k]||'-')}/>;
  const pilih=(bagian:string,label:string,k:string,opsi:string[])=>edit===bagian
   ?<div className="detailRow"><span>{label}</span><select value={d[k]} onChange={e=>set(k,e.target.value)}>{opsi.map(x=><option key={x}>{x}</option>)}</select></div>
   :<BarisDetail label={label} value={d[k]}/>;
- return <div>
-  <div className="headRow"><div><h2 className="waktuTitle">Info penggajian</h2>
-   <p className="muted">{isKaryawan?'Penggajian dirimu sendiri (ESS).':'Penggajian karyawan ini — khusus Super Admin.'} Semua nominal & nomor dummy/simulasi, bukan hitungan resmi.</p></div>
-   <button className="primary" onClick={()=>go('payroll')}>{isKaryawan?'Lihat slip gaji saya':'Lihat penggajian & pajak'}</button></div>
+ return <div className="payrollInfoWrap">
+  <h2 className="waktuTitle">Info penggajian</h2>
+  <p className="muted payrollDummyNote">{isKaryawan?'Penggajian dirimu sendiri (ESS).':'Khusus Super Admin.'} Semua nominal & nomor dummy/simulasi, bukan hitungan resmi.</p>
 
-  <div className="detailSection"><div className="detailSide">{kepala('Gaji','gaji')}</div>
-   <div className="detailList">
+  <div className="detailSection payrollSection"><div className="detailSide"><h3>Gaji</h3></div>
+   <div className="detailList"><div className="detailEditRow">{kepala('Gaji','gaji')}</div>
     {pilih('gaji','Mata uang','mataUang',['IDR (bawaan)','USD','SGD'])}
     {edit==='gaji'
       ?<div className="detailRow"><span>Gaji pokok (Rp)</span><input type="number" value={d.gajiPokok} onChange={e=>set('gajiPokok',Number(e.target.value))}/></div>
@@ -2224,15 +2362,15 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
     {teks('gaji','Kategori pusat biaya','kategoriCost')}
    </div></div>
 
-  <div className="detailSection"><div className="detailSide">{kepala('Informasi bank','bank')}</div>
-   <div className="detailList">
+  <div className="detailSection payrollSection"><div className="detailSide"><h3>Informasi bank</h3></div>
+   <div className="detailList"><div className="detailEditRow">{kepala('Informasi bank','bank')}</div>
     {pilih('bank','Nama bank','bank',['Bank Contoh','BCA','BRI','Mandiri','BNI','Lainnya'])}
     {teks('bank','Nomor rekening','rekening')}
     {teks('bank','Pemilik rekening','pemilik')}
    </div></div>
 
-  <div className="detailSection"><div className="detailSide">{kepala('Konfigurasi pajak','pajak')}</div>
-   <div className="detailList">
+  <div className="detailSection payrollSection"><div className="detailSide"><h3>Konfigurasi pajak</h3></div>
+   <div className="detailList"><div className="detailEditRow">{kepala('Konfigurasi pajak','pajak')}</div>
     {teks('pajak','NPWP 15 digit (lama)','npwp15')}
     {teks('pajak','NIK (NPWP 16 digit)','nikNpwp')}
     {pilih('pajak','Status PTKP','ptkp',['TK/0','TK/1','TK/2','TK/3','K/0','K/1','K/2','K/3'])}
@@ -2247,8 +2385,8 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
     {teks('pajak','Tanggal dokumen referensi bukti potong','tanggalDok','date')}
    </div></div>
 
-  <div className="detailSection"><div className="detailSide">{kepala('Konfigurasi BPJS','bpjs')}</div>
-   <div className="detailList">
+  <div className="detailSection payrollSection"><div className="detailSide"><h3>Konfigurasi BPJS</h3></div>
+   <div className="detailList"><div className="detailEditRow">{kepala('Konfigurasi BPJS','bpjs')}</div>
     {teks('bpjs','BPJS Ketenagakerjaan','bpjsTk')}
     {pilih('bpjs','NPP BPJS Ketenagakerjaan','nppBpjs',['Bawaan perusahaan','NPP cabang contoh'])}
     {teks('bpjs','Tanggal BPJS Ketenagakerjaan','tanggalBpjsTk','date')}
@@ -2261,9 +2399,9 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
     {teks('bpjs','Tanggal Jaminan Pensiun','tanggalPensiun','date')}
    </div></div>
 
-  <div className="detailSection"><div className="detailSide">{kepala('Komponen penggajian','komponen')}
-    <p className="muted">BAWAAN (DEFAULT) · simulasi dummy</p></div>
-   <div className="detailList">
+  <div className="detailSection payrollSection"><div className="detailSide"><h3>Komponen penggajian</h3></div>
+   <div className="detailList"><div className="detailEditRow">{kepala('Komponen penggajian','komponen')}</div>
+    <div className="payrollDefault">BAWAAN (DEFAULT) · simulasi dummy</div>
     {teks('komponen','Tunjangan Profesi','tunjanganProfesi','number')}
     {teks('komponen','Tunjangan Posisi','tunjanganPosisi','number')}
     {edit==='komponen'
@@ -2272,7 +2410,8 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
     {teks('komponen','Potongan PPh 21','potonganPph','number')}
     <BarisDetail label="Total tunjangan komponen" value={rp(Number(d.tunjanganProfesi)+Number(d.tunjanganPosisi))}/>
    </div></div>
-  <p className="muted">Tersimpan lokal di browser demo ini. Versi VPS nanti masuk database perusahaan dengan akses Super Admin.</p>
+  <div className="row wrap payrollBottom"><button className="primary" onClick={()=>go('payroll')}>{isKaryawan?'Lihat slip gaji saya':'Lihat penggajian & pajak'}</button>
+  <small className="muted">Tersimpan lokal di browser demo ini. Versi VPS nanti masuk database perusahaan dengan akses Super Admin.</small></div>
  </div>;
 }
 
