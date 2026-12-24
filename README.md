@@ -60,8 +60,8 @@ npm run build && npm start     # http://localhost:3000
 
 
 ## Login HP, captcha, ID/telepon, SSO, lupa kata sandi
-- Tampilan masuk mengikuti pola kartu akun di HP: header **Masuk**, logo Jumpwin +
-  **lockin account**, email/kata sandi + tombol mata, **Saya bukan robot**, tombol
+- Tampilan masuk mengikuti pola kartu akun di HP: hanya logo Lockin asli +
+  **lockin account** (tanpa logo Jumpwin di login), email/kata sandi + tombol mata, **Saya bukan robot**, tombol
   Masuk nonaktif sampai lengkap, pemisah “atau”, lalu **ID Karyawan**, **nomor
   telepon**, **SAML SSO**, dan **Lupa kata sandi**. Footer privasi/ketentuan/
   tentang akun, pilihan Bahasa Indonesia/English, dan branding Lockin terhubung.

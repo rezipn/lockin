@@ -297,9 +297,7 @@ export default function App(){
    return <div className="loginPage">
      <main className="loginMain">
        <section className="loginCard reveal" aria-label={en?'Lockin sign in':'Masuk Lockin'}>
-         <div className="loginBrand" aria-label="Jumpwin dan Lockin">
-           <div className="brandJumpwin"><img src="logo.svg" alt="Logo Jumpwin"/><div><b>Jumpwin</b><span>Sports Indonesia</span></div></div>
-           <span className="brandDivider" aria-hidden="true"/>
+         <div className="loginBrand" aria-label="Lockin">
            <div className="brandLockin"><img className="lockinLogo" src="lockin-logo.svg" alt="Logo Lockin"/><div><span>lockin</span><b>account</b></div></div>
          </div>
          <h1>{loginMode==='forgot'?(en?'Forgot password':'Lupa kata sandi'):loginMode==='sso'?'SAML SSO':en?'Sign in':'Masuk'}</h1>
@@ -960,7 +958,7 @@ export default function App(){
  return <div className="shell">
   <header className="topbar">
     <button className="iconBtn burger" aria-label="Menu" onClick={()=>setDrawer(!drawer)}><Icon n="menu"/></button>
-    <div className="brand"><img className="logo" src="logo.svg" alt="Logo Lockin"/><b>Lockin</b><span className="hris">HRIS<Icon n="chevD" size={14}/></span><span className={'modeTag '+(server?'server':'local')}>{modeLabel}</span><span className={'roleTag '+roleKey}>{user.role}</span></div>
+    <div className="brand"><img className="logo" src="logo.svg" alt="Logo Jumpwin"/><b>Jumpwin Sports Indonesia</b><span className="hris">HRIS<Icon n="chevD" size={14}/></span><span className={'modeTag '+(server?'server':'local')}>{modeLabel}</span><span className={'roleTag '+roleKey}>{user.role}</span></div>
     <div className="topRight">
       <button className="summarize" onClick={()=>go('recap')}><Icon n="sparkle" size={17}/> Ringkas data</button>
       <div className="popWrap"><button className={'iconBtn'+(pop==='plus'?' on':'')} aria-label="Tambah atau buat pengajuan" onClick={()=>setPop(pop==='plus'?'':'plus')}><Icon n="plus"/></button>
