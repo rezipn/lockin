@@ -2503,26 +2503,26 @@ function ProrataKaryawan({emps,go,say,exportCsv,exportExcel}:any){
      const g=Number(c[2]||0),hk=Number(c[3]||26),hm=Number(c[4]||0);
      return{id:Date.now()+i,nama:c[0]||'-',nik:c[1]||'-',gaji:g,hariKerja:hk,hariMasuk:hm,prorata:hk>0?Math.round(g*Math.min(hm,hk)/hk):0}});
    if(parsed.length){setRows([...parsed,...rows]);say(parsed.length+' baris prorata terimpor.')}else say('CSV kosong. Format: Nama,NIK,Gaji,HariKerja,HariMasuk');})};
- return <div className="wizardWrap"><section className="card reveal wizardMain">
+ return <div className="wizardWrap"><section className="card reveal wizardMain prorataCard">
   <div className="headRow"><div><h1 className="pageTitle">Impor/ekspor prorata</h1><p className="muted">Hitung gaji prorata karyawan masuk/keluar di tengah periode. Simulasi dummy.</p></div>
   <div className="row wrap"><label className="fileBtn">Impor CSV<input type="file" accept=".csv" hidden onChange={e=>{const f=e.target.files?.[0];if(f)impor(f)}}/></label>
   <button className="primary" disabled={!rows.length} onClick={()=>exportExcel('prorata.xlsx',[['Nama','NIK','Gaji','HariKerja','HariMasuk','Prorata'],...rows.map(r=>[r.nama,r.nik,String(r.gaji),String(r.hariKerja),String(r.hariMasuk),String(r.prorata)])])}>Ekspor Excel</button></div></div>
-  <div className="form2">
+  <div className="form2 prorataForm">
    <label>Karyawan<select value={empId} onChange={e=>setEmpId(Number(e.target.value))}>{emps.map((e:Emp)=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>
    <label>Gaji sebulan (Rp)<input type="number" min="0" value={gaji} onChange={e=>setGaji(Number(e.target.value))}/></label>
    <label>Hari kerja sebulan<input type="number" min="1" max="31" value={hariKerja} onChange={e=>setHariKerja(Number(e.target.value))}/></label>
    <label>Hari masuk periode ini<input type="number" min="0" max="31" value={hariMasuk} onChange={e=>setHariMasuk(Number(e.target.value))}/></label>
   </div>
-  <div className="grid3"><div className="stat"><span>Rumus</span><b>Gaji × hari masuk ÷ hari kerja</b></div>
+  <div className="grid3 prorataStats"><div className="stat"><span>Rumus</span><b>Gaji × hari masuk ÷ hari kerja</b></div>
   <div className="stat"><span>Prorata {emp?.name||''}</span><b>Rp{hasil.toLocaleString('id-ID')}</b></div>
   <div className="stat"><span>Total baris</span><b>{rows.length} · Rp{rows.reduce((a,r)=>a+r.prorata,0).toLocaleString('id-ID')}</b></div></div>
-  <div className="row wrap"><button className="primary" onClick={tambah}>Tambah ke daftar prorata</button>
+  <div className="row wrap prorataActions"><button className="primary" onClick={tambah}>Tambah ke daftar prorata</button>
   <button onClick={()=>exportCsv('template-prorata.csv',[['Nama','NIK','Gaji','HariKerja','HariMasuk'],['Contoh Karyawan','EMP-1001','4500000','26','13']])}>Unduh template CSV</button></div>
-  {rows.length===0?<p className="emptyNote">Belum ada baris prorata. Tambah manual atau impor CSV.</p>
-  :<div className="tableWrap"><table><thead><tr><th>Nama</th><th>NIK</th><th>Gaji</th><th>Hari</th><th>Prorata</th><th>Aksi</th></tr></thead><tbody>
+  {rows.length===0?<div className="prorataEmpty"><b>Belum ada baris prorata</b><span>Tambah manual dari form di atas, atau impor CSV dengan template yang tersedia.</span></div>
+  :<div className="tableWrap prorataTableWrap"><table className="prorataTable"><thead><tr><th>Nama</th><th>NIK</th><th>Gaji</th><th>Hari</th><th>Prorata</th><th>Aksi</th></tr></thead><tbody>
    {rows.map(r=><tr key={r.id}><td>{r.nama}</td><td>{r.nik}</td><td>Rp{r.gaji.toLocaleString('id-ID')}</td><td>{r.hariMasuk}/{r.hariKerja}</td><td><b>Rp{r.prorata.toLocaleString('id-ID')}</b></td>
    <td><button className="small danger" onClick={()=>setRows(rows.filter(x=>x.id!==r.id))}>Hapus</button></td></tr>)}
-   </tbody></table></div>}
+   </tbody><tfoot><tr><td colSpan={4}>Total {rows.length} baris</td><td>Rp{rows.reduce((a:number,r:any)=>a+r.prorata,0).toLocaleString('id-ID')}</td><td/></tr></tfoot></table></div>}
  </section></div>;
 }
 function PenyesuaianPtkp({emps,go,say,exportExcel,isSuper}:any){
