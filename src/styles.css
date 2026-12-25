@@ -1617,3 +1617,38 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
  .heroArtWrap{padding:4px 0 0}
  .heroArt{width:min(190px,100%)}
 }
+
+/* ===== Tab profil: aktif jelas, fokus tanpa kotak aneh ===== */
+.personalTabsBar{gap:6px;padding:0 2px}
+.personalTabsBar button{position:relative;border-radius:10px 10px 0 0;padding:13px 14px 15px;color:#475467;transition:color .3s var(--easeSoft),background .3s var(--easeSoft)}
+.personalTabsBar button::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:#d92d20;transform:scaleX(0);transform-origin:left;transition:transform .45s var(--easeSoft)}
+.personalTabsBar button:hover{background:#f8fafc;color:var(--ink)}
+.personalTabsBar button.on{color:var(--ink);font-weight:750;box-shadow:none}
+.personalTabsBar button.on::after{transform:scaleX(1)}
+.personalTabsBar button:focus{outline:none}
+.personalTabsBar button:focus-visible{outline:none;background:#eff4ff;color:var(--navy);box-shadow:inset 0 0 0 2px rgba(23,92,211,.5)}
+.personalTabsBar button:active{background:#eaf1fd}
+.tabs button,.profTabs button,.profileTabs button,.umumTabs button,.saldoTabs button{position:relative}
+.tabs button:focus,.profTabs button:focus,.profileTabs button:focus,.umumTabs button:focus,.saldoTabs button:focus{outline:none}
+.tabs button:focus-visible,.profTabs button:focus-visible,.profileTabs button:focus-visible,.umumTabs button:focus-visible,.saldoTabs button:focus-visible{outline:none;background:#eff4ff;box-shadow:inset 0 0 0 2px rgba(23,92,211,.5);border-radius:8px 8px 0 0}
+@media(max-width:760px){.personalTabsBar{gap:2px}.personalTabsBar button{padding:12px 10px 14px;font-size:14px}.personalTabsBar button::after{left:10px;right:10px}}
+@media(prefers-reduced-motion:reduce){.personalTabsBar button,.personalTabsBar button::after{transition:none}}
+
+/* ===== Audit semua tab: aktif + fokus konsisten, tanpa kotak outline ===== */
+.tabs,.cutiTabs,.profTabs{gap:6px}
+.tabs button,.cutiTabs button,.profTabs button,.payrollTabs button{position:relative;border-radius:10px 10px 0 0;transition:color .3s var(--easeSoft),background .3s var(--easeSoft)}
+.tabs button{padding:14px 14px 16px}
+.profTabs button{padding:13px 14px 15px}
+.tabs button::after,.cutiTabs button::after,.profTabs button::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:#d92d20;transform:scaleX(0);transform-origin:left;transition:transform .45s var(--easeSoft)}
+.cutiTabs button::after{left:18px;right:18px;background:#8f1220}
+.profTabs button::after{background:#2f6fed}
+.tabs button:hover,.cutiTabs button:hover,.profTabs button:hover,.payrollTabs button:hover{background:#f8fafc;color:var(--ink)}
+.tabs button.on{border-bottom:0;color:var(--ink);font-weight:750}
+.cutiTabs button.on,.profTabs button.on{box-shadow:none}
+.tabs button.on::after,.cutiTabs button.on::after,.profTabs button.on::after{transform:scaleX(1)}
+.tabs button:focus,.cutiTabs button:focus,.profTabs button:focus,.payrollTabs button:focus{outline:none}
+.tabs button:focus-visible,.cutiTabs button:focus-visible,.profTabs button:focus-visible,.payrollTabs button:focus-visible{outline:none;background:#eff4ff;color:var(--navy);box-shadow:inset 0 0 0 2px rgba(23,92,211,.5)}
+.payrollTabs button.on:focus-visible{background:#e0ebff}
+.tabs button:active,.cutiTabs button:active,.profTabs button:active,.payrollTabs button:active{background:#eaf1fd}
+@media(prefers-reduced-motion:reduce){.tabs button,.cutiTabs button,.profTabs button,.payrollTabs button,.tabs button::after,.cutiTabs button::after,.profTabs button::after{transition:none}}
+.payrollTabs button.on:hover{background:#eef4ff;color:#175cd3}
