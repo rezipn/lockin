@@ -1519,3 +1519,44 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
    Saat filter terbuka, matikan animasi ancestor itu agar scrim benar-benar selayar & tak terlihat. */
 .statCard.filterOpen{animation:none;transform:none}
 .grid4.statGrid:has(.filterOpen){animation:none;transform:none}
+
+/* ===== Panel Saring rapi: padat, checkbox sejajar, scrollbar tipis ===== */
+.dashFilterPop{align-items:stretch;border-radius:14px;border-color:#e4e7ec;box-shadow:0 20px 44px rgba(16,24,40,.16),0 4px 12px rgba(16,24,40,.08)}
+.dashFilterMain{width:172px;padding:8px;display:flex;flex-direction:column;gap:2px;background:#fcfcfd}
+.dashFilterMain button{min-height:40px;padding:9px 10px;border-radius:9px;font-size:14px;font-weight:600;color:#475467;gap:8px;transition:background .18s ease,color .18s ease}
+.dashFilterMain button svg{color:#98a2b3;flex:none}
+.dashFilterMain button:hover{background:#f2f4f7;color:#101828}
+.dashFilterMain button.on{background:#eff4ff;color:#175cd3}
+.dashFilterMain button.on svg{color:#175cd3}
+.dashFilterSub{width:292px;padding:12px;display:flex;flex-direction:column;gap:0;max-height:none;overflow:visible}
+.dashFilterSub>.dashSearch{margin:0 0 10px;min-height:40px;padding:0 12px;border-radius:10px;border-color:#d0d5dd;background:#fff;transition:border-color .18s ease,box-shadow .18s ease}
+.dashFilterSub>.dashSearch:focus-within{border-color:#84adff;box-shadow:0 0 0 3px rgba(23,92,211,.14)}
+.dashSearch input{font-size:14px;padding:8px 0}
+.dashSearch input::placeholder{color:#98a2b3}
+.dashFilterSub>.dashCheck{border-bottom:1px solid #eef1f6;border-radius:0;margin-bottom:6px;padding-bottom:10px}
+.dashCheck{display:flex!important;align-items:center;gap:10px;min-height:38px;padding:7px 8px;border-radius:9px;font-size:14px;font-weight:500;color:#344054;line-height:1.35;cursor:pointer;transition:background .15s ease,color .15s ease}
+.dashCheck:hover{background:#f8fafc}
+.dashCheck:has(input:checked){background:#eff4ff;color:#175cd3;font-weight:600}
+.dashCheck input{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;flex:none;border:1.5px solid #b8c2d1;border-radius:5px;background:#fff;display:grid;place-content:center;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.dashCheck input::before{content:"";width:10px;height:10px;transform:scale(0);transition:transform .15s ease;background:#fff;clip-path:polygon(14% 44%,0 65%,50% 100%,100% 16%,80% 0%,43% 62%)}
+.dashCheck input:checked{background:#175cd3;border-color:#175cd3}
+.dashCheck input:checked::before{transform:scale(1)}
+.dashCheck input:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(23,92,211,.25)}
+.dashCheckList{display:flex;flex-direction:column;gap:2px;max-height:228px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;margin-right:-4px;scrollbar-width:thin;scrollbar-color:#cfd6e1 transparent}
+.dashCheckList::-webkit-scrollbar{width:6px}
+.dashCheckList::-webkit-scrollbar-track{background:transparent}
+.dashCheckList::-webkit-scrollbar-thumb{background:#cfd6e1;border-radius:99px}
+.dashCheckList::-webkit-scrollbar-thumb:hover{background:#aeb9ca}
+.dashEmpty{margin:14px 0;font-size:13px}
+@media(max-width:760px){
+ .dashFilterPop{width:min(320px,calc(100vw - 48px))}
+ .dashFilterMain{width:100%;flex-direction:row;padding:8px}
+ .dashFilterMain button{flex:1;justify-content:center}
+ .dashFilterMain button svg{display:none}
+ .dashFilterSub{width:100%;padding:12px}
+ .dashCheckList{max-height:196px}
+}
+.dashCheck input{min-height:0;padding:0}
+.dashSearch input{min-height:0}
+.dashCheck{margin:0}
+.dashFilterSub>.dashCheck{margin-bottom:6px}

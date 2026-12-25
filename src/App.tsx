@@ -651,10 +651,10 @@ export default function App(){
   {open&&<><button className="dashScrim" aria-label="Tutup saringan" onClick={()=>setDashFilter(null)}/><div className="dashFilterPop" role="menu">
     <div className="dashFilterMain">{[['cabang','Cabang'],['organisasi','Organisasi']].map(([g,l])=><button key={g} className={grup===g?'on':''} onMouseEnter={()=>setDashFilter({card,group:g,q:''})} onClick={()=>setDashFilter({card,group:g,q:''})}>{l}<Icon n="chevR" size={15}/></button>)}</div>
     <div className="dashFilterSub"><label className="dashSearch"><Icon n="search" size={16}/><input autoFocus placeholder="Cari..." value={dashFilter?.q||''} onChange={e=>setDashFilter({card,group:grup,q:e.target.value})}/></label>
-    {grup==='cabang'&&<label className="dashCheck"><input type="checkbox" checked={sel.cabang.length>0} onChange={()=>dashToggle(card,'cabang','PT Jumpwin Sports Indonesia')}/>Pilih semua cabang</label>}
-    {grup==='organisasi'&&<label className="dashCheck"><input type="checkbox" checked={sel.org.length===DEPTS.length} onChange={()=>setDashSel(prev=>({...prev,[card]:{...sel,org:sel.org.length===DEPTS.length?[]:[...DEPTS]}}))}/>Pilih semua organisasi</label>}
-    {opsi.filter(o=>o.toLowerCase().includes(q)).map(o=><label className="dashCheck" key={o}><input type="checkbox" checked={(grup==='cabang'?sel.cabang:sel.org).includes(o)} onChange={()=>dashToggle(card,grup==='cabang'?'cabang':'org',o)}/>{o}</label>)}
-    {opsi.filter(o=>o.toLowerCase().includes(q)).length===0&&<p className="dashEmpty">Tidak ditemukan</p>}
+    {grup==='cabang'&&<label className="dashCheck"><input type="checkbox" checked={sel.cabang.length>0} onChange={()=>dashToggle(card,'cabang','PT Jumpwin Sports Indonesia')}/><span>Pilih semua cabang</span></label>}
+    {grup==='organisasi'&&<label className="dashCheck"><input type="checkbox" checked={sel.org.length===DEPTS.length} onChange={()=>setDashSel(prev=>({...prev,[card]:{...sel,org:sel.org.length===DEPTS.length?[]:[...DEPTS]}}))}/><span>Pilih semua organisasi</span></label>}
+    <div className="dashCheckList">{opsi.filter(o=>o.toLowerCase().includes(q)).map(o=><label className="dashCheck" key={o}><input type="checkbox" checked={(grup==='cabang'?sel.cabang:sel.org).includes(o)} onChange={()=>dashToggle(card,grup==='cabang'?'cabang':'org',o)}/><span>{o}</span></label>)}
+    {opsi.filter(o=>o.toLowerCase().includes(q)).length===0&&<p className="dashEmpty">Tidak ditemukan</p>}</div>
     </div></div></>}</div>};
 
 
