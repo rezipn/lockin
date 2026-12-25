@@ -1134,9 +1134,6 @@ export default function App(){
         {([['profile','user','Profil Karyawan'],['addEmployee','users','Tambah Karyawan'],['transfer','swap','Pindah Karyawan'],['settings','building','Pengaturan Perusahaan']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}</button>)}
         <h3 className="appsTitle">Fitur</h3>
         {([['recap','eye','Wawasan'],['attendance','clock','Lembar Waktu'],['company','report','Templat Dokumen'],['recap','chart','Analitik']] as [View,string,string][]).map(([v,ic,l])=><button className="quick" key={l} onClick={()=>go(v)}><span><Icon n={ic} size={18}/></span>{l}</button>)}
-        <h3 className="appsTitle">Unduh Lockin Mobile</h3>
-        <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span><Icon n="play" size={17}/></span>App Store</button>
-        <button className="quick" onClick={()=>say('Aplikasi mobile Lockin: gunakan browser HP, lalu Tambahkan ke Layar Utama.')}><span><Icon n="play" size={17}/></span>Google Play</button>
       </section>
       <div className="homeCenter">
         {(()=>{const sp=SPONSOR[slide%SPONSOR.length];return <section key={slide} className={'promo sponsorPromo reveal promoIn '+sp.cls} onMouseEnter={()=>setPromoPause(true)} onMouseLeave={()=>{setPromoPause(false);setTilt({x:0,y:0})}} onMouseMove={e=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=e.currentTarget.getBoundingClientRect();setTilt({x:((e.clientX-r.left)/r.width-.5)*14,y:-((e.clientY-r.top)/r.height-.5)*12})}}>

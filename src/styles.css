@@ -1560,3 +1560,5 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 .dashSearch input{min-height:0}
 .dashCheck{margin:0}
 .dashFilterSub>.dashCheck{margin-bottom:6px}
+/* Unduh Lockin Mobile dihapus: Fitur tidak lagi didorong ke bawah */
+.homeLower>.sideCard .appsTitle:last-of-type{margin-top:24px!important}
