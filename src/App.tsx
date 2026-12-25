@@ -306,6 +306,9 @@ export default function App(){
  const pending=reqs.filter(r=>r.status==='Menunggu').length;
  const present=new Set(atts.filter(a=>a.date===today()&&a.type==='Masuk').map(a=>a.empId)).size;
  const late=atts.filter(a=>a.date===today()&&a.status==='Telat').length;
+ const jam=new Date().getHours();
+ const sapaan=(jam<11?'Selamat pagi':jam<15?'Selamat siang':jam<19?'Selamat sore':'Selamat malam');
+ const namaSapaan=user&&!['Super','Admin'].includes(user.name.split(' ')[0])?', '+user.name.split(' ')[0]:'';
 
  if(!user){
    const en=loginLang==='en';
@@ -1084,10 +1087,10 @@ export default function App(){
   <main className="main" key={view}>
   {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}
   {view==='home'&&isKaryawan&&<>
-    <section className="card heroCard reveal"><div>
-      <h1>Halo, {user.name.split(' ')[0]}!</h1>
-      <p className="muted">ESS (Employee Self Service) · {saya?`${saya.dept} · ${saya.level} · Shift ${saya.shift}`:settings.company} · {new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}</p>
-      <small className="label">Pintasan ESS</small><div className="row wrap">
+    <section className="card heroCard reveal"><div className="heroText">
+      <h1>{sapaan}{namaSapaan}!</h1>
+      <div className="heroMeta"><span><Icon n="calendar" size={15}/>{new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><span><Icon n="building" size={15}/>{saya?`${saya.dept} · ${saya.level}`:settings.company}</span>{saya&&<span><Icon n="clock" size={15}/>Shift {saya.shift}</span>}</div>
+      <small className="label">Pintasan ESS</small><div className="row wrap heroPills">
         <button className="pill" onClick={()=>go('attendance')}>Absen masuk/pulang</button>
         <button className="pill" onClick={()=>request('Cuti')}>Ajukan cuti</button>
         <button className="pill" onClick={()=>request('Lembur')}>Ajukan lembur</button>
@@ -1111,14 +1114,15 @@ export default function App(){
     <div className="banner info reveal"><Icon n="info" size={17}/><span>Kuota karyawan <b>Unlimited</b> — {totalEmp} karyawan terdaftar, tanpa batas kuota.</span><button onClick={()=>go('company')}>Info perusahaan</button></div>
     <div className="banner warn reveal"><Icon n="warn" size={17}/><span>Ada {pending} pengajuan menunggu{isAdmin?' — keputusan oleh Super Admin / jabatan yang ditunjuk jalur approval (Admin input data saja)':' persetujuan'}.</span><button onClick={()=>go('approval')}>Lihat</button></div>
     <section className="card heroCard reveal">
-      <div><h1>Selamat siang, {user.name.split(' ')[0]}!</h1><p className="muted">{new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · {present} hadir hari ini · {late} telat</p>
-      <small className="label">Pintasan</small><div className="row">
+      <div className="heroText"><h1>{sapaan}{namaSapaan}!</h1>
+      <div className="heroMeta"><span><Icon n="calendar" size={15}/>{new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><span className="ok"><Icon n="users" size={15}/><b>{present}</b>&nbsp;hadir hari ini</span><span className={late?'warnChip':''}><Icon n="clock" size={15}/><b>{late}</b>&nbsp;telat</span></div>
+      <small className="label">Pintasan</small><div className="row heroPills">
         <button className="pill" onClick={()=>request('Cuti')}>Ajukan cuti</button>
         <button className="pill" onClick={()=>request('Lembur')}>Ajukan lembur</button>
         <button className="pill" onClick={()=>go('attendance')}>Ajukan koreksi absensi</button>
         <button className="pill" onClick={()=>request('Sakit')}>Pengajuan lain<Icon n="chevD" size={15}/></button>
       </div></div>
-      <svg className="heroArt" viewBox="0 0 300 190" aria-hidden="true"><rect x="212" y="10" width="72" height="52" rx="14" fill="#12a150"/><path d="M228 62l-6 20 30-20" fill="#12a150"/><path d="M228 36l13 13 24-27" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/><circle cx="218" cy="72" r="27" fill="#f2b28a"/><path d="M190 72c0-30 14-44 30-44s28 16 27 44l-4 34h-50z" fill="#5b3428"/><path d="M178 176c2-42 18-64 42-64s38 22 40 64z" fill="#b4233a"/><rect x="112" y="118" width="112" height="62" rx="5" fill="#344054"/><rect x="120" y="126" width="96" height="46" rx="3" fill="#dbeafe"/><path d="M96 182h150l14 8H82z" fill="#98a2b3"/><rect x="70" y="184" width="210" height="6" rx="3" fill="#d0d5dd"/></svg>
+      <div className="heroArtWrap" aria-hidden="true"><svg className="heroArt" viewBox="-12 -8 324 206" aria-hidden="true"><rect x="212" y="10" width="72" height="52" rx="14" fill="#12a150"/><path d="M228 62l-6 20 30-20" fill="#12a150"/><path d="M228 36l13 13 24-27" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/><circle cx="218" cy="72" r="27" fill="#f2b28a"/><path d="M190 72c0-30 14-44 30-44s28 16 27 44l-4 34h-50z" fill="#5b3428"/><path d="M178 176c2-42 18-64 42-64s38 22 40 64z" fill="#b4233a"/><rect x="112" y="118" width="112" height="62" rx="5" fill="#344054"/><rect x="120" y="126" width="96" height="46" rx="3" fill="#dbeafe"/><path d="M96 182h150l14 8H82z" fill="#98a2b3"/><rect x="70" y="184" width="210" height="6" rx="3" fill="#d0d5dd"/></svg></div>
     </section>
     <div className="grid4 statGrid">
       {(()=>{const f=dashFaktor('status'),tot=dashTotal('status');const rows:[string,string][]=[['Kontrak','#1593d1'],['Percobaan','#f26d21'],['Pelatihan','#5b3df5']];return <section className={'card reveal statCard'+(dashFilter?.card==='status'?' filterOpen':'')}><div className="cardHead"><h3>Status Kepegawaian <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="stackBar">{rows.map(([k,c])=><i key={k} style={{width:(tot?Math.round(hitungStatus(k)*f)/Math.max(tot,1)*100:0)+'%',background:c}}/>)}</div><div className="barScale"><span>0%</span><span>100%</span></div>
