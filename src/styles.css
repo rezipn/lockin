@@ -1422,3 +1422,100 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 .promoNav button svg{display:block}
 .sponsorPromo{overflow:hidden}
 @media(max-width:760px){.sponsorLink{padding:20px 18px 40px}.homeCenter{grid-template-rows:340px 340px}}
+
+/* ===== Saring dashboard: satu panel menyatu, tanpa kotak scrim/fokus yang terlihat ===== */
+.statCard.filterOpen{will-change:auto}
+.dashScrim{border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;padding:0!important;border-radius:0!important;min-height:0!important;transform:none!important}
+.dashScrim:hover,.dashScrim:focus,.dashScrim:focus-visible,.dashScrim:active{background:transparent!important;box-shadow:none!important;outline:none!important;transform:none!important}
+.dashFilterBtn:focus,.dashFilterMain button:focus,.tabs button:focus{outline:none;box-shadow:none}
+.dashFilterBtn:focus-visible,.dashFilterMain button:focus-visible,.tabs button:focus-visible{outline:none;box-shadow:inset 0 0 0 2px rgba(23,92,211,.45)}
+.dashFilterPop{background:#fff;border:1px solid #dfe3ea;border-radius:10px;box-shadow:0 18px 40px rgba(16,24,40,.18);overflow:hidden}
+.dashFilterMain{background:transparent;border:0;border-radius:0;box-shadow:none;border-right:1px solid #eef1f6}
+.dashFilterSub{background:transparent;border:0;border-radius:0;box-shadow:none;margin-left:0}
+.statGrid>.statCard:nth-child(4) .dashFilterPop{left:auto;right:0}
+@media(max-width:760px){
+ .dashFilterPop{width:min(320px,calc(100vw - 48px))}
+ .dashFilterMain{width:100%;border-right:0;border-bottom:1px solid #eef1f6}
+ .dashFilterSub{width:100%}
+ .statGrid>.statCard:nth-child(4) .dashFilterPop{left:0;right:auto}
+}
+
+/* ===== Banner sponsor: model visual berbeda tiap slide ===== */
+.sponsorCard3d{overflow:hidden}
+.modelHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.modelHead b{font-size:14px}
+.modelHead span{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:#eef4ff;color:#175cd3}
+/* zeerp: gauge EFF + baris produksi */
+.modelErp{background:linear-gradient(150deg,#ffffff,#eef7e4)}
+.modelErp .modelHead span{background:#06231f;color:#b5e27a}
+.erpGauge{width:76px;height:76px;margin:0 auto 10px;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(circle at center,#fff 58%,transparent 59%),conic-gradient(#7ac74f 0 86%,#e4e7ec 86% 100%)}
+.erpGauge b{font-size:19px;line-height:1;color:#06231f}
+.erpGauge small{font-size:8px;font-weight:700;color:#667085;margin-top:3px}
+.erpRows{display:grid;gap:5px}
+.erpRows i{display:block;height:6px;border-radius:99px;background:linear-gradient(90deg,#12755a,#b5e27a);animation:growW 1.5s var(--easeSoft) both}
+@keyframes growW{from{transform:scaleX(.2);transform-origin:left}to{transform:scaleX(1)}}
+/* ZeeCRM: papan pipeline kanban */
+.modelCrm{background:linear-gradient(150deg,#ffffff,#f1eaff)}
+.modelCrm .modelHead span{background:#6d28d9;color:#fff}
+.crmBoard{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.crmCol{background:rgba(109,40,217,.08);border-radius:8px;padding:6px;display:grid;gap:6px;align-content:start;min-height:82px}
+.crmCol small{font-size:9px;font-weight:800;color:#6d28d9;text-transform:uppercase;letter-spacing:.05em}
+.crmCol i{display:block;background:#fff;border-radius:6px;padding:6px;box-shadow:0 3px 8px rgba(76,29,149,.14);animation:riseSoft 1.2s var(--easeSoft) both}
+.crmCol i b{display:block;height:6px;border-radius:99px;background:#c4b5fd;margin-bottom:5px}
+.crmCol i em{display:block;height:5px;width:62%;border-radius:99px;background:#e4e7ec}
+/* Codekita: katalog produk + keranjang */
+.modelCode{background:linear-gradient(150deg,#ffffff,#e7f8ec)}
+.modelCode .modelHead span{background:#0a7a3d;color:#fff}
+.codeGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:9px}
+.codeGrid i{display:block;background:#fff;border:1px solid #d3f0dc;border-radius:7px;padding:5px;animation:riseSoft 1.2s var(--easeSoft) both}
+.codeGrid i b{display:block;height:26px;border-radius:5px;background:linear-gradient(140deg,#4ade80,#0a7a3d);margin-bottom:5px}
+.codeGrid i:nth-child(2) b{background:linear-gradient(140deg,#fdb022,#f79009)}
+.codeGrid i:nth-child(3) b{background:linear-gradient(140deg,#53b1fd,#175cd3)}
+.codeGrid i:nth-child(4) b{background:linear-gradient(140deg,#f97066,#d92d20)}
+.codeGrid i em{display:block;height:5px;border-radius:99px;background:#e4e7ec}
+.codeCart{display:flex;justify-content:space-between;align-items:center;background:#06351f;color:#fff;border-radius:8px;padding:7px 10px;font-size:11px}
+.codeCart b{color:#4ade80}
+/* lp-codekita: mockup HP + tombol WhatsApp */
+.modelLp{background:transparent;box-shadow:none;display:grid;place-items:center;padding:0}
+.lpPhone{width:92px;height:126px;background:#fff;border:3px solid #1d2939;border-radius:18px;padding:8px 8px 10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 24px 38px rgba(0,0,0,.35);transform:rotate(-4deg)}
+.lpNotch{width:34px;height:5px;border-radius:99px;background:#1d2939;margin:0 auto}
+.lpPhone b{font-size:10px;color:#3f4a1f;text-align:center}
+.lpHero{display:block;height:38px;border-radius:9px;background:linear-gradient(140deg,#d9f99d,#657a2e)}
+.lpLine{display:block;height:6px;border-radius:99px;background:#e4e7ec}
+.lpLine.short{width:62%}
+.lpWa{margin-top:auto;background:#12b76a;color:#fff;font-size:9px;font-weight:800;text-align:center;border-radius:999px;padding:6px 4px}
+/* Porto: jendela browser gelap + tipografi besar */
+.modelPorto{background:linear-gradient(150deg,#1d2939,#101828);color:#fff}
+.portoTop{display:flex;gap:5px;margin-bottom:8px}
+.portoTop i{width:8px;height:8px;border-radius:50%;background:#f04438}
+.portoTop i:nth-child(2){background:#fdb022}.portoTop i:nth-child(3){background:#12b76a}
+.portoBig{font-size:34px;font-weight:900;letter-spacing:.14em;line-height:1;margin-bottom:10px}
+.portoGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.portoGrid i{display:block;height:30px;border-radius:6px;background:linear-gradient(140deg,#475467,#344054);animation:riseSoft 1.2s var(--easeSoft) both}
+.portoGrid i:nth-child(2){background:linear-gradient(140deg,#53b1fd,#175cd3)}
+.portoGrid i:nth-child(3){background:linear-gradient(140deg,#b5e27a,#12755a)}
+.modelPorto small{font-size:10px;font-weight:700;color:#d0d5dd;letter-spacing:.06em;text-transform:uppercase}
+@media(prefers-reduced-motion:reduce){.erpRows i,.crmCol i,.codeGrid i,.portoGrid i{animation:none!important}}
+/* will-change transform di ancestor mengurung scrim fixed sebatas kartu (kotak aneh) — cabut */
+.reveal,.main>*{will-change:auto}
+/* Panel Saring padat di atas; kartu 3D sponsor lebih tinggi agar isi tidak kepotong */
+.dashFilterSub{align-content:start}
+.sponsor3d{height:164px}
+.sponsorCard3d{inset:4px 12px 18px;padding:11px 12px}
+.modelHead{margin-bottom:8px}
+.erpGauge{width:62px;height:62px;margin-bottom:8px}
+.erpGauge b{font-size:17px}
+.crmCol{min-height:74px}
+.codeGrid i b{height:22px}
+.codeCart{padding:6px 10px}
+.portoBig{font-size:30px;margin-bottom:8px}
+.portoGrid i{height:26px}
+.lpPhone{height:134px}
+@media(max-width:760px){.sponsor3d{height:152px}}
+.dashFilterSub>label{margin:0}
+.dashFilterSub>.dashSearch{margin-bottom:8px;min-height:42px}
+.dashFilterSub>.dashCheck{min-height:42px;padding:6px 8px}
+/* Animasi fill-both menyisakan transform identity di kartu/grid -> scrim fixed terkurung sebatas kartu.
+   Saat filter terbuka, matikan animasi ancestor itu agar scrim benar-benar selayar & tak terlihat. */
+.statCard.filterOpen{animation:none;transform:none}
+.grid4.statGrid:has(.filterOpen){animation:none;transform:none}

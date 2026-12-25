@@ -1142,10 +1142,12 @@ export default function App(){
         {(()=>{const sp=SPONSOR[slide%SPONSOR.length];return <section key={slide} className={'promo sponsorPromo reveal promoIn '+sp.cls} onMouseEnter={()=>setPromoPause(true)} onMouseLeave={()=>{setPromoPause(false);setTilt({x:0,y:0})}} onMouseMove={e=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const r=e.currentTarget.getBoundingClientRect();setTilt({x:((e.clientX-r.left)/r.width-.5)*14,y:-((e.clientY-r.top)/r.height-.5)*12})}}>
           <a className="sponsorLink" href={sp.url} target="_blank" rel="noreferrer" aria-label={sp.cta+' (tab baru)'}>
             <div className="sponsor3d" aria-hidden="true" style={{transform:`perspective(900px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg)`}}>
-              <div className="sponsorCard3d"><div className="sponsorCardHead"><i/><i/><i/><b>{sp.nama}</b></div>
-              <div className="sponsorBars">{sp.bars.map((h,i)=><span key={i} style={{height:h+'%'}}/>)}</div>
-              <div className="sponsorMetric">{sp.metrik}</div></div>
-              <div className="sponsorChip chipA">{sp.tag}</div><div className="sponsorChip chipB">Demo</div>
+              {sp.cls==='spZeerp'&&<div className="sponsorCard3d modelErp"><div className="modelHead"><b>zeerp</b><span>LIVE EFF</span></div><div className="erpGauge"><b>86%</b><small>Produksi Per Jam</small></div><div className="erpRows"><i style={{width:'86%'}}/><i style={{width:'64%'}}/><i style={{width:'42%'}}/></div></div>}
+              {sp.cls==='spCrm'&&<div className="sponsorCard3d modelCrm"><div className="modelHead"><b>ZeeCRM</b><span>Pipeline</span></div><div className="crmBoard">{[['Baru',3],['Proses',2],['Deal',2]].map(([t,n])=><div className="crmCol" key={t}><small>{t}</small>{Array.from({length:n as number}).map((_,i)=><i key={i}><b/><em/></i>)}</div>)}</div></div>}
+              {sp.cls==='spCode'&&<div className="sponsorCard3d modelCode"><div className="modelHead"><b>Codekita</b><span>Katalog</span></div><div className="codeGrid">{[0,1,2,3].map(i=><i key={i}><b/><em/></i>)}</div><div className="codeCart"><span>Keranjang</span><b>QRIS demo</b></div></div>}
+              {sp.cls==='spLp'&&<div className="sponsorCard3d modelLp"><div className="lpPhone"><div className="lpNotch"/><b>lp-codekita</b><i className="lpHero"/><i className="lpLine"/><i className="lpLine short"/><span className="lpWa">Chat WhatsApp</span></div></div>}
+              {sp.cls==='spPorto'&&<div className="sponsorCard3d modelPorto"><div className="portoTop"><i/><i/><i/></div><div className="portoBig">REZI</div><div className="portoGrid">{[0,1,2].map(i=><i key={i}/>)}</div><small>Selected works</small></div>}
+              <div className="sponsorChip chipA">{sp.tag}</div><div className="sponsorChip chipB">{sp.metrik}</div>
               <div className="sponsorShadow"/>
             </div>
             <div className="sponsorText"><small>Sponsor · {sp.tag}</small><h2>{sp.judul}</h2><span className="promoLink">{sp.cta}<Icon n="arrowR" size={16}/></span></div>
