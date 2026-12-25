@@ -1562,3 +1562,19 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 .dashFilterSub>.dashCheck{margin-bottom:6px}
 /* Unduh Lockin Mobile dihapus: Fitur tidak lagi didorong ke bawah */
 .homeLower>.sideCard .appsTitle:last-of-type{margin-top:24px!important}
+
+/* Panel Saring konsisten: ukuran & posisi sama Cabang/Organisasi, slide ke bawah */
+.dashFilterPop{width:466px;height:352px;animation:dashSlideDown .45s var(--easeSoft) both;transform-origin:top left}
+.statGrid>.statCard:nth-child(4) .dashFilterPop{transform-origin:top right}
+@keyframes dashSlideDown{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:translateY(0)}}
+.dashFilterMain{height:100%}
+.dashFilterSub{height:100%;min-height:0}
+.dashFilterSub.slideDown{animation:dashSlideDown .32s var(--easeSoft) both}
+.dashCheckList{flex:1;min-height:0;max-height:none}
+@media(max-width:760px){
+ .dashFilterPop{width:min(320px,calc(100vw - 48px));height:384px;flex-direction:column}
+ .dashFilterMain{height:auto}
+ .dashFilterSub{flex:1;min-height:0;height:auto}
+}
+@media(prefers-reduced-motion:reduce){.dashFilterPop,.dashFilterSub.slideDown{animation:none}}
+.dashFilterNote{margin:auto 0 0;padding:10px 8px 2px;border-top:1px solid #eef1f6;font-size:12.5px;line-height:1.5;color:#98a2b3}
