@@ -456,15 +456,15 @@ tbody tr:hover{background:#f7f9fc}
 
 /* Menu Waktu flyout gelap + halaman Cuti */
 .waktuWrap{position:relative}
-.waktuFlyout{position:absolute;left:calc(100% + 10px);top:-6px;width:238px;background:#1c2536;color:#fff;border-radius:10px;padding:12px 8px;z-index:70;box-shadow:0 24px 54px rgba(10,18,38,.42);animation:flyIn .32s var(--ease,ease) both}
+.menuFlyout{position:absolute;left:calc(100% + 10px);top:-6px;width:238px;background:#1c2536;color:#fff;border-radius:10px;padding:12px 8px;z-index:70;box-shadow:0 24px 54px rgba(10,18,38,.42);animation:flyIn .32s var(--ease,ease) both}
 @keyframes flyIn{from{opacity:0;transform:translateX(-12px) scale(.98)}to{opacity:1;transform:none}}
-.waktuFlyout small{display:block;letter-spacing:.1em;font-size:11px;font-weight:800;color:#8fa0bd;padding:4px 14px 8px}
-.waktuFlyout small.addons{margin-top:12px}
-.waktuFlyout button{display:flex;align-items:center;gap:8px;width:100%;background:transparent;border:0;color:#fff;text-align:left;padding:11px 14px;border-radius:7px;font-size:15px;font-weight:600}
-.waktuFlyout button:hover{background:rgba(255,255,255,.09);transform:translateX(3px);box-shadow:none}
-.waktuFlyout button.on{background:#3b5bff;color:#fff}
-.waktuFlyout .newTag{margin-left:auto}
-.waktuFlyout .badge{margin-left:auto}
+.menuFlyout small{display:block;letter-spacing:.1em;font-size:11px;font-weight:800;color:#8fa0bd;padding:4px 14px 8px}
+.menuFlyout small.addons{margin-top:12px}
+.menuFlyout button{display:flex;align-items:center;gap:8px;width:100%;background:transparent;border:0;color:#fff;text-align:left;padding:11px 14px;border-radius:7px;font-size:15px;font-weight:600}
+.menuFlyout button:hover{background:rgba(255,255,255,.09);transform:translateX(3px);box-shadow:none}
+.menuFlyout button.on{background:#3b5bff;color:#fff}
+.menuFlyout .newTag{margin-left:auto}
+.menuFlyout .badge{margin-left:auto}
 .liveDot{margin-left:auto;width:26px;height:26px;border-radius:50%;background:#f76707;color:#fff;display:grid;place-items:center}
 .dirLayout{display:grid;grid-template-columns:212px 1fr;gap:18px;align-items:start}
 .dirNav{padding:16px 10px;position:sticky;top:76px}
@@ -512,17 +512,17 @@ tbody tr:hover{background:#f7f9fc}
 .centerRow{justify-content:center}
 .modalActions{margin:14px 0}
 @media(max-width:900px){.dirLayout{grid-template-columns:1fr}.dirNav{position:static;display:flex;flex-wrap:wrap;gap:6px}.dirNav small{width:100%}.dirNav button{width:auto}
-.waktuFlyout{left:8px;right:8px;width:auto;top:calc(100% + 6px)}
+.menuFlyout{left:8px;right:8px;width:auto;top:calc(100% + 6px)}
 .calCell{min-height:70px;padding:6px}.cutiFilters .searchField input{width:100%}}
-@media(prefers-reduced-motion:reduce){.waktuFlyout,.aksiMenu,.calCell,.liveFace.pulse{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.menuFlyout,.aksiMenu,.calCell,.liveFace.pulse{animation:none!important}}
 .sidebar{overflow:visible}
-.waktuFlyout{position:fixed;left:224px;top:238px}
+.menuFlyout{position:fixed;left:224px;top:238px}
 .cutiTable{min-width:820px;font-size:13.5px}
 .cutiTable th,.cutiTable td{padding:10px 8px}
 .cutiTable tbody tr{position:relative}
 .cutiTable td.aksiCell{z-index:9}
 .aksiMenu{z-index:60}
-@media(max-width:900px){.waktuFlyout{left:12px;right:12px;top:auto;width:auto}}
+@media(max-width:900px){.menuFlyout{left:12px;right:12px;top:auto;width:auto}}
 .cutiTable tbody tr:has(.aksiMenu){z-index:30}
 .saldoCards{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 
@@ -617,7 +617,7 @@ label{line-height:1.45}
  .sidebar{width:min(276px,85vw);z-index:60;overflow-y:auto}
  .popover,.plusMenu{position:fixed;left:12px;right:12px;top:64px;min-width:0;width:auto}
  .accountPanel{position:fixed;left:12px;right:12px;top:64px;width:auto;max-height:calc(100dvh - 160px);overflow:auto}
- .waktuFlyout{position:fixed;left:12px;right:12px;top:64px;width:auto;z-index:80}
+ .menuFlyout{position:fixed;left:12px;right:12px;top:64px;width:auto;z-index:80}
  .dirNav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
  .dirNav button{width:100%;text-align:left;justify-content:flex-start}
  .wizardSide{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -666,7 +666,7 @@ input,select,textarea{min-width:0}
  .dirNav small{grid-column:1/-1}
 }
 /* Rata kiri untuk menu navigasi (tombol aksi tetap tengah) */
-.sidebar button,.dirNav button,.wizardSide button,.waktuSide>button,.waktuSub button,.waktuFlyout button,.plusMenu button,.appsMenu button,.popover button,.accountMenu>button,.inboxCats button,.quick,.aksiMenu button{justify-content:flex-start;text-align:left}
+.sidebar button,.dirNav button,.wizardSide button,.waktuSide>button,.waktuSub button,.menuFlyout button,.plusMenu button,.appsMenu button,.popover button,.accountMenu>button,.inboxCats button,.quick,.aksiMenu button{justify-content:flex-start;text-align:left}
 .sidebar button span{flex:none}
 .banner{color:#1d2939}
 .banner.info{background:#dbeafe;color:#175cd3}
@@ -856,7 +856,7 @@ input,select,textarea{min-width:0}
 .sideFoot{margin:auto 4px 0;padding:14px 8px 2px;border-top:1px solid #d5dce8;font-size:12px;line-height:1.55;color:#667085}
 .sideFoot b{color:#344054;font-size:12.5px}
 .main{margin:var(--topH) 0 0 var(--sideW)}
-.waktuFlyout{left:calc(var(--sideW) + 12px);top:188px}
+.menuFlyout{left:calc(var(--sideW) + 12px);top:188px}
 /* Ripple dari titik kursor (--rx/--ry diisi App.tsx saat pointerdown) */
 .sidebar button::after,.topbar button::after,.bottomNav button::after{content:"";position:absolute;left:var(--rx,50%);top:var(--ry,50%);width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,rgba(23,92,211,.32) 0%,rgba(23,92,211,.14) 55%,transparent 72%);transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none;z-index:2}
 .sidebar button.rippling::after,.topbar button.rippling::after,.bottomNav button.rippling::after{animation:navRipple .6s ease-out}
@@ -882,7 +882,7 @@ input,select,textarea{min-width:0}
  .sidebar{top:var(--topH);width:min(288px,86vw);padding:14px 12px 18px;z-index:60;transition:transform .32s var(--ease)}
  .sidebar>button,.sidebar .waktuWrap>button{min-height:46px;height:46px}
  .main{margin:var(--topH) 0 0;padding:14px 12px 100px}
- .waktuFlyout{left:12px;right:12px;top:calc(var(--topH) + 8px);width:auto}
+ .menuFlyout{left:12px;right:12px;top:calc(var(--topH) + 8px);width:auto}
  .bottomNav{padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:4px}
  .bottomNav button{position:relative;overflow:hidden;isolation:isolate;min-height:56px;padding:7px 2px;gap:3px;border-radius:13px;font-size:11px;font-weight:600;color:#475467;justify-items:center;-webkit-tap-highlight-color:transparent;transition:background .18s ease,color .18s ease,transform .12s ease}
  .bottomNav button>span{width:24px;height:24px;display:grid;place-items:center;transition:transform .18s ease}
@@ -995,11 +995,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 @media(max-width:760px){.main{padding:14px 12px 100px}}
 
 /* ===== Flyout Waktu di luar sidebar: tidak ke-clip overflow/backdrop sidebar ===== */
-.waktuFlyout{position:fixed;left:calc(var(--sideW) + 12px);top:188px;width:238px;max-height:calc(100dvh - 208px);overflow-y:auto;z-index:120}
+.menuFlyout{position:fixed;left:calc(var(--sideW) + 12px);top:188px;width:238px;max-height:calc(100dvh - 208px);overflow-y:auto;z-index:120}
 .popover,.accountPanel{z-index:120}
 .aksiMenu{z-index:110}
 @media(max-width:760px){
- .waktuFlyout{left:12px;right:12px;top:calc(var(--topH) + 8px);width:auto;max-height:calc(100dvh - var(--topH) - 24px);z-index:130}
+ .menuFlyout{left:12px;right:12px;top:calc(var(--topH) + 8px);width:auto;max-height:calc(100dvh - var(--topH) - 24px);z-index:130}
  .popover,.accountPanel{z-index:130}
 }
 
@@ -1401,7 +1401,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 .tabFade{animation:tabFade .55s var(--easeSoft) both;display:flex;flex-direction:column;flex:1;min-height:0}
 @keyframes tabFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .tabs button{transition:color .35s var(--easeSoft),border-color .35s var(--easeSoft)}
-.sidebar button,.waktuFlyout button,.bottomNav button{transition:background .35s var(--easeSoft),color .35s var(--easeSoft),transform .2s var(--easeSoft)}
+.sidebar button,.menuFlyout button,.bottomNav button{transition:background .35s var(--easeSoft),color .35s var(--easeSoft),transform .2s var(--easeSoft)}
 .sidebar button:active,.bottomNav button:active{transform:scale(.985)}
 /* Tombol Lihat semua tidak terpotong */
 .homeRight{grid-template-rows:minmax(348px,1fr) minmax(300px,1fr)}
@@ -1652,3 +1652,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#84adff;box-sh
 .tabs button:active,.cutiTabs button:active,.profTabs button:active,.payrollTabs button:active{background:#eaf1fd}
 @media(prefers-reduced-motion:reduce){.tabs button,.cutiTabs button,.profTabs button,.payrollTabs button,.tabs button::after,.cutiTabs button::after,.profTabs button::after{transition:none}}
 .payrollTabs button.on:hover{background:#eef4ff;color:#175cd3}
+
+/* ===== Flyout menu sidebar konsisten (Karyawan/Waktu/Penggajian) ===== */
+.menuFlyout{top:var(--flyTop,188px);max-height:calc(100dvh - var(--flyTop,188px) - 20px)}
+@media(max-width:760px){.menuFlyout{top:calc(var(--topH) + 8px);max-height:calc(100dvh - var(--topH) - 24px)}}
+/* Panel terang Direktori dihapus: konten Karyawan full width, navigasi lewat flyout */
+.wizardWrap{grid-template-columns:minmax(0,1fr)}

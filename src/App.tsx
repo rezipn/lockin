@@ -124,7 +124,7 @@ export default function App(){
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',seedReq));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [timeOpen,setTimeOpen]=useState(false); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[]));
+ const [flyOpen,setFlyOpen]=useState(''); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[]));
  const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
@@ -206,7 +206,7 @@ export default function App(){
    document.addEventListener('pointerdown',h);return ()=>document.removeEventListener('pointerdown',h)},[]);
  const say=(m:string)=>{setToast(m);setTimeout(()=>setToast(''),3200)};
  const roleKey=user?.roleKey||'super_admin'; const isSuper=roleKey==='super_admin'; const isAdmin=roleKey==='admin'; const isKaryawan=roleKey==='karyawan'; const bisaInput=isSuper||isAdmin;
- const go=(v:View)=>{setView(v);setDrawer(false);setPop('');setTimeOpen(false);window.scrollTo({top:0,behavior:'smooth'})};
+ const go=(v:View)=>{setView(v);setDrawer(false);setPop('');setFlyOpen('');window.scrollTo({top:0,behavior:'smooth'})};
  const gagal=(e:any)=>{const m=e?.message||'Terjadi kesalahan. Coba lagi.';setApiError(m);say(m)};
  const muatServer=async(tk:string)=>{
    const [e,sh,at,rq,st,rc,rt]=await Promise.all([
@@ -395,9 +395,7 @@ export default function App(){
 
  const nav:[View,string,string][]=isKaryawan
    ?[['home','home','Beranda ESS'],['profile','user','Profil Saya'],['payroll','pay','Slip Gaji Saya']]
-   :[['home','home','Beranda'],['profile','user','Profil Karyawan'],['employees','users','Karyawan']];
- const nav2:[View,string,string][]=isKaryawan?[]
-   :[['payroll','pay','Penggajian'],['company','building','Perusahaan']];
+   :[['home','home','Beranda'],['profile','user','Profil Karyawan']];
  const saya=emps.find(e=>e.id===user.employeeId);
  const bisaMemutuskan=(r:Req)=>isSuper||(isKaryawan&&r.approverType==='job_position'&&!!saya&&saya.level===r.approverPosition&&r.empId!==user.employeeId);
  const reqTampil=isKaryawan?reqs.filter(r=>r.empId===user.employeeId||bisaMemutuskan(r)):reqs;
@@ -1065,24 +1063,39 @@ export default function App(){
   </header>
 
   <aside className={'sidebar '+(drawer?'open':'')}>
-    {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}{v==='employees'&&<i><Icon n="chevR" size={15}/></i>}</button>)}
-    <div className="waktuWrap">
-    <button className={['timeoff','attendance','overtime','calendar','shift','recap','liveness','approval'].includes(view)?'active':''} onClick={()=>setTimeOpen(!timeOpen)} aria-expanded={timeOpen}><span><Icon n="clock" size={19}/></span>Waktu<i><Icon n={timeOpen?'chevD':'chevR'} size={15}/></i></button>
-    </div>
-    {nav2.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}<i><Icon n="chevR" size={15}/></i></button>)}
-    {!isKaryawan&&<><div className="sideSep"/>
+    {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}</button>)}
+    {!isKaryawan&&<>
+    <button className={['employees','addEmployee','transfer','resignation','prorate','ptkp'].includes(view)?'active':''} onClick={()=>setFlyOpen(flyOpen==='karyawan'?'':'karyawan')} aria-expanded={flyOpen==='karyawan'} aria-haspopup="menu"><span><Icon n="users" size={19}/></span>Karyawan<i><Icon n={flyOpen==='karyawan'?'chevD':'chevR'} size={15}/></i></button>
+    <button className={['timeoff','attendance','overtime','calendar','shift','recap','liveness','approval'].includes(view)?'active':''} onClick={()=>setFlyOpen(flyOpen==='waktu'?'':'waktu')} aria-expanded={flyOpen==='waktu'} aria-haspopup="menu"><span><Icon n="clock" size={19}/></span>Waktu<i><Icon n={flyOpen==='waktu'?'chevD':'chevR'} size={15}/></i></button>
+    <button className={view==='payroll'?'active':''} onClick={()=>setFlyOpen(flyOpen==='penggajian'?'':'penggajian')} aria-expanded={flyOpen==='penggajian'} aria-haspopup="menu"><span><Icon n="pay" size={19}/></span>Penggajian<i><Icon n={flyOpen==='penggajian'?'chevD':'chevR'} size={15}/></i></button>
+    <button className={view==='company'?'active':''} onClick={()=>go('company')}><span><Icon n="building" size={19}/></span>Perusahaan</button>
+    <div className="sideSep"/>
     <button className={view==='settings'?'active':''} onClick={()=>go('settings')}><span><Icon n="gear" size={19}/></span>Pengaturan</button></>}
     <div className="sideFoot"><b>{user.role}</b><br/>{isSuper?'Approval default + gaji/pajak':isAdmin?'Input data · tanpa gaji/pajak':'ESS · data sendiri'}{server?' · '+modeLabel:<> · DEMO LOKAL</>}</div>
   </aside>
-    {timeOpen&&<div className="waktuFlyout" role="menu" aria-label="Menu Waktu">
+    {flyOpen==='karyawan'&&<div className="menuFlyout" style={{'--flyTop':'158px'} as any} role="menu" aria-label="Menu Karyawan">
+      <small>KARYAWAN</small>
+      {([['employees','Daftar karyawan'],['transfer','Pindah karyawan'],['resignation','Pengunduran diri massal'],['prorate','Impor/ekspor prorata'],['ptkp','Penyesuaian status PTKP']] as [View,string][]).map(([v,label])=>
+        <button key={v} role="menuitem" className={view===v?'on':''} onClick={()=>go(v)}>{label}</button>)}
+      <small className="addons">TAMBAHAN</small>
+      <button role="menuitem" className={view==='addEmployee'?'on':''} onClick={()=>go('addEmployee')}>Tambah karyawan</button>
+    </div>}
+    {flyOpen==='waktu'&&<div className="menuFlyout" style={{'--flyTop':'202px'} as any} role="menu" aria-label="Menu Waktu">
       <small>WAKTU</small>
       {([['timeoff','Cuti'],['attendance','Absensi'],['overtime','Lembur'],['calendar','Kalender'],['shift','Penjadwal'],['recap','Laporan Waktu']] as [View,string][]).map(([v,label])=>
-        <button key={v} role="menuitem" className={view===v?'on':''} onClick={()=>{go(v);setTimeOpen(false)}}>{label}{v==='recap'&&<em className="newTag">Baru</em>}</button>)}
-      <button role="menuitem" className={view==='approval'?'on':''} onClick={()=>{go('approval');setTimeOpen(false)}}>Persetujuan{(isKaryawan?pendingSaya:pending)>0&&<em className="badge">{isKaryawan?pendingSaya:pending}</em>}</button>
+        <button key={v} role="menuitem" className={view===v?'on':''} onClick={()=>go(v)}>{label}{v==='recap'&&<em className="newTag">Baru</em>}</button>)}
+      <button role="menuitem" className={view==='approval'?'on':''} onClick={()=>go('approval')}>Persetujuan{pending>0&&<em className="badge">{pending}</em>}</button>
       <small className="addons">TAMBAHAN</small>
-      <button role="menuitem" className={view==='liveness'?'on':''} onClick={()=>{go('liveness');setTimeOpen(false)}}>Liveness<span className="liveDot"><Icon n="eye" size={14}/></span></button>
+      <button role="menuitem" className={view==='liveness'?'on':''} onClick={()=>go('liveness')}>Liveness<span className="liveDot"><Icon n="eye" size={14}/></span></button>
     </div>}
-  {drawer&&<div className="scrim" onClick={()=>{setDrawer(false);setTimeOpen(false)}}/>}
+    {flyOpen==='penggajian'&&<div className="menuFlyout" style={{'--flyTop':'246px'} as any} role="menu" aria-label="Menu Penggajian">
+      <small>PENGGAJIAN</small>
+      <button role="menuitem" className={view==='payroll'&&payrollTab==='proses'?'on':''} onClick={()=>{setPayrollTab('proses');go('payroll')}}>Proses Penggajian</button>
+      <small className="addons">LAPORAN</small>
+      {([['absensi','Laporan Absensi'],['lembur','Laporan Lembur'],['gaji','Rincian Gaji']] as [string,string][]).map(([r,label])=>
+        <button key={r} role="menuitem" className={view==='payroll'&&payrollTab==='laporan'&&payrollReport===r?'on':''} onClick={()=>{setPayrollReport(r);setPayrollTab('laporan');go('payroll')}}>{label}{r==='gaji'&&<em className="newTag">{isAdmin?'Terkunci':'Baru'}</em>}</button>)}
+    </div>}
+  {drawer&&<div className="scrim" onClick={()=>{setDrawer(false);setFlyOpen('')}}/>}
 
   <main className="main" key={view}>
   {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}
@@ -2050,7 +2063,7 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,
    const blob=await buatXlsx(EMPLOYEE_HEADERS,[contoh]);
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='template-impor-karyawan-lockin.xlsx';a.click();
    say('Template impor .xlsx terunduh (54 kolom, 1 baris contoh dummy).');};
- return <div className="wizardWrap"><DirektoriSide active="employees" go={go}/><section className="card reveal wizardMain">
+ return <div className="wizardWrap"><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Karyawan</h1>
    <p className="muted">{rows.length} karyawan ditampilkan · {jumlah.aktif} aktif · {jumlah.resign} resign{server?' · dari server':' · data dummy'}</p></div>
   <div className="row wrap"><input placeholder="Cari nama / ID / posisi…" value={query} onChange={e=>{setQuery(e.target.value);setHalaman(1)}}/>
@@ -2451,19 +2464,12 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
  </div>;
 }
 
-// Menu Direktori Karyawan — semua item bisa diklik dan membuka halaman berfungsi.
-function DirektoriSide({active,go}:any){
- const items:[string,string][]=[['employees','Daftar karyawan'],['transfer','Pindah karyawan'],['resignation','Pengunduran diri massal'],['prorate','Impor/ekspor prorata'],['ptkp','Penyesuaian status PTKP']];
- return <aside className="wizardSide reveal"><small className="label">DIREKTORI KARYAWAN</small>
-  {items.map(([v,l])=><button key={v} className={active===v?'on':''} onClick={()=>go(v)}>{l}</button>)}
- </aside>;
-}
 function PengunduranMassal({emps,go,say,onProcess}:any){
  const [sel,setSel]=useState<number[]>([]); const [q,setQ]=useState(''); const [tanggal,setTanggal]=useState(today()); const [alasan,setAlasan]=useState('Pengunduran diri');
  const aktif=emps.filter((e:Emp)=>e.status!=='Resign'&&(e.name+e.nik+e.dept).toLowerCase().includes(q.toLowerCase()));
  const riwayat=emps.filter((e:Emp)=>e.status==='Resign');
  const toggle=(id:number)=>setSel(sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]);
- return <div className="wizardWrap"><DirektoriSide active="resignation" go={go}/><section className="card reveal wizardMain">
+ return <div className="wizardWrap"><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Pengunduran diri massal</h1><p className="muted">Pilih beberapa karyawan, tentukan tanggal efektif, lalu proses sekaligus. Status berubah menjadi Resign.</p></div>
   <span className="tag warnTag">{sel.length} dipilih</span></div>
   <div className="form2">
@@ -2497,7 +2503,7 @@ function ProrataKaryawan({emps,go,say,exportCsv,exportExcel}:any){
      const g=Number(c[2]||0),hk=Number(c[3]||26),hm=Number(c[4]||0);
      return{id:Date.now()+i,nama:c[0]||'-',nik:c[1]||'-',gaji:g,hariKerja:hk,hariMasuk:hm,prorata:hk>0?Math.round(g*Math.min(hm,hk)/hk):0}});
    if(parsed.length){setRows([...parsed,...rows]);say(parsed.length+' baris prorata terimpor.')}else say('CSV kosong. Format: Nama,NIK,Gaji,HariKerja,HariMasuk');})};
- return <div className="wizardWrap"><DirektoriSide active="prorate" go={go}/><section className="card reveal wizardMain">
+ return <div className="wizardWrap"><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Impor/ekspor prorata</h1><p className="muted">Hitung gaji prorata karyawan masuk/keluar di tengah periode. Simulasi dummy.</p></div>
   <div className="row wrap"><label className="fileBtn">Impor CSV<input type="file" accept=".csv" hidden onChange={e=>{const f=e.target.files?.[0];if(f)impor(f)}}/></label>
   <button className="primary" disabled={!rows.length} onClick={()=>exportExcel('prorata.xlsx',[['Nama','NIK','Gaji','HariKerja','HariMasuk','Prorata'],...rows.map(r=>[r.nama,r.nik,String(r.gaji),String(r.hariKerja),String(r.hariMasuk),String(r.prorata)])])}>Ekspor Excel</button></div></div>
@@ -2523,11 +2529,11 @@ function PenyesuaianPtkp({emps,go,say,exportExcel,isSuper}:any){
  const [ptkp,setPtkp]=useState<any>(()=>load('ptkp',{})); const [q,setQ]=useState('');
  const rows=emps.filter((e:Emp)=>(e.name+e.nik+e.dept).toLowerCase().includes(q.toLowerCase()));
  const ubah=(id:number,v:string)=>{const next={...ptkp,[id]:v};setPtkp(next);localStorage.setItem('lockin-ptkp',JSON.stringify(next));};
- if(!isSuper)return <div className="wizardWrap"><DirektoriSide active="ptkp" go={go}/><section className="card reveal wizardMain lockCard">
+ if(!isSuper)return <div className="wizardWrap"><section className="card reveal wizardMain lockCard">
   <h1 className="pageTitle">Penyesuaian status PTKP</h1>
   <p className="muted">PTKP berhubungan dengan pajak penghasilan, jadi khusus <b>Super Admin</b>. Admin tetap bisa input data karyawan, saldo cuti, absensi, dan jadwal.</p>
   <button className="primary" onClick={()=>go('employees')}>Ke Daftar karyawan</button></section></div>;
- return <div className="wizardWrap"><DirektoriSide active="ptkp" go={go}/><section className="card reveal wizardMain">
+ return <div className="wizardWrap"><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Penyesuaian status PTKP</h1><p className="muted">Super Admin: ubah status PTKP per karyawan untuk hitungan pajak. Tersimpan di perangkat ini (demo).</p></div>
   <div className="row wrap"><input placeholder="Cari karyawan…" value={q} onChange={e=>setQ(e.target.value)}/>
   <button className="primary" onClick={()=>{exportExcel('ptkp.xlsx',[['NIK','Nama','Departemen','Status PTKP'],...rows.map((e:Emp)=>[e.nik,e.name,e.dept,ptkp[e.id]||'TK/0'])]);say('Status PTKP diekspor Excel.')}}>Ekspor Excel</button></div></div>
@@ -2563,7 +2569,7 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
      email:d.email,phone:d.phone,birthPlace:d.birthPlace,birthDate:d.birthDate,marital:d.marital,religion:d.religion,blood:d.blood,
      address:d.sameAddress?d.citizenAddress:d.residential};
    await onSave(emp,!!d.undang,d.email);};
- return <div className="wizardWrap"><DirektoriSide active="employees" go={go}/>
+ return <div className="wizardWrap">
   <section className="card reveal wizardMain">
     <button className="link" onClick={onCancel}>Daftar karyawan</button>
     <h1 className="pageTitle">Tambah karyawan</h1>
@@ -2677,7 +2683,7 @@ function PindahKaryawan({emps,shifts,transfers,say,go,exportExcel,onCreate,onImp
      return{id:Date.now()+i,empId:0,name:c[0]||'-',dariDept:c[1]||'-',keDept:c[2]||'-',dariLevel:c[3]||'-',keLevel:c[4]||'-',
        dariShift:c[5]||'-',keShift:c[6]||'-',tanggal:c[7]||today(),alasan:'Impor CSV',status:'Berlaku'}});
    if(parsed.length)onImport(parsed);else say('File CSV kosong / format tidak dikenal.');})};
- return <div className="wizardWrap"><DirektoriSide active="transfer" go={go}/><section className="card reveal wizardMain">
+ return <div className="wizardWrap"><section className="card reveal wizardMain">
   <div className="headRow"><h1 className="pageTitle">Pindah karyawan</h1>
     <div className="row wrap">
       <button onClick={()=>exportExcel('pindah-karyawan.xlsx',[['Nama','Dari departemen','Ke departemen','Dari jabatan','Ke jabatan','Dari shift','Ke shift','Tanggal efektif','Status'],
