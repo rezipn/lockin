@@ -648,8 +648,8 @@ export default function App(){
  const dashTotal=(card:string)=>Math.round(totalEmp*dashFaktor(card));
  const dashToggle=(card:string,group:'cabang'|'org',val:string)=>setDashSel(prev=>{const cur=prev[card]||{cabang:['PT Jumpwin Sports Indonesia'],org:[]};const list=cur[group].includes(val)?cur[group].filter(x=>x!==val):[...cur[group],val];return{...prev,[card]:{...cur,[group]:list}}});
  const dashFilterUI=(card:string)=>{const sel=dashSel[card]||{cabang:['PT Jumpwin Sports Indonesia'],org:[]};const aktif=sel.org.length+(sel.cabang.length?0:1);const open=dashFilter?.card===card;const grup=dashFilter?.group||'cabang';const opsi=grup==='cabang'?['PT Jumpwin Sports Indonesia']:DEPTS;const q=(dashFilter?.q||'').toLowerCase();
-  return <div className="cardFoot dashFoot"><button className={'link dashFilterBtn'+(aktif?' aktif':'')} aria-expanded={open} onClick={()=>setDashFilter(open?null:{card,group:'cabang',q:''})}>Saring{aktif?` · ${aktif}`:''}<Icon n="chevD" size={15}/></button>
-  {open&&<><button className="dashScrim" aria-label="Tutup saringan" onClick={()=>setDashFilter(null)}/><div className="dashFilterPop" role="menu">
+  return <div className="cardFoot dashFoot"><button className={'link dashFilterBtn'+(aktif?' aktif':'')} aria-expanded={open} onClick={()=>setDashFilter(open?null:{card,group:'cabang',q:''})}>Filter{aktif?` · ${aktif}`:''}<Icon n="chevD" size={15}/></button>
+  {open&&<><button className="dashScrim" aria-label="Tutup filter" onClick={()=>setDashFilter(null)}/><div className="dashFilterPop" role="menu">
     <div className="dashFilterMain">{[['cabang','Cabang'],['organisasi','Organisasi']].map(([g,l])=><button key={g} className={grup===g?'on':''} onMouseEnter={()=>setDashFilter({card,group:g,q:''})} onClick={()=>setDashFilter({card,group:g,q:''})}>{l}<Icon n="chevR" size={15}/></button>)}</div>
     <div className="dashFilterSub slideDown" key={grup}><label className="dashSearch"><Icon n="search" size={16}/><input autoFocus placeholder="Cari..." value={dashFilter?.q||''} onChange={e=>setDashFilter({card,group:grup,q:e.target.value})}/></label>
     {grup==='cabang'&&<label className="dashCheck"><input type="checkbox" checked={sel.cabang.length>0} onChange={()=>dashToggle(card,'cabang','PT Jumpwin Sports Indonesia')}/><span>Pilih semua cabang</span></label>}
@@ -1167,12 +1167,11 @@ export default function App(){
             </div>
             <div className="sponsorText"><small>Sponsor · {sp.tag}</small><h2>{sp.judul}</h2><span className="promoLink">{sp.cta}<Icon n="arrowR" size={16}/></span></div>
           </a>
-          <div className="promoNav"><button aria-label="Banner sebelumnya" onClick={()=>setSlide((slide+SPONSOR.length-1)%SPONSOR.length)}><Icon n="chevL" size={16}/></button><button aria-label="Banner berikutnya" onClick={()=>setSlide((slide+1)%SPONSOR.length)}><Icon n="chevR" size={16}/></button></div>
           <div className="promoDots">{SPONSOR.map((x,i)=><button key={x.nama} aria-label={'Banner '+x.nama} className={slide===i?'on':''} onClick={()=>setSlide(i)}/>)}</div>
         </section>})()}
         <section className="card reveal announceCard">
           <div className="tabs">{['Pengumuman','Kontrak & Percobaan','Tugas'].map(t=><button key={t} className={announceTab===t?'on':''} onClick={()=>setAnnounceTab(t)}>{t}</button>)}</div>
-          <div className="announceTools"><select aria-label="Saring pengumuman" onChange={e=>say('Saringan: '+e.target.value)}><option>Saring</option><option>Semua</option><option>HR</option><option>Operasional</option></select><input placeholder="Cari" onKeyDown={e=>{if(e.key==='Enter')say('Pencarian pengumuman: '+(e.target as HTMLInputElement).value)}}/></div>
+          <div className="announceTools"><select aria-label="Filter pengumuman" onChange={e=>say('Filter: '+e.target.value)}><option>Filter</option><option>Semua</option><option>HR</option><option>Operasional</option></select><input placeholder="Cari" onKeyDown={e=>{if(e.key==='Enter')say('Pencarian pengumuman: '+(e.target as HTMLInputElement).value)}}/></div>
           <div key={announceTab} className="tabFade">{announceTab==='Pengumuman'?<><button className="announceInput" onClick={()=>setModal({type:'announce'})}><span className="avatar sm">{initials(user.name)}</span>Apa yang ingin kamu umumkan?</button><p className="emptyNote">Belum ada pengumuman untuk ditampilkan</p></>
           :announceTab==='Kontrak & Percobaan'?<p className="emptyNote">{hitungStatus('Percobaan')} karyawan masa percobaan · {hitungStatus('Kontrak')} karyawan kontrak (data dummy).</p>
           :<p className="emptyNote">{pending} tugas persetujuan menunggu. <button className="link" onClick={()=>go('approval')}>Buka persetujuan</button></p>}</div>

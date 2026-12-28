@@ -1745,3 +1745,31 @@ select{appearance:none;-webkit-appearance:none;padding-right:36px;background-ima
 .camEmpty{display:grid;place-items:center;gap:10px;color:#d0d5dd}
 .profileNavMain,.profileSub button{height:42px;min-height:42px;padding-top:0;padding-bottom:0}
 @media(max-width:760px){.reportMenu button{min-height:82px}}
+
+/* ===== Filter label, banner dots lingkaran, sidebar profil lebih lega (28 Des) ===== */
+/* Banner sponsor: tanpa tombol panah, indikator lingkaran kecil sederhana */
+.promoDots{right:26px;bottom:20px;gap:8px;align-items:center;z-index:3}
+.promoDots button{width:8px;height:8px;min-width:8px;min-height:8px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.42);box-shadow:0 1px 4px rgba(0,0,0,.18);cursor:pointer;transition:background .35s var(--easeSoft),transform .35s var(--easeSoft),opacity .35s var(--easeSoft)}
+.promoDots button:hover{background:rgba(255,255,255,.75);transform:scale(1.18)}
+.promoDots button.on{background:#fff;transform:scale(1.28)}
+.promoDots button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(255,255,255,.55)}
+/* Sidebar profil: lebih lebar, jarak antarmenu lebih tinggi, tidak mepet tepi */
+@media(min-width:901px){
+ .profileLayout{grid-template-columns:252px minmax(0,1fr)}
+ .profileSide{padding:40px 22px 28px;gap:18px}
+ .profileWho{gap:7px;padding-bottom:24px}
+ .profileAvatarWrap{margin-bottom:10px}
+ .profileNav{gap:6px}
+ .profileNavMain{height:50px;min-height:50px;padding:0 16px;border-radius:11px}
+ .profileSub{gap:4px;margin:2px 0 8px}
+ .profileSub button{height:48px;min-height:48px;padding:0 10px 0 20px;border-radius:11px;line-height:1.35;font-size:14.5px;white-space:nowrap}
+ .profilePick{margin-top:20px;padding-top:20px}
+}
+@media(max-width:900px){
+ .profileSide{padding:28px 20px 20px;gap:16px}
+ .profileNav{gap:6px}
+ .profileNavMain{height:50px;min-height:50px;padding:0 16px;border-radius:11px}
+ .profileSub{gap:4px}
+ .profileSub button{height:48px;min-height:48px;padding:0 10px 0 20px;border-radius:11px;line-height:1.35;font-size:14.5px;white-space:nowrap}
+}
+@media(prefers-reduced-motion:reduce){.promoDots button{transition:none}}
