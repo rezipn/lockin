@@ -114,12 +114,17 @@ const demo = {
   approvalRoutes: { ...RUTE_DEFAULT },
   settings: { company: 'PT Contoh Manufaktur', lat: -6.9667, lng: 110.4167, radius: 200, selfie: true, gps: true, quota: 'unlimited' },
   users: [
-    { id: 1, email: 'superadmin@contoh.id', password: 'demo123', name: 'Super Admin', role: 'super_admin', employee_id: null },
-    { id: 2, email: 'admin@contoh.id', password: 'demo123', name: 'Admin HR', role: 'admin', employee_id: null },
+    { id: 1, email: 'superadmin@contoh.id', password: 'demo123', name: 'Super Admin', role: 'super_admin', employee_id: 25 },
+    { id: 2, email: 'admin@contoh.id', password: 'demo123', name: 'Admin HR', role: 'admin', employee_id: 26 },
     { id: 3, email: 'karyawan@contoh.id', password: 'demo123', name: 'Andi Pratama', role: 'karyawan', employee_id: 1, employee_code: 'EMP-1001', phone: '0812-0000-1001' },
   ],
 };
 demo.employees[9].level = 'Manajer'; // contoh pemohon tanpa jalur jabatan -> approval default Super Admin
+// Semua role tetap absen untuk dirinya: Super Admin & Admin demo terhubung ke data karyawan dummy.
+demo.employees.push(
+  { id: 25, nik: 'EMP-1025', name: 'Super Admin Contoh', department: 'HR & GA', level: 'Manajer', status: 'Tetap', gender: 'Laki-laki', shift_name: 'Kantor', join_date: '2024-01-15', leave_balance: 12, active: true },
+  { id: 26, nik: 'EMP-1026', name: 'Admin HR Contoh', department: 'HR & GA', level: 'Staf', status: 'Tetap', gender: 'Perempuan', shift_name: 'Kantor', join_date: '2024-02-15', leave_balance: 12, active: true },
+);
 demo.attendance = demo.employees.slice(0, 18).map((e, i) => ({
   id: i + 1, employee_id: e.id, work_date: hariIni(), type: 'Masuk',
   clock_time: new Date(`${hariIni()}T0${6 + (i % 2)}:${String(42 + i).padStart(2, '0')}:00+07:00`).toISOString(),
@@ -571,16 +576,15 @@ app.delete('/api/shifts/:id', auth, hanya('super_admin', 'admin'), bungkus(async
 app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
   const type = teks(req.body?.type, 10);
   if (!['Masuk', 'Pulang'].includes(type)) return res.status(400).json({ error: 'Tipe absensi harus Masuk atau Pulang.' });
-  // Karyawan hanya untuk dirinya: employee_id diambil dari token, bukan dari kiriman HP.
+  // Semua role (Super Admin/Admin/Karyawan) absen hanya untuk dirinya:
+  // employee_id selalu dari token, bukan dari kiriman HP.
   let employeeId = req.user.employee_id ?? null;
   const diminta = req.body?.employee_id ?? req.body?.empId ?? null;
-  if (req.user.role === 'karyawan') {
-    if (!employeeId) return res.status(403).json({ error: 'Akun Anda belum terhubung ke data karyawan. Hubungi HR.' });
-    if (diminta != null && Number(diminta) !== Number(employeeId))
-      return res.status(403).json({ error: 'Karyawan hanya bisa absen untuk dirinya sendiri.' });
-  } else if (diminta != null) employeeId = Number(diminta);
-  if (!employeeId || !Number.isInteger(Number(employeeId)))
-    return res.status(400).json({ error: 'Pilih karyawan yang absen.' });
+  if (!employeeId) return res.status(403).json({ error: 'Akun Anda belum terhubung ke data karyawan. Hubungi HR.' });
+  if (diminta != null && Number(diminta) !== Number(employeeId))
+    return res.status(403).json({ error: 'Anda hanya bisa absen untuk diri sendiri.' });
+  if (!Number.isInteger(Number(employeeId)))
+    return res.status(400).json({ error: 'Akun Anda belum terhubung ke data karyawan. Hubungi HR.' });
   employeeId = Number(employeeId);
   const emp = await ambilKaryawan(employeeId);
   if (!emp) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
@@ -594,7 +598,7 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
       (lng != null && (typeof lng !== 'number' || lng < -180 || lng > 180)))
     return res.status(400).json({ error: 'Koordinat GPS tidak valid.' });
   const selfie = typeof req.body?.selfie === 'string' ? req.body.selfie : '';
-  if (settings.selfie && !selfie) return res.status(400).json({ error: 'Selfie wajib untuk absensi.' });
+  // Swafoto opsional seperti Talenta mobile; settings.selfie hanya menampilkan opsinya.
 
   const distance = (lat != null && lng != null) ? distM(settings.lat, settings.lng, lat, lng) : null;
   const outside = distance != null && distance > settings.radius;
@@ -623,7 +627,8 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
     fs.writeFileSync(path.join(UPLOAD_DIR, selfiePath), buf);
   }
 
-  const note = outside ? 'Menunggu persetujuan' : 'GPS + selfie';
+  const catatan = teks(req.body?.note, 500);
+  const note = catatan || (outside ? 'Menunggu persetujuan' : selfie ? 'GPS + swafoto' : 'GPS · swafoto opsional tidak diambil');
   let record;
   if (!pool) {
     record = {

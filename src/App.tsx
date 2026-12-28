@@ -99,7 +99,9 @@ const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
 const NAMES=['Andi Pratama','Budi Santoso','Citra Lestari','Dewi Anggraini','Eko Wijaya','Fitri Rahmawati','Galih Permana','Hana Kusuma','Irfan Hakim','Joko Susilo','Kartika Sari','Lukman Nulhakim','Maya Putri','Nanda Rizki','Oktavia Rini','Putra Mahesa','Rina Amelia','Sigit Prasetyo','Tania Dewi','Umar Faruq','Vina Melati','Wahyu Hidayat','Yuni Astuti','Zaki Ramadhan'];
-const seedEmp:Emp[]=NAMES.map((name,i)=>({id:i+1,nik:'EMP-'+String(1001+i),name,dept:DEPTS[i%DEPTS.length],level:i===9?'Manajer':i%9===0?'Pemimpin':i%5===0?'Staf':'Operator',status:i%7===0?'Kontrak':i%4===0?'Percobaan':'Tetap',gender:i%3===0?'Laki-laki':'Perempuan',shift:['Pagi','Siang','Malam'][i%3],join:`202${2+(i%3)}-0${1+(i%9)}-15`,leaveBalance:12-(i%5),email:i===0?'karyawan@contoh.id':`karyawan${i+1}@contoh.id`,phone:'0812-0000-'+String(1001+i)}));
+const seedEmp:Emp[]=[...NAMES.map((name,i)=>({id:i+1,nik:'EMP-'+String(1001+i),name,dept:DEPTS[i%DEPTS.length],level:i===9?'Manajer':i%9===0?'Pemimpin':i%5===0?'Staf':'Operator',status:i%7===0?'Kontrak':i%4===0?'Percobaan':'Tetap',gender:i%3===0?'Laki-laki':'Perempuan',shift:['Pagi','Siang','Malam'][i%3],join:`202${2+(i%3)}-0${1+(i%9)}-15`,leaveBalance:12-(i%5),email:i===0?'karyawan@contoh.id':`karyawan${i+1}@contoh.id`,phone:'0812-0000-'+String(1001+i)})),
+ {id:25,nik:'EMP-1025',name:'Super Admin Contoh',dept:'HR & GA',level:'Manajer',status:'Tetap',gender:'Laki-laki',shift:'Kantor',join:'2024-01-15',leaveBalance:12,email:'superadmin@contoh.id',phone:'0812-0000-1025'},
+ {id:26,nik:'EMP-1026',name:'Admin HR Contoh',dept:'HR & GA',level:'Staf',status:'Tetap',gender:'Perempuan',shift:'Kantor',join:'2024-02-15',leaveBalance:12,email:'admin@contoh.id',phone:'0812-0000-1026'}];
 const seedShift:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
 const today=()=>new Date().toISOString().slice(0,10);
 const seedAtt:Att[]=seedEmp.slice(0,18).map((e,i)=>({id:i+1,empId:e.id,date:today(),type:'Masuk',time:`0${6+(i%2)}:${String(42+i).padStart(2,'0')}`,lat:-6.9667,lng:110.4167,dist:40+i*7,status:i>14?'Telat':'Tepat waktu',note:'GPS + selfie'}));
@@ -482,15 +484,15 @@ function EditAbsensiForm({modal,shifts,onSave,onClose,say}:any){
 export default function App(){
  const [user,setUser]=useState(()=>{const q=new URLSearchParams(location.search);
    if(q.has('demo')){const r=q.get('role');
-     if(r==='admin')return{name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',email:'admin@contoh.id'};
+     if(r==='admin')return{name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',employeeId:26,email:'admin@contoh.id'};
      if(r==='karyawan')return{name:'Andi Pratama',role:ROLE_LABEL.karyawan,roleKey:'karyawan',employeeId:1,email:'karyawan@contoh.id'};
-     return{name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',email:'superadmin@contoh.id'};}
+     return{name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',employeeId:25,email:'superadmin@contoh.id'};}
    const lama=load<any>('user',null);
    if(lama&&!lama.roleKey)lama.roleKey=lama.role==='Supervisor'?'admin':lama.role==='Karyawan'?'karyawan':'super_admin';
    if(lama)lama.role=ROLE_LABEL[lama.roleKey]||lama.role;
    return lama});
  const [view,setView]=useState<View>(()=>(new URLSearchParams(location.search).get('view') as View)||'home');
- const [emps,setEmps]=useState<Emp[]>(()=>load('emps',seedEmp));
+ const [emps,setEmps]=useState<Emp[]>(()=>{const lama=load<Emp[]>('emps',seedEmp);const kurang=seedEmp.filter(e=>e.id>=25&&!lama.some(x=>x.id===e.id));return kurang.length?[...lama,...kurang]:lama});
  const [shifts,setShifts]=useState<Shift[]>(()=>load('shifts',seedShift));
  const [atts,setAtts]=useState<Att[]>(()=>load('atts',seedAtt));
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',seedReq));
@@ -498,7 +500,7 @@ export default function App(){
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
  const [flyOpen,setFlyOpen]=useState(''); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[]));
  const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
- const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false);
+ const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
  const [mode,setMode]=useState<Mode>(forceLocal?'lokal':'memeriksa');
  const [dbMode,setDbMode]=useState('');
@@ -680,7 +682,7 @@ export default function App(){
        else if(loginMode==='employee')rk=identifier.toUpperCase()==='EMP-1001'?'karyawan':'';
        else if(loginMode==='phone')rk=norm(identifier)==='081200001001'?'karyawan':'';
        if(!rk||loginPw!=='demo123')throw new Error('Identitas atau kata sandi demo salah. Gunakan tombol akses demo di bawah bila ragu.');
-       setUser({name:rk==='admin'?'Admin HR':rk==='karyawan'?'Andi Pratama':'Super Admin',role:ROLE_LABEL[rk],roleKey:rk,email:rk==='admin'?'admin@contoh.id':rk==='karyawan'?'karyawan@contoh.id':'superadmin@contoh.id',employeeId:rk==='karyawan'?1:undefined});
+       setUser({name:rk==='admin'?'Admin HR':rk==='karyawan'?'Andi Pratama':'Super Admin',role:ROLE_LABEL[rk],roleKey:rk,email:rk==='admin'?'admin@contoh.id':rk==='karyawan'?'karyawan@contoh.id':'superadmin@contoh.id',employeeId:rk==='karyawan'?1:rk==='admin'?26:25});
        return;
      }
      const j=await api('/api/auth/login','',{method:'POST',body:JSON.stringify({identifierType:loginMode,identifier,email:loginEmail,password:loginPw,captchaToken,captchaSimulation:!captchaCfg?.captcha?.siteKey&&captchaOk})});
@@ -778,8 +780,8 @@ export default function App(){
          </div>
          <button className="loginForgot" onClick={()=>{setLoginMode('forgot');setApiError('');setLoginInfo('')}}>{en?'Forgot password':'Lupa kata sandi'}</button>
          {!server&&<div className="loginDemo"><span>{en?'Demo access':'Akses demo'}</span><div>
-           <button onClick={()=>setUser({name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',email:'superadmin@contoh.id'})}>Super Admin</button>
-           <button onClick={()=>setUser({name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',email:'admin@contoh.id'})}>Admin</button>
+           <button onClick={()=>setUser({name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',employeeId:25,email:'superadmin@contoh.id'})}>Super Admin</button>
+           <button onClick={()=>setUser({name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',employeeId:26,email:'admin@contoh.id'})}>Admin</button>
            <button onClick={()=>setUser({name:'Andi Pratama',role:ROLE_LABEL.karyawan,roleKey:'karyawan',employeeId:1,email:'karyawan@contoh.id'})}>Karyawan ESS</button>
          </div><small>{en?'Manual demo login: karyawan@contoh.id / EMP-1001 / 0812-0000-1001, password demo123.':'Login demo manual: karyawan@contoh.id / EMP-1001 / 0812-0000-1001, kata sandi demo123.'}</small></div>}
        </section>
@@ -814,6 +816,13 @@ export default function App(){
    ?[['home','home','Beranda ESS'],['profile','user','Profil Saya'],['payroll','pay','Slip Gaji Saya']]
    :[['home','home','Beranda'],['profile','user','Profil Karyawan']];
  const saya=emps.find(e=>e.id===user.employeeId);
+ const ownEmpId=user.employeeId??(isAdmin?26:isSuper?25:1);
+ const ownEmp=saya||emps.find(e=>e.id===ownEmpId);
+ const ownShiftName=ownEmp?.shift||'Kantor';
+ const ownShift=shifts.find(x=>x.name===ownShiftName)||{id:0,name:ownShiftName,start:'08:00',end:'17:00',grace:15};
+ const attSayaHariIni=atts.filter(a=>a.empId===ownEmpId&&a.date===today());
+ const clockInSaya=attSayaHariIni.find(a=>a.type==='Masuk');
+ const clockOutSaya=attSayaHariIni.find(a=>a.type==='Pulang');
  const bisaMemutuskan=(r:Req)=>isSuper||(isKaryawan&&r.approverType==='job_position'&&!!saya&&saya.level===r.approverPosition&&r.empId!==user.employeeId);
  const reqTampil=isKaryawan?reqs.filter(r=>r.empId===user.employeeId||bisaMemutuskan(r)):reqs;
  const pendingSaya=reqTampil.filter(r=>r.status==='Menunggu'&&(isSuper||bisaMemutuskan(r))).length;
@@ -871,30 +880,36 @@ export default function App(){
    else setShifts(shifts.filter(x=>x.id!==s.id));
    say('Shift '+s.name+' dihapus.')};;
 
- const getGps=()=>{if(!navigator.geolocation)return say('GPS tidak didukung browser ini.');navigator.geolocation.getCurrentPosition(p=>{const d=distM(settings.lat,settings.lng,p.coords.latitude,p.coords.longitude);setGps({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),dist:d});say(d<=settings.radius?'Lokasi di dalam radius kantor.':'Di luar radius — clock tetap bisa, masuk persetujuan.')},()=>say('Izin lokasi ditolak. Aktifkan GPS lalu coba lagi.'),{enableHighAccuracy:true,timeout:10000})};
+ const getGps=(diam=false)=>{if(!navigator.geolocation){say('GPS tidak didukung browser ini.');return}setGpsBusy(true);navigator.geolocation.getCurrentPosition(p=>{const d=distM(settings.lat,settings.lng,p.coords.latitude,p.coords.longitude);setGps({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),dist:d});setGpsBusy(false);if(!diam)say(d<=settings.radius?'Lokasi di dalam radius kantor.':'Di luar radius — clock tetap bisa, masuk persetujuan.')},()=>{setGpsBusy(false);say('Izin lokasi ditolak. Aktifkan GPS lalu coba lagi.')},{enableHighAccuracy:true,timeout:10000,maximumAge:30000})};
  const startCam=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});streamRef.current=s;setCamOn(true);setTimeout(()=>{if(videoRef.current)videoRef.current.srcObject=s},50)}catch{say('Kamera tidak bisa dibuka. Pakai tombol upload foto.')}};
  const stopCam=()=>{streamRef.current?.getTracks().forEach(t=>t.stop());setCamOn(false)};
  const capture=()=>{const v=videoRef.current;if(!v)return;const c=document.createElement('canvas');const w=640;c.width=w;c.height=Math.round(w*v.videoHeight/Math.max(1,v.videoWidth));c.getContext('2d')?.drawImage(v,0,0,c.width,c.height);setSelfie(c.toDataURL('image/jpeg',0.72));stopCam();say('Selfie terambil & terkompres (±80–120 KB).')};
  const uploadSelfie=(f:File)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const w=Math.min(640,img.width);c.width=w;c.height=Math.round(w*img.height/img.width);c.getContext('2d')?.drawImage(img,0,0,c.width,c.height);setSelfie(c.toDataURL('image/jpeg',0.72));say('Foto terunggah & terkompres.')};img.src=URL.createObjectURL(f)};
- const clock=async(type:'Masuk'|'Pulang')=>{
-   if(settings.gps&&!gps){tandaiSalah('[data-validasi="gps"]','Ambil lokasi GPS dulu.');return say('Ambil lokasi GPS dulu.');}
-   if(settings.selfie&&!selfie){tandaiSalah('[data-validasi="selfie"]','Ambil selfie dulu.');return say('Ambil selfie dulu.');}
-   const now=new Date();const time=now.toTimeString().slice(0,5);
-   const outside=gps&&gps.dist>settings.radius;
-   const empId=user.employeeId??emps[0]?.id;
-   if(server){
-     try{
-       const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:empId,type,lat:gps?.lat,lng:gps?.lng,selfie})});
-       await muatServer(token); setSelfie('');
-       say(`Absen ${type} tercatat pukul ${time} · ${j.status}${j.status==='Di luar radius'?' — menunggu persetujuan':''}.`);
-     }catch(err){gagal(err)}
-     return;
-   }
-   const rec:Att={id:Date.now(),empId:empId||1,date:today(),type,time,lat:gps?.lat,lng:gps?.lng,dist:gps?.dist,status:outside?'Di luar radius':(type==='Masuk'&&time>'07:10'?'Telat':'Tepat waktu'),selfie,note:outside?'Menunggu persetujuan':'GPS + selfie'};
-   setAtts([rec,...atts]);
-   if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius (${gps.dist} m)`,status:'Menunggu',...ruteUntuk(emps.find(e=>e.id===rec.empId)?.level||'',rute)},...reqs]);
-   setSelfie('');say(`Absen ${type} tercatat pukul ${time}.`);
- };
+ const clock=async(type:'Masuk'|'Pulang',catatan='')=>{
+    if(settings.gps&&!gps){tandaiSalah('[data-validasi="gps"]','Ambil lokasi GPS dulu.');say('Ambil lokasi GPS dulu.');return null}
+    // Swafoto opsional seperti Talenta mobile; GPS tetap mengikuti pengaturan Super Admin.
+    const now=new Date();const time=now.toTimeString().slice(0,5);
+    const outside=!!(gps&&gps.dist>settings.radius);
+    const menit=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3,5));
+    let selisih=menit(time)-menit(ownShift.start); if(selisih<-720)selisih+=1440;
+    const telat=type==='Masuk'&&selisih>(ownShift.grace||0);
+    const status=outside?'Di luar radius':telat?'Telat':'Tepat waktu';
+    const note=catatan.trim()||(outside?'Menunggu persetujuan':selfie?'GPS + swafoto':'GPS · swafoto opsional tidak diambil');
+    if(server){
+      try{
+        const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:ownEmpId,type,lat:gps?.lat,lng:gps?.lng,selfie,note:catatan.trim()})});
+        await muatServer(token); setSelfie('');
+        return {type,time,status:j.status||status,outside:j.status==='Di luar radius',telat:(j.status||status)==='Telat',dist:j.distance??gps?.dist};
+      }catch(err){gagal(err);return null}
+    }
+    const rec:Att={id:Date.now(),empId:ownEmpId,date:today(),type,time,lat:gps?.lat,lng:gps?.lng,dist:gps?.dist,status,selfie,note};
+    setAtts([rec,...atts]);
+    if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius (${gps.dist} m)`,status:'Menunggu',...ruteUntuk(ownEmp?.level||'',rute)},...reqs]);
+    setSelfie('');
+    return {type,time,status,outside,telat,dist:gps?.dist};
+  };
+ const openClock=(type:'Masuk'|'Pulang')=>{setClockNote('');setClockFlow({type,step:'map'});if(settings.gps)getGps(true)};
+ const submitClock=async()=>{if(!clockFlow||clockBusy)return;setClockBusy(true);const hasil=await clock(clockFlow.type,clockNote);setClockBusy(false);if(hasil)setClockFlow({type:clockFlow.type,step:'success',hasil})};
 
  const empKeBody=(emp:Emp)=>({nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:emp.shift,join_date:emp.join||null,leave_balance:emp.leaveBalance,
    position:emp.position||'',level_raw:emp.levelRaw||'',status_raw:emp.statusRaw||'',resign_date:emp.resignDate||null,end_date:emp.endDate||null,sign_date:emp.signDate||null,
@@ -1431,7 +1446,70 @@ export default function App(){
     </section>;
   })();
 
- return <div className="shell">
+ const tanggalJadwal=new Date().toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+ const mobileHome=<section className="mobileHome" aria-label="Beranda mobile Lockin">
+   <div className="mobileGreet"><Avatar user={user}/><div><span>{sapaan},</span><b>{user.name}</b><small>{user.role} · DEMO · DATA DUMMY</small></div></div>
+   <div className="mobileShiftCard">
+     <div className="mobileShiftHead">Jadwal shift untuk {tanggalJadwal}</div>
+     <div className="mobileShiftBody">
+       <b>{ownShiftName}</b><span>{ownShift.start} - {ownShift.end}</span>
+       <div className="mobileClockBtns">
+         <button onClick={()=>openClock('Masuk')}><Icon n="logout" size={22}/>Clock in</button>
+         <button onClick={()=>openClock('Pulang')}><Icon n="logout" size={22}/>Clock out</button>
+       </div>
+       <p>{clockOutSaya?`Anda telah berhasil clock out pada pukul ${clockOutSaya.time}`:clockInSaya?`Anda telah berhasil clock in pada pukul ${clockInSaya.time}`:'Anda belum clock in hari ini'}</p>
+     </div>
+   </div>
+   <div className="mobileShortcuts">
+     {[
+       ['wallet','Reimbursement',()=>{setProfileTab('keuangan');setUmumTab('penggantian');go('profile')}],
+       ['calendar','Cuti',()=>go('timeoff')],
+       ['pin','Presensi Online',()=>openClock(clockInSaya&&!clockOutSaya?'Pulang':'Masuk')],
+       ['clock','Lembur',()=>go('overtime')],
+       ['form','Daftar Kehadiran',()=>go('attendance')],
+       ['pay','Slip Gaji',()=>go('payroll')],
+       ['calendar','Kalender',()=>go('calendar')],
+       ['apps','Semua Aplikasi',()=>setDrawer(true)],
+     ].map(([ic,label,aksi]:any,i)=><button key={label} onClick={aksi}><span className={'mobileShortcutIcon c'+(i%4)}><Icon n={ic} size={25}/></span>{label}</button>)}
+   </div>
+   <div className="mobileAnnounce">
+     <div><h2>Pengumuman</h2><button className="link" onClick={()=>go('inbox')}>Lihat semua</button></div>
+     <span className="mobileAnnounceIcon"><Icon n="form" size={42}/></span>
+     <b>Belum ada pengumuman</b><p>Pengumuman perusahaan akan muncul di sini</p>
+   </div>
+ </section>;
+ const clockOverlay=clockFlow&&<div className="clockOverlay" role="dialog" aria-modal="true" aria-label={clockFlow.type==='Masuk'?'Clock in':'Clock out'}>
+   {clockFlow.step==='map'?<>
+     <header className="clockHead"><button aria-label="Kembali" onClick={()=>{stopCam();setClockFlow(null)}}><Icon n="chevL" size={27}/></button><h1>Clock {clockFlow.type==='Masuk'?'in':'out'}</h1><button aria-label="Muat ulang GPS" onClick={()=>getGps()}><Icon n="swap" size={24}/></button></header>
+     <div className="clockShiftChip"><span>{ownShiftName}</span><b><Icon n="calendar" size={18}/>{tanggalJadwal} ({ownShift.start} - {ownShift.end})</b></div>
+     <div className="clockMap"><PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={430}/></div>
+     <section className="clockSheet">
+       <div className="clockGpsStatus" data-validasi="gps" tabIndex={-1}>{gps?<><Icon n="pin" size={20}/><span><b>{gps.dist<=settings.radius?'Di dalam radius kantor':'Di luar radius kantor'}</b><small>{gps.dist} m dari kantor · akurasi ±{gps.acc} m{gps.dist>settings.radius?' · tetap tercatat, masuk persetujuan':''}</small></span></>:<><Icon n="pin" size={20}/><span><b>{gpsBusy?'Mencari lokasi GPS…':'Lokasi belum terdeteksi'}</b><small>Aktifkan izin lokasi, lalu muat ulang GPS.</small></span><button onClick={()=>getGps()}>Ambil GPS</button></>}</div>
+       <label className="clockNote"><Icon n="form" size={21}/><input value={clockNote} onChange={e=>setClockNote(e.target.value)} placeholder="Catatan (opsional)"/></label>
+       <div className="clockSelfie">
+         {camOn?<><video ref={videoRef} autoPlay playsInline muted/><div><button className="primary" onClick={capture}>Ambil swafoto</button><button onClick={stopCam}>Tutup kamera</button></div></>
+         :selfie?<><img src={selfie} alt="Swafoto absensi"/><div><b>Swafoto siap</b><button onClick={()=>setSelfie('')}>Hapus</button></div></>
+         :<button className="clockSelfieBtn" onClick={startCam}><span><Icon n="camera" size={22}/>Ambil swafoto (opsional)</span><Icon n="chevR" size={20}/></button>}
+         {!camOn&&!selfie&&<label className="clockUpload">Unggah foto<input type="file" accept="image/*" capture="user" hidden onChange={e=>e.target.files?.[0]&&uploadSelfie(e.target.files[0])}/></label>}
+       </div>
+       <button className="clockSubmit" disabled={clockBusy||(settings.gps&&!gps)} onClick={submitClock}>{clockBusy?'Mengirim…':'Kirim'}</button>
+     </section>
+   </>:<>
+     <header className="clockSuccessHead"><button aria-label="Tutup" onClick={()=>setClockFlow(null)}><Icon n="x" size={28}/></button></header>
+     <section className="clockSuccess">
+       <span className="clockSuccessIcon"><Icon n="check" size={72}/></span>
+       <h1>Jam {clockFlow.type==='Masuk'?'masuk':'pulang'} berhasil</h1>
+       <p>Jadwal: {tanggalJadwal}<br/><b>{ownShiftName}</b><br/>{ownShift.start}-{ownShift.end}</p>
+       <strong className={clockFlow.hasil.telat||clockFlow.hasil.outside?'late':''}>{clockFlow.hasil.time}</strong>
+       <span className={'clockSuccessStatus '+(clockFlow.hasil.telat||clockFlow.hasil.outside?'late':'ok')}>{clockFlow.hasil.outside?'Di luar radius · menunggu persetujuan':clockFlow.hasil.telat?'Terlambat hadir':clockFlow.type==='Masuk'?'Tepat waktu':'Clock out tercatat'}</span>
+       <p>Presensi Anda berhasil terkirim. Data akan muncul di log dalam beberapa saat.</p>
+       <button className="clockSubmit" onClick={()=>{setClockFlow(null);go('home')}}>Kembali ke beranda</button>
+       <button className="link clockListLink" onClick={()=>{setClockFlow(null);go('attendance')}}>Lihat daftar absensi</button>
+     </section>
+   </>}
+ </div>;
+
+ return <div className={'shell'+(view==='home'?' homeShell':'')}>
   <header className="topbar">
     <button className="iconBtn burger" aria-label="Menu" onClick={()=>setDrawer(!drawer)}><Icon n="menu"/></button>
     <div className="brand"><img className="logo" src="logo.svg" alt="Logo Jumpwin"/><b>Jumpwin Sports Indonesia</b><span className="hris">HRIS<Icon n="chevD" size={14}/></span><span className={'modeTag '+(server?'server':'local')}>{modeLabel}</span><span className={'roleTag '+roleKey}>{user.role}</span></div>
@@ -1516,6 +1594,7 @@ export default function App(){
 
   <main className="main" key={view}>
   {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}
+  {view==='home'&&mobileHome}
   {view==='home'&&isKaryawan&&<>
     <section className="card heroCard reveal"><div className="heroText">
       <h1>{sapaan}{namaSapaan}!</h1>
@@ -1682,14 +1761,14 @@ export default function App(){
         </section>
         <div className="grid2">
           <section className="card reveal"><h3>Absen Masuk / Pulang — {user.name}</h3>
-            <div className="camBox" data-validasi="selfie" tabIndex={-1}>{camOn?<video ref={videoRef} autoPlay playsInline muted/>:selfie?<img src={selfie} alt="Selfie"/>:<div className="camEmpty"><Icon n="camera" size={52}/><span>Selfie belum diambil</span></div>}</div>
+            <div className="camBox" data-validasi="selfie" tabIndex={-1}>{camOn?<video ref={videoRef} autoPlay playsInline muted/>:selfie?<img src={selfie} alt="Selfie"/>:<div className="camEmpty"><Icon n="camera" size={52}/><span>Swafoto belum diambil (opsional)</span></div>}</div>
             <div className="row wrap">
               {!camOn?<button className="primary" onClick={startCam}>Buka kamera</button>:<><button className="primary" onClick={capture}>Ambil selfie</button><button onClick={stopCam}>Tutup kamera</button></>}
               <label className="fileBtn">Unggah foto<input type="file" accept="image/*" capture="user" hidden onChange={e=>e.target.files?.[0]&&uploadSelfie(e.target.files[0])}/></label>
-              <button data-validasi="gps" onClick={getGps}><Icon n="pin" size={17}/>Ambil GPS</button>
+              <button data-validasi="gps" onClick={()=>getGps()}><Icon n="pin" size={17}/>Ambil GPS</button>
             </div>
             <p className="muted">{gps?`Lokasi ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} · akurasi ±${gps.acc} m · jarak kantor ${gps.dist} m (radius ${settings.radius} m)`:'Lokasi belum diambil.'} Di luar radius tetap tercatat lalu masuk persetujuan, bukan penolakan otomatis.</p>
-            <div className="row"><button className="primary big" onClick={()=>clock('Masuk')}>Absen Masuk</button><button className="big" onClick={()=>clock('Pulang')}>Absen Pulang</button></div>
+            <div className="row"><button className="primary big" onClick={()=>openClock('Masuk')}>Absen Masuk</button><button className="big" onClick={()=>openClock('Pulang')}>Absen Pulang</button></div>
           </section>
           <section className="card reveal attendanceSummary"><h3>Peta radius GPS kantor</h3>
             <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={300}/>
@@ -1717,7 +1796,7 @@ export default function App(){
       {attTab==='pengaturan'&&<section className="card reveal attCard"><h3>Pengaturan Absensi</h3>
         <div className="kv"><span>Titik kantor</span><b>{settings.lat.toFixed(5)}, {settings.lng.toFixed(5)}</b></div>
         <div className="kv"><span>Radius GPS</span><b>{settings.radius} meter</b></div>
-        <div className="kv"><span>Wajib selfie</span><b>{settings.selfie?'Ya':'Tidak'}</b></div>
+        <div className="kv"><span>Swafoto opsional</span><b>{settings.selfie?'Ya':'Tidak'}</b></div>
         <div className="kv"><span>Wajib GPS</span><b>{settings.gps?'Ya':'Tidak'}</b></div>
         <p className="muted">Hanya <b>Super Admin</b> yang dapat mengubah titik dan radius, melalui menu Pengaturan atau Perusahaan. Admin dan Karyawan hanya melihat (read-only), termasuk di menu Absensi ini.</p>
         <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={300}/>
@@ -2413,7 +2492,7 @@ export default function App(){
       <label>Garis lintang kantor<input name="lat" type="number" step="any" min="-90" max="90" defaultValue={settings.lat} required/></label>
       <label>Garis bujur kantor<input name="lng" type="number" step="any" min="-180" max="180" defaultValue={settings.lng} required/></label>
       <label>Radius GPS (meter)<input name="radius" type="number" min="10" max="5000" defaultValue={settings.radius} required/></label>
-      <label className="check"><input name="selfie" type="checkbox" defaultChecked={settings.selfie}/> Wajib selfie</label>
+      <label className="check"><input name="selfie" type="checkbox" defaultChecked={settings.selfie}/> Tampilkan swafoto opsional</label>
       <label className="check"><input name="gps" type="checkbox" defaultChecked={settings.gps}/> Wajib GPS</label>
       </fieldset>
       <div className="row wrap">{isSuper&&<button className="primary">Simpan</button>}
@@ -2450,9 +2529,14 @@ export default function App(){
   </main>
 
   <nav className="bottomNav">
-    {(isKaryawan?[['home','home','ESS'],['attendance','clock','Absensi'],['approval','check','Pengajuan'],['payroll','pay','Slip Gaji'],['profile','user','Profil']] as [View,string,string][]:[['home','home','Beranda'],['attendance','clock','Absensi'],['approval','check','Persetujuan'],['recap','report','Rekap'],['profile','user','Profil']] as [View,string,string][]).map(([v,ic,l])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={20}/></span>{l}</button>)}
+    <button className={view==='home'?'active':''} onClick={()=>go('home')}><span><Icon n="home" size={21}/></span>Beranda</button>
+    <button className={['employees','profile'].includes(view)?'active':''} onClick={()=>go(isKaryawan?'profile':'employees')}><span><Icon n="users" size={21}/></span>Pegawai</button>
+    <button className={view==='approval'?'active':''} onClick={()=>request('Cuti')}><span><Icon n="plus" size={23}/></span>Pengajuan</button>
+    <button className={view==='inbox'?'active':''} onClick={()=>go('inbox')}><span><Icon n="bell" size={21}/></span>Inbox{(isKaryawan?pendingSaya:pending)>0&&<em>{isKaryawan?pendingSaya:pending}</em>}</button>
+    <button className={view==='account'?'active':''} onClick={()=>go('account')}><span><Icon n="user" size={21}/></span>Akun</button>
   </nav>
 
+  {clockOverlay}
   {modal&&<div className="modalScrim drawerScrim" onClick={()=>setModal(null)}><div role="dialog" aria-modal="true" className={'modal drawerPanel'+(['attEdit','attHistory'].includes(modal.type)?' modalWide':'')} onClick={e=>e.stopPropagation()}>
     <button className="modalX" aria-label="Tutup" onClick={()=>setModal(null)}><Icon n="x" size={19}/></button>
     {modal.type==='request'&&<form onSubmit={submitRequest}><h2>Pengajuan {modal.kind}</h2>

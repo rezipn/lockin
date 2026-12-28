@@ -1982,3 +1982,63 @@ td .customField{margin:0;min-width:150px}
    popover fixed dropdown/tanggal/jam bergeser dari posisi trigger-nya. */
 .reveal,.main>*,.modal,.drawerPanel,.sidebar button,.topbar,.kv,.quick,.promoIn,tbody tr,.stat,.shiftCard,.msgRow,.popover,.accountPanel,section,.card,form,.wizardWrap,.wizardMain,.wizardForm,.detailSection,.personalWrap{animation-fill-mode:backwards!important}
 .reveal,.main>*{will-change:auto}
+
+/* ===== Beranda + Clock mobile model Talenta (semua role tetap absen) ===== */
+.mobileHome{display:none}
+.clockOverlay{position:fixed;inset:0;z-index:240;background:#fff;color:#101828;overflow-y:auto;animation:clockIn .45s var(--easeSoft)}
+@keyframes clockIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.clockHead{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:52px 1fr 52px;align-items:center;min-height:76px;padding:12px 18px;background:#c8102e;color:#fff}
+.clockHead h1{margin:0;text-align:center;font-size:25px}
+.clockHead button{width:48px;height:48px;min-height:48px;border:0;background:transparent;color:#fff;box-shadow:none}
+.clockShiftChip{position:relative;z-index:4;margin:18px auto -34px;width:min(680px,calc(100% - 32px));padding:16px 20px;background:#fff;border-radius:16px;box-shadow:0 12px 32px rgba(16,24,40,.18);display:grid;gap:5px}
+.clockShiftChip span{color:#667085}.clockShiftChip b{display:flex;align-items:center;gap:9px;font-size:18px}
+.clockMap{max-width:760px;margin:0 auto}.clockMap .petaLeaflet{height:430px!important;border:0;border-radius:0}.clockMap .petaLegend{padding:10px 16px;background:#fff}
+.clockSheet{position:relative;z-index:4;max-width:760px;margin:-8px auto 0;padding:22px 22px 34px;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -12px 34px rgba(16,24,40,.12);display:grid;gap:16px}
+.clockGpsStatus{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid #dbe7ff;border-radius:15px;background:#f5f8ff;color:#175cd3}
+.clockGpsStatus span{display:grid;gap:2px;flex:1}.clockGpsStatus small{color:#475467}.clockGpsStatus button{min-height:40px}
+.clockNote{display:flex;align-items:center;gap:14px;margin:0;padding:4px 2px;border-bottom:1px solid #eaecf0;color:#344054}
+.clockNote input{border:0;margin:0;padding:14px 0;box-shadow:none!important;font-size:17px}
+.clockSelfie{display:grid;gap:12px}.clockSelfie video,.clockSelfie img{width:100%;max-height:340px;object-fit:cover;border-radius:18px;background:#101828}
+.clockSelfie>div{display:flex;align-items:center;gap:12px}.clockSelfieBtn{width:100%;min-height:58px;display:flex;align-items:center;justify-content:space-between;border:0;border-bottom:1px solid #eaecf0;border-radius:0;background:#fff;color:#344054;font-size:17px;box-shadow:none}
+.clockSelfieBtn span{display:flex;align-items:center;gap:14px}.clockUpload{justify-self:start;margin:0;color:#175cd3;font-weight:700;cursor:pointer}
+.clockSubmit{width:100%;min-height:62px;border:0;border-radius:12px;background:#0b63ce;color:#fff;font-size:19px;font-weight:800;box-shadow:0 12px 26px rgba(11,99,206,.24)}
+.clockSubmit:disabled{opacity:.45;cursor:not-allowed}
+.clockSuccessHead{padding:18px}.clockSuccessHead button{width:48px;height:48px;border:0;background:transparent;box-shadow:none}
+.clockSuccess{max-width:620px;margin:0 auto;padding:28px 24px 48px;text-align:center;display:grid;justify-items:center;gap:16px}
+.clockSuccessIcon{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:#079455;color:#fff;box-shadow:0 20px 44px rgba(7,148,85,.28);animation:clockPop .7s var(--easeSoft)}
+@keyframes clockPop{from{opacity:0;transform:scale(.72)}to{opacity:1;transform:scale(1)}}
+.clockSuccess h1{margin:8px 0 0;font-size:31px}.clockSuccess p{margin:0;color:#475467;line-height:1.65;font-size:17px}
+.clockSuccess strong{font-size:48px;line-height:1;color:#079455}.clockSuccess strong.late{color:#d92d20}
+.clockSuccessStatus{font-size:18px;font-weight:750;color:#079455}.clockSuccessStatus.late{color:#d92d20}
+.clockSuccess .clockSubmit{margin-top:26px}.clockListLink{font-size:17px}
+@media(max-width:760px){
+ .homeShell .topbar{display:none}
+ .homeShell .main{padding-top:18px}
+ .mobileHome{display:grid;gap:18px;margin-bottom:20px;animation:clockIn .6s var(--easeSoft)}
+ .homeShell .main>.banner,.homeShell .heroCard{display:none!important}
+ .mobileGreet{display:flex;align-items:center;gap:13px;padding:4px 2px}
+ .mobileGreet .avatar{width:48px;height:48px;background:#e4e7ec;color:#667085}
+ .mobileGreet div{display:grid;gap:1px}.mobileGreet span{color:#475467}.mobileGreet b{font-size:19px}.mobileGreet small{color:#98a2b3;font-size:11px;letter-spacing:.04em}
+ .mobileShiftCard{overflow:hidden;border:1px solid #f0b8c1;border-radius:18px;background:#fff1f3;box-shadow:0 14px 34px rgba(200,16,46,.12)}
+ .mobileShiftHead{padding:15px 16px;background:#d92d20;color:#fff;text-align:center;font-weight:800;font-size:17px}
+ .mobileShiftBody{padding:22px 18px 20px;text-align:center;display:grid;justify-items:center;gap:7px}
+ .mobileShiftBody>b{font-size:24px}.mobileShiftBody>span{font-size:20px}
+ .mobileClockBtns{width:100%;display:grid;grid-template-columns:1fr 1fr;margin-top:16px;background:#fff;border:1px solid #d0d5dd;border-radius:15px;overflow:hidden}
+ .mobileClockBtns button{min-height:64px;border:0;border-radius:0;background:#fff;color:#101828;font-size:19px;font-weight:750;box-shadow:none}
+ .mobileClockBtns button+button{border-left:1px solid #eaecf0}.mobileClockBtns button:first-child .ic{color:#175cd3}.mobileClockBtns button:last-child .ic{color:#d92d20}
+ .mobileShiftBody p{margin:12px 0 0;font-size:16px;color:#344054}
+ .mobileShortcuts{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border:1px solid #eaecf0;border-radius:18px;overflow:hidden}
+ .mobileShortcuts button{min-height:104px;border:0;border-radius:0;background:#fff;color:#101828;display:grid;place-items:center;align-content:center;gap:9px;padding:13px 4px;font-size:13.5px;line-height:1.25;box-shadow:none}
+ .mobileShortcuts button:nth-child(-n+4){border-bottom:1px solid #eaecf0}
+ .mobileShortcutIcon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:#fff;background:#12a5b4}
+ .mobileShortcutIcon.c1{background:#6941c6}.mobileShortcutIcon.c2{background:#f04438}.mobileShortcutIcon.c3{background:#dd2590}
+ .mobileAnnounce{background:#fff;border:1px solid #eaecf0;border-radius:18px;padding:20px;text-align:center;display:grid;justify-items:center;gap:8px}
+ .mobileAnnounce>div{width:100%;display:flex;align-items:center;justify-content:space-between}.mobileAnnounce h2{margin:0;font-size:25px}
+ .mobileAnnounceIcon{margin-top:18px;color:#175cd3}.mobileAnnounce>b{font-size:21px}.mobileAnnounce p{margin:0;color:#475467;font-size:16px}
+ .clockHead{min-height:72px;padding:10px 12px}.clockHead h1{font-size:24px}
+ .clockShiftChip{margin-top:14px}.clockMap .petaLeaflet{height:390px!important}
+ .clockSheet{padding:20px 18px 30px}
+ .bottomNav button{position:relative}.bottomNav em{position:absolute;top:3px;right:calc(50% - 24px);min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#d92d20;color:#fff;font-size:11px;font-style:normal;display:grid;place-items:center}
+}
+@media(prefers-reduced-motion:reduce){.clockOverlay,.mobileHome,.clockSuccessIcon{animation:none}}
+.clockMap .leaflet-top{top:92px}
