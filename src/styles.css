@@ -1773,3 +1773,46 @@ select{appearance:none;-webkit-appearance:none;padding-right:36px;background-ima
  .profileSub button{height:48px;min-height:48px;padding:0 10px 0 20px;border-radius:11px;line-height:1.35;font-size:14.5px;white-space:nowrap}
 }
 @media(prefers-reduced-motion:reduce){.promoDots button{transition:none}}
+
+/* ===== Validasi form: scroll + fokus + highlight field yang belum sesuai ===== */
+input.fieldInvalid,select.fieldInvalid,textarea.fieldInvalid{
+  border-color:#d92d20!important;background:#fff7f6!important;
+  box-shadow:0 0 0 4px rgba(217,45,32,.14)!important;color:#7a271a}
+input.fieldInvalid:focus,select.fieldInvalid:focus,textarea.fieldInvalid:focus{
+  border-color:#d92d20!important;box-shadow:0 0 0 4px rgba(217,45,32,.2)!important}
+input[type=checkbox].fieldInvalid,input[type=radio].fieldInvalid{
+  border-color:#d92d20!important;box-shadow:0 0 0 4px rgba(217,45,32,.18)!important;background:#fff7f6!important}
+button.fieldInvalid,.camBox.fieldInvalid,.tableWrap.fieldInvalid,.captchaWidget.fieldInvalid{
+  outline:2px solid #d92d20!important;outline-offset:2px;box-shadow:0 0 0 5px rgba(217,45,32,.14)!important}
+.fieldLabelInvalid{color:#b42318}
+.fieldLabelInvalid::after{
+  content:attr(data-validation-error);display:block;margin-top:6px;
+  color:#b42318;font-size:12.5px;line-height:1.4;font-weight:650;letter-spacing:0}
+.detailRow.fieldLabelInvalid::after{grid-column:2}
+.captchaCheck.fieldLabelInvalid{flex-wrap:wrap}
+.captchaCheck.fieldLabelInvalid::after{flex-basis:100%}
+@keyframes fieldShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}55%{transform:translateX(4px)}80%{transform:translateX(-2px)}}
+.fieldShake{animation:fieldShake .42s ease}
+.loginSubmit.isDisabled{background:#eaecf0;color:#98a2b3;box-shadow:none}
+.loginSubmit.isDisabled:hover{background:#e2e6ee;transform:none}
+@media(prefers-reduced-motion:reduce){.fieldShake{animation:none}}
+
+/* ===== Sidebar profil: teks tidak keluar, scrollbar tipis rapi ===== */
+.profileSide{overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#c4cedd transparent;overscroll-behavior:contain}
+.profileSide::-webkit-scrollbar{width:6px}
+.profileSide::-webkit-scrollbar-track{background:transparent}
+.profileSide::-webkit-scrollbar-thumb{background:#c4cedd;border-radius:99px}
+.profileSide::-webkit-scrollbar-thumb:hover{background:#9fb0c7}
+.profileWho,.profileNav,.profilePick{min-width:0;max-width:100%}
+.profileSideName{max-width:100%;overflow-wrap:anywhere;text-wrap:balance}
+.profileWho p{max-width:100%;overflow-wrap:anywhere;line-height:1.4}
+.profileNavMain,.profileSub button{
+  height:auto;min-height:50px;white-space:normal;overflow-wrap:anywhere;
+  line-height:1.35;text-align:left}
+.profileSub button{min-height:48px}
+.profileNavMain i{flex:none;margin-left:8px}
+.profilePick select{max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+@media(max-width:900px){
+  .profileSide{overflow:visible}
+  .profileNavMain,.profileSub button{min-height:48px}
+}
