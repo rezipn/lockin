@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Children, isValidElement, useEffect, useMemo, useRef, useState } from 'react';
 import { ATTENDANCE_CODE_LABELS, ATTENDANCE_TOTAL_HEADERS, EMPLOYEE_HEADERS, SALARY_ALLOWANCE_HEADERS, SALARY_DEDUCTION_HEADERS, analisisImpor, bacaFileAbsensi, bacaFileGaji, bacaFileKaryawan, barisKeEmp, buatXlsx, buatXlsxAbsensi, buatXlsxGaji, buatXlsxLembur, bacaFileLembur, formatDurasi, empKeBaris, hariDalamBulan, hitungBarisGaji, hitungTotalAbsensi } from './excel';
 import type { BarisAbsensi, BarisGaji, BarisLembur, HasilBacaAbsensi, HasilBacaGaji, HasilBacaLembur } from './excel';
 
@@ -9,7 +9,7 @@ import type { BarisAbsensi, BarisGaji, BarisLembur, HasilBacaAbsensi, HasilBacaG
 type FieldValidasi=HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement;
 const labelField=(el:HTMLElement)=>{
   const lab=el.closest('label');
-  if(lab){const c=lab.cloneNode(true) as HTMLElement;c.querySelectorAll('input,select,textarea,button,small').forEach(x=>x.remove());
+  if(lab){const c=lab.cloneNode(true) as HTMLElement;c.querySelectorAll('input,select,textarea,button,small,.customField').forEach(x=>x.remove());
     const t=(c.textContent||'').replace(/\s+/g,' ').replace(/\*$/,'').trim();if(t)return t}
   const row=el.closest('.detailRow');const rowLabel=row?.querySelector(':scope > span')?.textContent?.trim();if(rowLabel)return rowLabel;
   return el.getAttribute('aria-label')||el.getAttribute('placeholder')||(el as FieldValidasi).name||'Field ini';
@@ -32,7 +32,9 @@ const bersihkanSalah=(el:HTMLElement)=>{
   wadah?.classList.remove('fieldLabelInvalid');wadah?.removeAttribute('data-validation-error');
 };
 const tandaiSalah=(target:HTMLElement|string|null|undefined,pesan?:string,scroll=true)=>{
-  const el=(typeof target==='string'?document.querySelector(target):target) as HTMLElement|null;
+  let el=(typeof target==='string'?document.querySelector(target):target) as HTMLElement|null;
+  if(el&&el.tagName==='INPUT'&&(el as HTMLInputElement).type==='hidden')
+    el=(el.closest('.customField')?.querySelector('.customTrigger') as HTMLElement|null)||el;
   if(!el)return null;
   const msg=pesan||(('validity' in el)?pesanField(el as FieldValidasi):'Bagian ini wajib dilengkapi dulu.');
   el.classList.add('fieldInvalid');el.setAttribute('aria-invalid','true');
@@ -185,6 +187,297 @@ function PetaRadius({lat,lng,radius,gps,editable,onPick,height=320}:{lat:number;
 }
 const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z',info:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13h.01M12 11v5',warn:'M12 3L2.5 20h19zM12 10v4M12 17.5h.01',dots:'M12 5h.01M12 12h.01M12 19h.01',arrowR:'M4 12h15M13 6l6 6-6 6',x:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',chevL:'M15 6l-6 6 6 6',camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',pin:'M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'};
 const Icon=({n,size=20}:{n:string;size?:number})=>n==='grid'?<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5,12,19].map(y=>[5,12,19].map(x=><circle key={x+'-'+y} cx={x} cy={y} r="1.9"/>))}</svg>:<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[n]||ICONS.apps}/></svg>;
+
+/* ===== Kontrol custom: dropdown, jam, tanggal, bulan =====
+   Menggantikan <PilihCustom> dan input time/date/month native yang kaku.
+   API meniru elemen aslinya (name/value/defaultValue/onChange e.target.value)
+   supaya semua form lama tetap jalan, termasuk FormData lewat hidden input. */
+type KontrolProps={children?:any;name?:string;value?:any;defaultValue?:any;onChange?:(e:any)=>void;className?:string;disabled?:boolean;required?:boolean;min?:string;max?:string;[k:string]:any};
+const teksAnak=(n:any):string=>{
+  if(n==null||typeof n==='boolean')return '';
+  if(typeof n==='string'||typeof n==='number')return String(n);
+  if(Array.isArray(n))return n.map(teksAnak).join('');
+  if(isValidElement(n))return teksAnak((n.props as any).children);
+  return '';
+};
+const opsiDariAnak=(children:any):{value:string;label:string}[]=>{
+  const out:{value:string;label:string}[]=[];
+  const jalan=(n:any)=>{
+    Children.forEach(n,(c:any)=>{
+      if(!isValidElement(c))return;
+      if(c.type==='option'){const label=teksAnak((c.props as any).children).trim();
+        out.push({value:String((c.props as any).value??label),label});}
+      else jalan((c.props as any).children);
+    });
+  };
+  jalan(children);return out;
+};
+function usePopover(){
+  const [open,setOpen]=useState(false);
+  const [pos,setPos]=useState<any>(null);
+  const wrapRef=useRef<HTMLDivElement>(null);
+  const buka=()=>{
+    const r=wrapRef.current?.getBoundingClientRect();
+    if(r){const lebar=Math.max(r.width,220);
+      const keAtas=window.innerHeight-r.bottom<340&&r.top>340;
+      setPos({left:Math.max(8,Math.min(r.left,window.innerWidth-lebar-8)),width:lebar,
+        ...(keAtas?{bottom:window.innerHeight-r.top+6}:{top:r.bottom+6})});}
+    setOpen(true);
+  };
+  useEffect(()=>{
+    if(!open)return;
+    const klik=(e:MouseEvent)=>{if(wrapRef.current&&!wrapRef.current.contains(e.target as Node))setOpen(false)};
+    const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)};
+    const gulir=(e:Event)=>{const t=e.target as HTMLElement;
+      if(t&&t.closest&&t.closest('.customPop'))return;setOpen(false)};
+    document.addEventListener('mousedown',klik);
+    document.addEventListener('keydown',esc);
+    window.addEventListener('scroll',gulir,true);
+    window.addEventListener('resize',gulir);
+    return ()=>{document.removeEventListener('mousedown',klik);
+      document.removeEventListener('keydown',esc);
+      window.removeEventListener('scroll',gulir,true);
+      window.removeEventListener('resize',gulir)};
+  },[open]);
+  return{open,setOpen,pos,wrapRef,buka,toggle:()=>open?setOpen(false):buka()};
+}
+const pisahProps=(props:any)=>{
+  const data:any={};const sisa:any={};
+  Object.entries(props).forEach(([k,v])=>{if(k.startsWith('data-'))data[k]=v;else sisa[k]=v});
+  return{data,sisa};
+};
+function PilihCustom(props:KontrolProps){
+  const{children,name,value,defaultValue,onChange,className,disabled,required}=props;
+  const{data}=pisahProps(props);
+  const opsi=useMemo(()=>opsiDariAnak(children),[children]);
+  const terkendali=value!==undefined;
+  const[nilaiDalam,setNilaiDalam]=useState(()=>String(defaultValue??opsi[0]?.value??''));
+  const nilai=String(terkendali?value:nilaiDalam);
+  const[cari,setCari]=useState('');
+  const{open,setOpen,pos,wrapRef,toggle}=usePopover();
+  const terpilih=opsi.find(o=>o.value===nilai);
+  const tampil=cari?opsi.filter(o=>o.label.toLowerCase().includes(cari.toLowerCase())):opsi;
+  const pilih=(v:string)=>{
+    if(!terkendali)setNilaiDalam(v);
+    setOpen(false);setCari('');
+    if(wrapRef.current)bersihkanSalah(wrapRef.current.querySelector('.customTrigger') as HTMLElement);
+    onChange?.({target:{value:v,name},currentTarget:{value:v,name}});
+  };
+  return <div ref={wrapRef} className={'customField '+(className||'')}>
+    {name&&<input type="hidden" name={name} value={nilai}/>}
+    <button type="button" {...data} disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
+      aria-label={props['aria-label']} aria-required={required||undefined}
+      className={'customTrigger'+(open?' open':'')+(!terpilih?' placeholder':'')}
+      onClick={e=>{e.preventDefault();if(!disabled)toggle()}}>
+      <span className="customTriggerText">{terpilih?terpilih.label:'Pilih…'}</span>
+      <span className="customChev"><Icon n="chevD" size={16}/></span>
+    </button>
+    {open&&<div className="customPop" role="listbox" style={pos||undefined}>
+      {opsi.length>8&&<div className="customSearch"><Icon n="search" size={15}/>
+        <input autoFocus value={cari} placeholder="Cari…" aria-label="Cari pilihan"
+          onClick={e=>e.stopPropagation()} onChange={e=>setCari(e.target.value)}/></div>}
+      <div className="customList">
+        {tampil.map(o=><button key={o.value+'|'+o.label} type="button" role="option" aria-selected={o.value===nilai}
+          className={'customOption'+(o.value===nilai?' selected':'')}
+          onClick={e=>{e.preventDefault();e.stopPropagation();pilih(o.value)}}>
+          <span>{o.label}</span>{o.value===nilai&&<Icon n="check" size={16}/>}</button>)}
+        {!tampil.length&&<p className="customEmpty">Tidak ada pilihan yang cocok.</p>}
+      </div>
+    </div>}
+  </div>;
+}
+function JamCustom(props:KontrolProps){
+  const{name,value,defaultValue,onChange,className,disabled,required}=props;
+  const{data}=pisahProps(props);
+  const terkendali=value!==undefined;
+  const[nilaiDalam,setNilaiDalam]=useState(()=>String(defaultValue??''));
+  const nilai=String(terkendali?value:nilaiDalam);
+  const{open,setOpen,pos,wrapRef,toggle}=usePopover();
+  const[jam,menit]=nilai?nilai.split(':'):[null,null];
+  const atur=(v:string)=>{
+    if(!terkendali)setNilaiDalam(v);
+    if(wrapRef.current)bersihkanSalah(wrapRef.current.querySelector('.customTrigger') as HTMLElement);
+    onChange?.({target:{value:v,name},currentTarget:{value:v,name}});
+  };
+  const pilihJam=(j:number)=>atur(String(j).padStart(2,'0')+':'+(menit??'00'));
+  const pilihMenit=(m:number)=>{atur((jam??'00')+':'+String(m).padStart(2,'0'));setOpen(false)};
+  const sekarang=()=>{const d=new Date();atur(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));setOpen(false)};
+  return <div ref={wrapRef} className={'customField '+(className||'')}>
+    {name&&<input type="hidden" name={name} value={nilai}/>}
+    <button type="button" {...data} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
+      aria-label={props['aria-label']} aria-required={required||undefined}
+      className={'customTrigger'+(open?' open':'')+(!nilai?' placeholder':'')}
+      onClick={e=>{e.preventDefault();if(!disabled)toggle()}}>
+      <span className="customTriggerText">{nilai||'--:--'}</span>
+      <span className="customChev"><Icon n="clock" size={17}/></span>
+    </button>
+    {open&&<div className="customPop customPopJam" style={pos?{...pos,width:Math.max(pos.width,240)}:undefined}>
+      <div className="jamKolomWrap">
+        <div className="jamKolom"><small>Jam</small><div className="jamList">
+          {Array.from({length:24},(_,j)=><button key={j} type="button"
+            className={'jamItem'+(jam===String(j).padStart(2,'0')?' selected':'')}
+            ref={jam===String(j).padStart(2,'0')?(el:any)=>{if(el&&el.parentElement)el.parentElement.scrollTop=el.offsetTop-90}:undefined}
+            onClick={e=>{e.preventDefault();e.stopPropagation();pilihJam(j)}}>{String(j).padStart(2,'0')}</button>)}
+        </div></div>
+        <div className="jamKolom"><small>Menit</small><div className="jamList">
+          {Array.from({length:60},(_,m)=><button key={m} type="button"
+            className={'jamItem'+(menit===String(m).padStart(2,'0')?' selected':'')}
+            ref={menit===String(m).padStart(2,'0')?(el:any)=>{if(el&&el.parentElement)el.parentElement.scrollTop=el.offsetTop-90}:undefined}
+            onClick={e=>{e.preventDefault();e.stopPropagation();pilihMenit(m)}}>{String(m).padStart(2,'0')}</button>)}
+        </div></div>
+      </div>
+      <div className="customPopFoot">
+        {!required&&<button type="button" className="link dangerLink" onClick={e=>{e.preventDefault();e.stopPropagation();atur('');setOpen(false)}}>Hapus</button>}
+        <button type="button" className="link" onClick={e=>{e.preventDefault();e.stopPropagation();sekarang()}}>Sekarang</button>
+      </div>
+    </div>}
+  </div>;
+}
+const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const NAMA_HARI=['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+const isoTanggal=(y:number,m:number,d:number)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+const labelTanggal=(v:string)=>{
+  if(!v)return '';
+  const[y,m,d]=v.split('-').map(Number);
+  return d+' '+NAMA_BULAN[(m||1)-1].slice(0,3)+' '+y;
+};
+function TanggalCustom(props:KontrolProps){
+  const{name,value,defaultValue,onChange,className,disabled,required,min,max}=props;
+  const{data}=pisahProps(props);
+  const terkendali=value!==undefined;
+  const[nilaiDalam,setNilaiDalam]=useState(()=>String(defaultValue??''));
+  const nilai=String(terkendali?value:nilaiDalam);
+  const{open,setOpen,pos,wrapRef,toggle,buka}=usePopover();
+  const awal=nilai?nilai.split('-').map(Number):null;
+  const[lihat,setLihat]=useState(()=>{const d=new Date();
+    return{y:awal?awal[0]:d.getFullYear(),m:awal?awal[1]-1:d.getMonth()}});
+  const atur=(v:string)=>{
+    if(!terkendali)setNilaiDalam(v);
+    if(wrapRef.current)bersihkanSalah(wrapRef.current.querySelector('.customTrigger') as HTMLElement);
+    onChange?.({target:{value:v,name},currentTarget:{value:v,name}});
+  };
+  const geser=(dm:number)=>setLihat(s=>{const t=s.y*12+s.m+dm;return{y:Math.floor(t/12),m:((t%12)+12)%12}});
+  const hariPertama=(new Date(lihat.y,lihat.m,1).getDay()+6)%7;
+  const jumlahHari=new Date(lihat.y,lihat.m+1,0).getDate();
+  const hariIni=(()=>{const d=new Date();return isoTanggal(d.getFullYear(),d.getMonth(),d.getDate())})();
+  const sel=[];
+  for(let i=0;i<hariPertama;i++)sel.push(null);
+  for(let d=1;d<=jumlahHari;d++)sel.push(d);
+  return <div ref={wrapRef} className={'customField '+(className||'')}>
+    {name&&<input type="hidden" name={name} value={nilai}/>}
+    <button type="button" {...data} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
+      aria-label={props['aria-label']} aria-required={required||undefined}
+      className={'customTrigger'+(open?' open':'')+(!nilai?' placeholder':'')}
+      onClick={e=>{e.preventDefault();if(disabled)return;
+        if(!open){const a=nilai?nilai.split('-').map(Number):null;const d=new Date();
+          setLihat({y:a?a[0]:d.getFullYear(),m:a?a[1]-1:d.getMonth()});buka()}else setOpen(false)}}>
+      <span className="customTriggerText">{nilai?labelTanggal(nilai):'Pilih tanggal'}</span>
+      <span className="customChev"><Icon n="calendar" size={17}/></span>
+    </button>
+    {open&&<div className="customPop customPopTanggal" style={pos?{...pos,width:Math.min(Math.max(pos.width,300),340),left:Math.min(pos.left,window.innerWidth-348)}:undefined}>
+      <div className="kalHead">
+        <button type="button" aria-label="Bulan sebelumnya" onClick={e=>{e.preventDefault();e.stopPropagation();geser(-1)}}><Icon n="chevL" size={16}/></button>
+        <b>{NAMA_BULAN[lihat.m]} {lihat.y}</b>
+        <button type="button" aria-label="Bulan berikutnya" onClick={e=>{e.preventDefault();e.stopPropagation();geser(1)}}><Icon n="chevR" size={16}/></button>
+      </div>
+      <div className="kalGrid kalHari">{NAMA_HARI.map(h=><span key={h}>{h}</span>)}</div>
+      <div className="kalGrid">
+        {sel.map((d,i)=>{
+          if(!d)return <span key={'k'+i}/>;
+          const iso=isoTanggal(lihat.y,lihat.m,d);
+          const mati=(min&&iso<min)||(max&&iso>max);
+          return <button key={iso} type="button" disabled={!!mati}
+            className={'kalHariBtn'+(iso===nilai?' selected':'')+(iso===hariIni?' hariIni':'')}
+            onClick={e=>{e.preventDefault();e.stopPropagation();atur(iso);setOpen(false)}}>{d}</button>;
+        })}
+      </div>
+      <div className="customPopFoot">
+        {!required&&<button type="button" className="link dangerLink" onClick={e=>{e.preventDefault();e.stopPropagation();atur('');setOpen(false)}}>Hapus</button>}
+        <button type="button" className="link" onClick={e=>{e.preventDefault();e.stopPropagation();atur(hariIni);setOpen(false)}}>Hari ini</button>
+      </div>
+    </div>}
+  </div>;
+}
+function BulanCustom(props:KontrolProps){
+  const{name,value,defaultValue,onChange,className,disabled,required}=props;
+  const{data}=pisahProps(props);
+  const terkendali=value!==undefined;
+  const[nilaiDalam,setNilaiDalam]=useState(()=>String(defaultValue??''));
+  const nilai=String(terkendali?value:nilaiDalam);
+  const{open,setOpen,pos,wrapRef,toggle,buka}=usePopover();
+  const[tahun,setTahun]=useState(()=>nilai?Number(nilai.split('-')[0]):new Date().getFullYear());
+  const atur=(v:string)=>{
+    if(!terkendali)setNilaiDalam(v);
+    if(wrapRef.current)bersihkanSalah(wrapRef.current.querySelector('.customTrigger') as HTMLElement);
+    onChange?.({target:{value:v,name},currentTarget:{value:v,name}});
+  };
+  const label=nilai?NAMA_BULAN[Number(nilai.split('-')[1])-1]+' '+nilai.split('-')[0]:'Pilih bulan';
+  return <div ref={wrapRef} className={'customField '+(className||'')}>
+    {name&&<input type="hidden" name={name} value={nilai}/>}
+    <button type="button" {...data} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
+      aria-label={props['aria-label']} aria-required={required||undefined}
+      className={'customTrigger'+(open?' open':'')+(!nilai?' placeholder':'')}
+      onClick={e=>{e.preventDefault();if(disabled)return;
+        if(!open){setTahun(nilai?Number(nilai.split('-')[0]):new Date().getFullYear());buka()}else setOpen(false)}}>
+      <span className="customTriggerText">{label}</span>
+      <span className="customChev"><Icon n="calendar" size={17}/></span>
+    </button>
+    {open&&<div className="customPop customPopTanggal" style={pos?{...pos,width:Math.min(Math.max(pos.width,280),340),left:Math.min(pos.left,window.innerWidth-348)}:undefined}>
+      <div className="kalHead">
+        <button type="button" aria-label="Tahun sebelumnya" onClick={e=>{e.preventDefault();e.stopPropagation();setTahun(t=>t-1)}}><Icon n="chevL" size={16}/></button>
+        <b>{tahun}</b>
+        <button type="button" aria-label="Tahun berikutnya" onClick={e=>{e.preventDefault();e.stopPropagation();setTahun(t=>t+1)}}><Icon n="chevR" size={16}/></button>
+      </div>
+      <div className="bulanGrid">
+        {NAMA_BULAN.map((b,i)=>{
+          const v=tahun+'-'+String(i+1).padStart(2,'0');
+          return <button key={b} type="button" className={'bulanBtn'+(v===nilai?' selected':'')}
+            onClick={e=>{e.preventDefault();e.stopPropagation();atur(v);setOpen(false)}}>{b.slice(0,3)}</button>;
+        })}
+      </div>
+    </div>}
+  </div>;
+}
+
+function EditAbsensiForm({modal,shifts,onSave,onClose,say}:any){
+  const e=modal.emp;const ed=modal.ed||{};
+  const awal={shift:modal.shiftNama,clockIn:modal.masuk?.time||'',clockOut:modal.pulang?.time||'',kemarin:!!ed.kemarin,timeOff:ed.timeOff||'',otBefore:ed.otBefore||'00:00',otBeforeBreak:ed.otBeforeBreak||'00:00',otAfter:ed.otAfter||'00:00',otAfterBreak:ed.otAfterBreak||'00:00'};
+  const[d,setD]=useState<any>(awal);
+  const set=(k:string,v:any)=>setD((s:any)=>({...s,[k]:v}));
+  const keM=(t:string)=>{const[a,b]=(t||'').split(':').map(Number);return (a||0)*60+(b||0)};
+  const simpan=(ev:any)=>{
+    ev.preventDefault();
+    const baru={...d,hapus:false};
+    if(!baru.timeOff&&!baru.clockIn&&!baru.clockOut){tandaiSalahForm(ev.currentTarget,'clockIn','Isi Clock In, atau pilih kebijakan cuti/izin.');return say('Isi Clock In atau pilih cuti/izin dulu.');}
+    if(baru.clockIn&&baru.clockOut&&!baru.kemarin&&keM(baru.clockOut)<=keM(baru.clockIn)){tandaiSalahForm(ev.currentTarget,'clockOut','Clock Out harus setelah Clock In (atau centang clock in kemarin / shift malam).');return say('Clock Out harus setelah Clock In.');}
+    if(keM(baru.otBeforeBreak)>keM(baru.otBefore)){tandaiSalahForm(ev.currentTarget,'otBeforeBreak','Istirahat lembur tidak boleh lebih lama dari durasi lemburnya.');return say('Istirahat lembur sebelum shift melebihi durasi lembur.');}
+    if(keM(baru.otAfterBreak)>keM(baru.otAfter)){tandaiSalahForm(ev.currentTarget,'otAfterBreak','Istirahat lembur tidak boleh lebih lama dari durasi lemburnya.');return say('Istirahat lembur sesudah shift melebihi durasi lembur.');}
+    onSave(baru,awal);
+  };
+  return <form className="attEditForm" onSubmit={simpan}>
+    <div className="drawerHead"><h2>Edit Absensi — {e.name} ({e.nik})</h2>
+    <p className="muted">DEMO · DATA DUMMY — jam dapat diubah fleksibel oleh Super Admin & Admin. Setiap simpan tercatat di riwayat (audit log).</p></div>
+    <div className="grid2 mini"><label>Tanggal<TanggalCustom value={modal.tanggal} disabled/></label>
+    <label>Shift<PilihCustom name="shift" value={d.shift} onChange={(ev:any)=>set('shift',ev.target.value)} required>{shifts.map((x:any)=><option key={x.id} value={x.name}>{x.name} ({x.start} – {x.end})</option>)}</PilihCustom></label></div>
+    <div className="attEditSection"><div className="attEditHead"><b>Absensi</b><button type="button" className="link dangerLink" onClick={()=>setD((s:any)=>({...s,clockIn:'',clockOut:'',kemarin:false}))}>Bersihkan</button></div>
+      <label className="check"><input type="checkbox" name="kemarin" checked={d.kemarin} onChange={ev=>set('kemarin',ev.target.checked)}/> Clock in kemarin / shift malam (Clock Out boleh lewat tengah malam)</label>
+      <div className="grid2 mini"><label>Clock In<JamCustom name="clockIn" value={d.clockIn} onChange={(ev:any)=>set('clockIn',ev.target.value)}/></label>
+      <label>Clock Out<JamCustom name="clockOut" value={d.clockOut} onChange={(ev:any)=>set('clockOut',ev.target.value)}/></label></div>
+    </div>
+    <div className="attEditSection"><div className="attEditHead"><b>Cuti / Izin</b><button type="button" className="link dangerLink" onClick={()=>set('timeOff','')}>Bersihkan</button></div>
+      <label>Kebijakan cuti / izin<PilihCustom name="timeOff" value={d.timeOff} onChange={(ev:any)=>set('timeOff',ev.target.value)}><option value="">— Tidak cuti —</option><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option><option>Izin Khusus</option></PilihCustom></label>
+    </div>
+    <div className="attEditSection"><div className="attEditHead"><b>Lembur</b><button type="button" className="link dangerLink" onClick={()=>setD((s:any)=>({...s,otBefore:'00:00',otBeforeBreak:'00:00',otAfter:'00:00',otAfterBreak:'00:00'}))}>Bersihkan</button></div>
+      <p className="attEditSub">Sebelum shift mulai</p>
+      <div className="grid2 mini"><label>Durasi lembur<JamCustom name="otBefore" value={d.otBefore} onChange={(ev:any)=>set('otBefore',ev.target.value)}/></label>
+      <label>Istirahat saat lembur<JamCustom name="otBeforeBreak" value={d.otBeforeBreak} onChange={(ev:any)=>set('otBeforeBreak',ev.target.value)}/></label></div>
+      <p className="attEditSub">Sesudah shift selesai</p>
+      <div className="grid2 mini"><label>Durasi lembur<JamCustom name="otAfter" value={d.otAfter} onChange={(ev:any)=>set('otAfter',ev.target.value)}/></label>
+      <label>Istirahat saat lembur<JamCustom name="otAfterBreak" value={d.otAfterBreak} onChange={(ev:any)=>set('otAfterBreak',ev.target.value)}/></label></div>
+    </div>
+    <div className="row attEditActions drawerFoot"><button type="button" onClick={onClose}>Batal</button><button className="primary">Simpan perubahan</button></div>
+  </form>;
+}
 
 export default function App(){
  const [user,setUser]=useState(()=>{const q=new URLSearchParams(location.search);
@@ -508,7 +801,7 @@ export default function App(){
            <button onClick={()=>setLoginInfo(en?'Terms: use only your own account and keep your password private.':'Ketentuan: gunakan akunmu sendiri dan jaga kata sandi tetap rahasia.')}>{en?'Terms of use':'Ketentuan penggunaan'}</button><br/>
            <button onClick={()=>setLoginInfo(en?'Lockin Account is the single sign-in for Lockin HRIS and Attendance.':'Akun Lockin adalah akses tunggal untuk Lockin HRIS dan Absensi.')}>{en?'About Lockin Account':'Tentang Akun Lockin'}</button>
          </div>
-         <label className="loginLang"><span className="srOnly">{en?'Language':'Bahasa'}</span><select value={loginLang} onChange={e=>setLoginLang(e.target.value as 'id'|'en')}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
+         <label className="loginLang"><span className="srOnly">{en?'Language':'Bahasa'}</span><PilihCustom value={loginLang} onChange={e=>setLoginLang(e.target.value as 'id'|'en')}><option value="id">Bahasa Indonesia</option><option value="en">English</option></PilihCustom></label>
          <div className="loginFootBrand"><img className="lockinLogo" src="lockin-logo.svg" alt="Logo Lockin"/><b>lockin</b></div>
          <p>{en?'One account for Lockin HRIS and Attendance':'Satu akun untuk Lockin HRIS dan Absensi'}<br/>© 2026 PT Jumpwin Sports Indonesia</p>
        </footer>
@@ -823,8 +1116,8 @@ export default function App(){
         </div>}
       </div>}
       <div className="filterRow reportFilters">
-        <label>Periode<input type="month" value={recapPeriod} onChange={e=>{setRecapPeriod(e.target.value);setRecapPage(1)}}/></label>
-        <label>Departemen<select value={recapDept} onChange={e=>{setRecapDept(e.target.value);setRecapPage(1)}}><option>Semua departemen</option>{depts.map(d=><option key={d}>{d}</option>)}</select></label>
+        <label>Periode<BulanCustom value={recapPeriod} onChange={e=>{setRecapPeriod(e.target.value);setRecapPage(1)}}/></label>
+        <label>Departemen<PilihCustom value={recapDept} onChange={e=>{setRecapDept(e.target.value);setRecapPage(1)}}><option>Semua departemen</option>{depts.map(d=><option key={d}>{d}</option>)}</PilihCustom></label>
         <label className="grow">Cari karyawan<input placeholder="Nama, Employee ID, departemen, jabatan" value={recapQ} onChange={e=>{setRecapQ(e.target.value);setRecapPage(1)}}/></label>
       </div>
       <div className="grid4 statGrid reportStats">
@@ -955,8 +1248,8 @@ export default function App(){
         </div>}
       </div>}
       <div className="filterRow reportFilters">
-        <label>Periode<input type="month" value={lemburPeriod} onChange={e=>{setLemburPeriod(e.target.value);setLemburPage(1)}}/></label>
-        <label>Organisasi<select value={lemburDept} onChange={e=>{setLemburDept(e.target.value);setLemburPage(1)}}><option>Semua organisasi</option>{orgs.map(d=><option key={d}>{d}</option>)}</select></label>
+        <label>Periode<BulanCustom value={lemburPeriod} onChange={e=>{setLemburPeriod(e.target.value);setLemburPage(1)}}/></label>
+        <label>Organisasi<PilihCustom value={lemburDept} onChange={e=>{setLemburDept(e.target.value);setLemburPage(1)}}><option>Semua organisasi</option>{orgs.map(d=><option key={d}>{d}</option>)}</PilihCustom></label>
         <label className="grow">Cari karyawan<input placeholder="Nama, Employee ID, organisasi, jabatan" value={lemburQ} onChange={e=>{setLemburQ(e.target.value);setLemburPage(1)}}/></label>
       </div>
       <div className="grid4 statGrid reportStats">
@@ -1097,8 +1390,8 @@ export default function App(){
         </div>}
       </div>}
       <div className="filterRow reportFilters">
-        <label>Periode<input type="month" value={gajiPeriod} onChange={e=>{setGajiPeriod(e.target.value);setGajiPage(1)}}/></label>
-        {!isKaryawan&&<label>Organisasi<select value={gajiDept} onChange={e=>{setGajiDept(e.target.value);setGajiPage(1)}}><option>Semua organisasi</option>{orgs.map(d=><option key={d}>{d}</option>)}</select></label>}
+        <label>Periode<BulanCustom value={gajiPeriod} onChange={e=>{setGajiPeriod(e.target.value);setGajiPage(1)}}/></label>
+        {!isKaryawan&&<label>Organisasi<PilihCustom value={gajiDept} onChange={e=>{setGajiDept(e.target.value);setGajiPage(1)}}><option>Semua organisasi</option>{orgs.map(d=><option key={d}>{d}</option>)}</PilihCustom></label>}
         {!isKaryawan&&<label className="grow">Cari karyawan<input placeholder="Nama, Employee ID, organisasi, jabatan" value={gajiQ} onChange={e=>{setGajiQ(e.target.value);setGajiPage(1)}}/></label>}
       </div>
       <div className="grid4 statGrid reportStats">
@@ -1295,7 +1588,7 @@ export default function App(){
         </section>})()}
         <section className="card reveal announceCard">
           <div className="tabs">{['Pengumuman','Kontrak & Percobaan','Tugas'].map(t=><button key={t} className={announceTab===t?'on':''} onClick={()=>setAnnounceTab(t)}>{t}</button>)}</div>
-          <div className="announceTools"><select aria-label="Filter pengumuman" onChange={e=>say('Filter: '+e.target.value)}><option>Filter</option><option>Semua</option><option>HR</option><option>Operasional</option></select><input placeholder="Cari" onKeyDown={e=>{if(e.key==='Enter')say('Pencarian pengumuman: '+(e.target as HTMLInputElement).value)}}/></div>
+          <div className="announceTools"><PilihCustom aria-label="Filter pengumuman" onChange={e=>say('Filter: '+e.target.value)}><option>Filter</option><option>Semua</option><option>HR</option><option>Operasional</option></PilihCustom><input placeholder="Cari" onKeyDown={e=>{if(e.key==='Enter')say('Pencarian pengumuman: '+(e.target as HTMLInputElement).value)}}/></div>
           <div key={announceTab} className="tabFade">{announceTab==='Pengumuman'?<><button className="announceInput" onClick={()=>setModal({type:'announce'})}><span className="avatar sm">{initials(user.name)}</span>Apa yang ingin kamu umumkan?</button><p className="emptyNote">Belum ada pengumuman untuk ditampilkan</p></>
           :announceTab==='Kontrak & Percobaan'?<p className="emptyNote">{hitungStatus('Percobaan')} karyawan masa percobaan · {hitungStatus('Kontrak')} karyawan kontrak (data dummy).</p>
           :<p className="emptyNote">{pending} tugas persetujuan menunggu. <button className="link" onClick={()=>go('approval')}>Buka persetujuan</button></p>}</div>
@@ -1305,7 +1598,7 @@ export default function App(){
         <section className="card reveal sickCard"><h3>Sakit Dengan Surat Dokter <span className="info"><Icon n="info" size={15}/></span><br/>Saldo</h3><p className="bigNum">3 Hari</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit dengan surat dokter<Icon n="arrowR" size={16}/></button>
           <h3 className="appsTitle">Sakit Rawat Inap Terpakai</h3><p className="bigNum">2 Hari</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit rawat inap<Icon n="arrowR" size={16}/></button>
           <div className="cardFoot"><button className="link" onClick={()=>go('profile')}>Lihat semua</button></div></section>
-        <section className="card reveal sickCard"><div className="cardHead"><h3>Yang Sedang Izin</h3><select className="miniSelect" onChange={e=>say('Menampilkan izin: '+e.target.value)}><option>Hari ini</option><option>Besok</option><option>Minggu ini</option></select></div>
+        <section className="card reveal sickCard"><div className="cardHead"><h3>Yang Sedang Izin</h3><PilihCustom className="miniSelect" onChange={e=>say('Menampilkan izin: '+e.target.value)}><option>Hari ini</option><option>Besok</option><option>Minggu ini</option></PilihCustom></div>
           <p className="emptyNote">{reqs.filter(r=>r.status==='Disetujui').length?reqs.filter(r=>r.status==='Disetujui').length+' karyawan izin hari ini.':'Tidak ada karyawan izin hari ini'}</p></section>
       </div>
     </div>
@@ -1349,7 +1642,7 @@ export default function App(){
       {attTab==='aktivitas'&&<>
         <section className="card reveal attCard">
           <div className="attFilter">
-            <label>Tanggal<input type="date" value={attDate} max={today()} onChange={e=>setAttDate(e.target.value||today())}/></label>
+            <label>Tanggal<TanggalCustom value={attDate} max={today()} onChange={e=>setAttDate(e.target.value||today())}/></label>
             <label className="attSearch">Cari karyawan<span className="searchBox"><Icon n="search" size={17}/><input value={attQ} onChange={e=>setAttQ(e.target.value)} placeholder="Nama / ID dummy / departemen / shift"/></span></label>
             {!isKaryawan&&<label className={'fileBtn'+(attLock?' isDisabled':'')} aria-disabled={attLock}><Icon n="form" size={17}/>Impor<input type="file" accept=".xlsx,.csv" hidden disabled={attLock} onChange={e=>{const f=e.target.files?.[0];if(f)say('Impor absensi "'+f.name+'" diterima (demo — data dummy tidak berubah).');e.target.value=''}}/></label>}
             {!isKaryawan&&<button className={attLock?'primary':''} onClick={()=>{setAttLock(!attLock);say(attLock?'Data absensi dibuka kuncinya.':'Data absensi dikunci — impor dan aksi dinonaktifkan.')}}><Icon n={attLock?'check':'warn'} size={17}/>{attLock?'Buka kunci':'Kunci data'}</button>}
@@ -1517,7 +1810,7 @@ export default function App(){
   {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}><Icon n="plus" size={17}/>Tambah shift</button></div>
     <div className="grid4">{shifts.map(s=><div className="shiftCard" key={s.id}><b>{s.name}</b><span>{s.start} – {s.end}</span><small>Toleransi telat {s.grace} menit</small><button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button></div>)}</div>
     <h3>Jadwal hari ini</h3><div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Departemen</th><th>Shift</th></tr></thead><tbody>
-    {emps.slice(0,24).map(e=><tr key={e.id}><td>{e.name}</td><td>{e.dept}</td><td><select value={e.shift} onChange={ev=>ubahShiftKaryawan(e,ev.target.value)}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</select></td></tr>)}
+    {emps.slice(0,24).map(e=><tr key={e.id}><td>{e.name}</td><td>{e.dept}</td><td><PilihCustom value={e.shift} onChange={ev=>ubahShiftKaryawan(e,ev.target.value)}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</PilihCustom></td></tr>)}
     </tbody></table></div></section>}
 
   {view==='approval'&&<section className="card reveal"><h1 className="pageTitle">{isKaryawan?'Pengajuan & Persetujuan Saya':'Persetujuan'}</h1>
@@ -1556,14 +1849,14 @@ export default function App(){
       <p className="muted">DEMO · DATA DUMMY — nama & ID contoh, bukan data karyawan asli.</p>
       <div className="cutiFilters">
         <label className="filterField"><input type="number" min="2020" max="2035" value={cutiYear} onChange={e=>setCutiYear(e.target.value)} aria-label="Tahun"/></label>
-        <label className="filterField"><select value={cutiStatus} onChange={e=>setCutiStatus(e.target.value)} aria-label="Status"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></select></label>
+        <label className="filterField"><PilihCustom value={cutiStatus} onChange={e=>setCutiStatus(e.target.value)} aria-label="Status"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></PilihCustom></label>
         <button className="link" onClick={()=>setCutiFilter(!cutiFilter)}>Semua filter</button>
         <span className="filterSpacer"/>
         <button className="iconBtn" aria-label="Cetak pengajuan cuti" onClick={()=>window.print()}><Icon n="report" size={19}/></button>
         <button className="iconBtn" aria-label="Ekspor pengajuan cuti" onClick={()=>exportExcel('pengajuan-cuti.xlsx',[['Nama','ID Pengajuan','Tanggal pengajuan','Kebijakan','Tanggal cuti','Status'],...rows.map(r=>[empName(r.empId),r.date.replaceAll('-','')+String(r.id).padStart(4,'0'),r.date,pol(r),r.endDate||r.date,r.status])])}><Icon n="external" size={19}/></button>
         <label className="filterField searchField"><input placeholder="Cari nama karyawan…" value={cutiQ} onChange={e=>setCutiQ(e.target.value)}/></label>
       </div>
-      {cutiFilter&&<div className="cutiFilters extra"><label className="filterField"><select value={cutiPolicy} onChange={e=>setCutiPolicy(e.target.value)} aria-label="Kebijakan"><option>Semua kebijakan</option><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option></select></label>
+      {cutiFilter&&<div className="cutiFilters extra"><label className="filterField"><PilihCustom value={cutiPolicy} onChange={e=>setCutiPolicy(e.target.value)} aria-label="Kebijakan"><option>Semua kebijakan</option><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option></PilihCustom></label>
         <button onClick={()=>{setCutiStatus('Semua status');setCutiPolicy('Semua kebijakan');setCutiQ('');setCutiYear('2026')}}>Atur ulang filter</button>
         {cutiSel.length>0&&<span className="muted">{cutiSel.length} dipilih <button className="link" onClick={()=>setCutiSel([])}>Batalkan pilihan</button></span>}</div>}
       <div className="tableWrap"><table className="cutiTable"><thead><tr>
@@ -1628,7 +1921,7 @@ export default function App(){
           <td><b>{e.leaveBalance} hari</b></td><td>{tx?fmt(tx.end):'31 Des 2026'}</td></tr>})}
         </tbody></table></div></>}
       {saldoTab==='log'&&<>
-        <div className="cutiFilters"><label className="filterField"><select value={logJenis} onChange={e=>setLogJenis(e.target.value)} aria-label="Jenis log"><option>Semua jenis</option><option>Penetapan</option><option>Penyesuaian</option><option>Pemakaian</option></select></label>
+        <div className="cutiFilters"><label className="filterField"><PilihCustom value={logJenis} onChange={e=>setLogJenis(e.target.value)} aria-label="Jenis log"><option>Semua jenis</option><option>Penetapan</option><option>Penyesuaian</option><option>Pemakaian</option></PilihCustom></label>
           <span className="filterSpacer"/>
           <button className="iconBtn" aria-label="Ekspor log saldo" onClick={()=>exportExcel('log-saldo-cuti.xlsx',[['Nama','Jenis','Kebijakan','Jumlah','Mulai','Tanggal akhir','Catatan'],...logRows.map(l=>[empName(l.empId),l.jenis,l.policy,String(l.amount),l.start,l.end,l.note])])}><Icon n="external" size={19}/></button></div>
         <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Tanggal dicatat</th><th>Nama karyawan</th><th>Jenis</th><th>Kebijakan</th><th>Jumlah</th><th>Periode</th><th>Catatan</th></tr></thead><tbody>
@@ -1777,7 +2070,7 @@ export default function App(){
         </div>
       </nav>
       {!isKaryawan&&<label className="profilePick">Lihat profil karyawan
-        <select value={orang?.id||''} onChange={e=>{setProfilEmpId(Number(e.target.value));setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum')}}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>}
+        <PilihCustom value={orang?.id||''} onChange={e=>{setProfilEmpId(Number(e.target.value));setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum')}}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</PilihCustom></label>}
     </aside>
     <div className="profileMain">
     {profileTab==='umum'&&<div className="profileBody">
@@ -1800,7 +2093,7 @@ export default function App(){
         {penyesuaianRows.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.type}</td><td>{fmtTgl(r.effective)}</td><td>{r.end}</td><td>Rp{r.amount.toLocaleString('id-ID')}</td></tr>)}
         </tbody></table></div>
         {penyesuaianRows.length===0?folderKosong('Belum ada data','Riwayat penyesuaian akan tampil di sini.')
-        :<div className="pagerRow profPager"><span>Baris per halaman <select><option>10</option><option>25</option></select></span><span>Menampilkan 1 - {penyesuaianRows.length} dari {penyesuaianRows.length}</span><span className="profPageNav"><input className="pageInput" defaultValue="1"/> dari 1 halaman <button disabled aria-label="Halaman sebelumnya">‹</button><button disabled aria-label="Halaman berikutnya">›</button></span></div>}
+        :<div className="pagerRow profPager"><span>Baris per halaman <PilihCustom><option>10</option><option>25</option></PilihCustom></span><span>Menampilkan 1 - {penyesuaianRows.length} dari {penyesuaianRows.length}</span><span className="profPageNav"><input className="pageInput" defaultValue="1"/> dari 1 halaman <button disabled aria-label="Halaman sebelumnya">‹</button><button disabled aria-label="Halaman berikutnya">›</button></span></div>}
       </>}
       {umumTab==='pindah'&&<>
         <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Tanggal efektif <span>↕</span></th><th>Jenis pindah <span>↕</span></th><th>Item pindah</th><th>Dari</th><th>Ke</th><th>Catatan <span>↕</span></th></tr></thead><tbody>
@@ -1825,7 +2118,7 @@ export default function App(){
         <label className="primary fileBtn profAdd"><Icon n="plus" size={17}/>Tambah berkas<input type="file" hidden onChange={e=>{const f=e.target.files?.[0];if(!f||!orang)return;const item={id:Date.now(),empId:orang.id,name:f.name,cat:'Dokumen karyawan',by:user.name};const next=[item,...profFiles];setProfFiles(next);localStorage.setItem('lockin-profileFiles',JSON.stringify(next));say('Nama berkas dicatat sebagai dummy lokal. Isi file tidak diunggah ke demo.');e.target.value=''}}/></label></div>
         <div className="profTabs"><button className={profFileTab==='karyawan'?'on':''} onClick={()=>setProfFileTab('karyawan')}>Berkas karyawan</button><button className={profFileTab==='perusahaan'?'on':''} onClick={()=>setProfFileTab('perusahaan')}>Berkas perusahaan</button></div>
         <div className="profCard">
-          <div className="profToolbar"><select className="profSelect" value={profFileCat} onChange={e=>setProfFileCat(e.target.value)} aria-label="Kategori berkas"><option>Semua kategori</option><option>Dokumen karyawan</option><option>Kebijakan</option><option>Kontrak</option><option>Lainnya</option></select>
+          <div className="profToolbar"><PilihCustom className="profSelect" value={profFileCat} onChange={e=>setProfFileCat(e.target.value)} aria-label="Kategori berkas"><option>Semua kategori</option><option>Dokumen karyawan</option><option>Kebijakan</option><option>Kontrak</option><option>Lainnya</option></PilihCustom>
           <label className="profSearch"><Icon n="search" size={17}/><input value={profFileQ} onChange={e=>setProfFileQ(e.target.value)} placeholder="Cari…"/></label></div>
           <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Nama berkas <span>↕</span></th><th>Kategori <span>↕</span></th><th>Ditambahkan oleh</th><th></th></tr></thead><tbody>
           {berkasRows.map((f:any)=><tr key={f.id}><td>{f.name}</td><td>{f.cat}</td><td>{f.by}</td><td>{profFileTab==='karyawan'&&<button className="small danger" onClick={()=>{if(!confirm('Hapus catatan berkas dummy ini?'))return;const next=profFiles.filter((x:any)=>x.id!==f.id);setProfFiles(next);localStorage.setItem('lockin-profileFiles',JSON.stringify(next))}}>Hapus</button>}</td></tr>)}
@@ -1839,14 +2132,14 @@ export default function App(){
           <button className="primary" onClick={()=>setProfAssetForm(!profAssetForm)}>Tetapkan aset</button></div></div>
         {profAssetForm&&<form className="profCard profAssetForm" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const item={id:Date.now(),empId:orang?.id||0,name:String(f.get('name')),cat:String(f.get('cat')),number:String(f.get('number')),assigned:String(f.get('assigned')),returned:String(f.get('returned')||'-')};const next=[item,...profAssets];setProfAssets(next);localStorage.setItem('lockin-profileAssets',JSON.stringify(next));setProfAssetForm(false);say('Aset dummy ditetapkan ke '+(orang?.name||'karyawan')+'.')}}>
           <label>Nama aset<input name="name" required placeholder="Laptop contoh"/></label>
-          <label>Kategori<select name="cat"><option>Perangkat</option><option>Seragam</option><option>Kartu akses</option><option>Lainnya</option></select></label>
+          <label>Kategori<PilihCustom name="cat"><option>Perangkat</option><option>Seragam</option><option>Kartu akses</option><option>Lainnya</option></PilihCustom></label>
           <label>Nomor aset<input name="number" required placeholder="AST-0001 (dummy)"/></label>
-          <label>Tanggal ditetapkan<input name="assigned" type="date" defaultValue={today()} required/></label>
-          <label>Tanggal kembali<input name="returned" type="date"/></label>
+          <label>Tanggal ditetapkan<TanggalCustom name="assigned" defaultValue={today()} required/></label>
+          <label>Tanggal kembali<TanggalCustom name="returned"/></label>
           <div className="row wrap"><button className="primary">Simpan aset</button><button type="button" onClick={()=>setProfAssetForm(false)}>Batal</button></div>
         </form>}
         <div className="profCard">
-          <div className="profToolbar"><select className="profSelect" value={profAssetCat} onChange={e=>setProfAssetCat(e.target.value)} aria-label="Kategori aset"><option>Semua kategori aset</option><option>Perangkat</option><option>Seragam</option><option>Kartu akses</option><option>Lainnya</option></select>
+          <div className="profToolbar"><PilihCustom className="profSelect" value={profAssetCat} onChange={e=>setProfAssetCat(e.target.value)} aria-label="Kategori aset"><option>Semua kategori aset</option><option>Perangkat</option><option>Seragam</option><option>Kartu akses</option><option>Lainnya</option></PilihCustom>
           <label className="profSearch"><Icon n="search" size={17}/><input value={profAssetQ} onChange={e=>setProfAssetQ(e.target.value)} placeholder="Cari…"/></label></div>
           <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Nama aset <span>↕</span></th><th>Kategori <span>↕</span></th><th>Nomor aset <span>↕</span></th><th>Tanggal ditetapkan <span>↕</span></th><th>Tanggal kembali <span>↕</span></th><th></th></tr></thead><tbody>
           {asetRows.map((a:any)=><tr key={a.id}><td>{a.name}</td><td>{a.cat}</td><td>{a.number}</td><td>{fmtTgl(a.assigned)}</td><td>{a.returned&&a.returned!=='-'?fmtTgl(a.returned):'-'}</td><td><button className="small danger" onClick={()=>{if(!confirm('Hapus aset dummy ini?'))return;const next=profAssets.filter((x:any)=>x.id!==a.id);setProfAssets(next);localStorage.setItem('lockin-profileAssets',JSON.stringify(next))}}>Hapus</button></td></tr>)}
@@ -1866,10 +2159,10 @@ export default function App(){
         <small className="muted">Sisa saldo cuti · DEMO · DATA DUMMY</small><div className="cutiDots"><i className="on"/><i/><i/></div></div>
         <div className="cutiTabs"><button className="on">PENGAJUAN CUTI</button><button onClick={()=>say('Delegasi: tugas dialihkan ke rekan selama cuti (demo).')}>DELEGASI</button><button onClick={()=>say('Cuti terpakai tahun ini tampil di rekap (demo).')}>CUTI TERPAKAI</button></div>
         <div className="filterRow">
-          <label>Status<select onChange={e=>say('Saringan status: '+e.target.value)}><option>-- Semua Status --</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option></select></label>
-          <label>Bulan<select onChange={e=>say('Saringan bulan: '+e.target.value)}><option>-- Semua --</option>{['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'].map(m=><option key={m}>{m}</option>)}</select></label>
-          <label>Tahun<select onChange={e=>say('Saringan tahun: '+e.target.value)}><option>-- Semua --</option><option>2026</option><option>2027</option></select></label>
-          <label>Tampil<select><option>10</option><option>25</option><option>50</option></select></label>
+          <label>Status<PilihCustom onChange={e=>say('Saringan status: '+e.target.value)}><option>-- Semua Status --</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option></PilihCustom></label>
+          <label>Bulan<PilihCustom onChange={e=>say('Saringan bulan: '+e.target.value)}><option>-- Semua --</option>{['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'].map(m=><option key={m}>{m}</option>)}</PilihCustom></label>
+          <label>Tahun<PilihCustom onChange={e=>say('Saringan tahun: '+e.target.value)}><option>-- Semua --</option><option>2026</option><option>2027</option></PilihCustom></label>
+          <label>Tampil<PilihCustom><option>10</option><option>25</option><option>50</option></PilihCustom></label>
           <label>Cari<input placeholder="Cari…" onKeyDown={e=>{if(e.key==='Enter')say('Pencarian cuti: '+(e.target as HTMLInputElement).value)}}/></label>
         </div>
         <div className="tableWrap"><table><thead><tr><th>Tanggal dibuat</th><th>Kode kebijakan</th><th>Tanggal mulai</th><th>Tanggal selesai</th><th>Kebijakan tambahan</th><th>Catatan</th><th>Status</th><th>Terpakai</th><th>Dibatalkan</th><th>Detail</th></tr></thead><tbody>
@@ -1883,7 +2176,7 @@ export default function App(){
           <button className="primary" onClick={()=>request('Koreksi Absensi')}>Ajukan absensi</button></div></div>
         <div className="profCard">
         <div className="profToolbar">
-          <label className="profMonth"><input type="month" value={profAttMonth} onChange={e=>{setProfAttMonth(e.target.value);setProfAttPage(1)}} aria-label="Bulan absensi"/><Icon n="calendar" size={17}/></label>
+          <label className="profMonth"><BulanCustom value={profAttMonth} onChange={e=>{setProfAttMonth(e.target.value);setProfAttPage(1)}} aria-label="Bulan absensi"/><Icon n="calendar" size={17}/></label>
           <div className="profStatusWrap">
             <button type="button" className={'profStatusBtn'+(profAttStatusOpen?' open':'')} onClick={()=>setProfAttStatusOpen(!profAttStatusOpen)}>{profAttStatus.length?profAttStatus.join(', '):'Semua status'}<Icon n="chevD" size={16}/></button>
             {profAttStatusOpen&&<div className="profStatusMenu">
@@ -1911,7 +2204,7 @@ export default function App(){
             </div>}</td></tr>)}
         </tbody></table></div>
         {attRows.length===0&&folderKosong('Belum ada absensi','Pengajuan absensi pada periode ini akan tampil di sini.')}
-        <div className="pagerRow profPager"><span>Baris per halaman <select value={profAttRows} onChange={e=>{setProfAttRows(Number(e.target.value));setProfAttPage(1)}}><option>10</option><option>25</option><option>50</option></select></span>
+        <div className="pagerRow profPager"><span>Baris per halaman <PilihCustom value={profAttRows} onChange={e=>{setProfAttRows(Number(e.target.value));setProfAttPage(1)}}><option>10</option><option>25</option><option>50</option></PilihCustom></span>
         <span>Menampilkan {attRows.length?(Math.min(profAttPage,attTotalPages)-1)*profAttRows+1:0} - {Math.min(attRows.length,Math.min(profAttPage,attTotalPages)*profAttRows)} dari {attRows.length}</span>
         <span className="profPageNav"><input className="pageInput" value={Math.min(profAttPage,attTotalPages)} onChange={e=>setProfAttPage(Math.max(1,Math.min(attTotalPages,Number(e.target.value)||1)))}/> dari {attTotalPages} halaman
         <button disabled={profAttPage<=1} onClick={()=>setProfAttPage(profAttPage-1)} aria-label="Halaman sebelumnya">‹</button>
@@ -1925,8 +2218,8 @@ export default function App(){
           <button className="primary" onClick={()=>request('Lembur')}>Ajukan lembur</button></div></div>
         <div className="profCard">
         <div className="profToolbar">
-          <label className="profMonth"><input type="month" value={profOtMonth} onChange={e=>setProfOtMonth(e.target.value)} aria-label="Bulan lembur"/><Icon n="calendar" size={17}/></label>
-          <select className="profSelect" value={profOtStatus} onChange={e=>setProfOtStatus(e.target.value)} aria-label="Status lembur"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></select>
+          <label className="profMonth"><BulanCustom value={profOtMonth} onChange={e=>setProfOtMonth(e.target.value)} aria-label="Bulan lembur"/><Icon n="calendar" size={17}/></label>
+          <PilihCustom className="profSelect" value={profOtStatus} onChange={e=>setProfOtStatus(e.target.value)} aria-label="Status lembur"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></PilihCustom>
           <button className="iconBtn profExport" aria-label="Ekspor lembur" onClick={()=>exportExcel('lembur-profil.xlsx',[['Tanggal pengajuan','Tanggal lembur','Durasi','Kompensasi','Status','Alasan'],...lemburRows.map(r=>[r.date,r.date,'2 jam','Upah lembur (simulasi)',r.status,r.reason])])}><Icon n="external" size={18}/></button>
         </div>
         <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th><input type="checkbox" aria-label="Pilih semua lembur"/></th><th>Tanggal pengajuan <span>↕</span></th><th>Tanggal lembur <span>↕</span></th><th>Durasi <span>↕</span></th><th>Kompensasi <span>↕</span></th><th>Status <span>↕</span></th></tr></thead><tbody>
@@ -1941,8 +2234,8 @@ export default function App(){
           <button className="primary" onClick={()=>request('Ganti Shift')}>Ajukan ganti shift</button></div></div>
         <div className="profCard">
         <div className="profToolbar">
-          <label className="profMonth"><input type="month" value={profShiftMonth} onChange={e=>setProfShiftMonth(e.target.value)} aria-label="Bulan shift"/><Icon n="calendar" size={17}/></label>
-          <select className="profSelect" value={profShiftStatus} onChange={e=>setProfShiftStatus(e.target.value)} aria-label="Status shift"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></select>
+          <label className="profMonth"><BulanCustom value={profShiftMonth} onChange={e=>setProfShiftMonth(e.target.value)} aria-label="Bulan shift"/><Icon n="calendar" size={17}/></label>
+          <PilihCustom className="profSelect" value={profShiftStatus} onChange={e=>setProfShiftStatus(e.target.value)} aria-label="Status shift"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></PilihCustom>
         </div>
         <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th><input type="checkbox" aria-label="Pilih semua shift"/></th><th>Tanggal pengajuan <span>↕</span></th><th>Tanggal ganti shift <span>↕</span></th><th>Shift saat ini</th><th>Shift baru</th><th>Status <span>↕</span></th></tr></thead><tbody>
         {shiftRows.map(r=><tr key={r.id}><td><input type="checkbox" aria-label="Pilih baris shift"/></td><td>{fmtTgl(r.date)}</td><td>{fmtTgl(r.date)}<br/><small className="muted">{r.reason}</small></td><td>{shiftNama}<br/><small className="muted">{shiftJam}</small></td><td>PRODUKSI SHIFT 2<br/><small className="muted">15:00 - 23:00</small></td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status}</span></td></tr>)}
@@ -2140,10 +2433,10 @@ export default function App(){
       say('Jalur approval tersimpan. Pengajuan baru mengikuti jalur ini.')}}>
       <fieldset disabled={!isSuper} className="settingsFields">
       {JABATAN.map(j=><label key={j}>Pemohon jabatan {j} diteruskan ke
-        <select name={'rute-'+j} defaultValue={rute[j]||''} key={j+(rute[j]||'')}>
+        <PilihCustom name={'rute-'+j} defaultValue={rute[j]||''} key={j+(rute[j]||'')}>
           <option value="">Super Admin (default)</option>
           {JABATAN.filter(t=>t!==j).map(t=><option key={t} value={t}>Jabatan {t}</option>)}
-        </select></label>)}
+        </PilihCustom></label>)}
       </fieldset>
       {isSuper&&<button className="primary">Simpan jalur approval</button>}
     </form>
@@ -2160,30 +2453,30 @@ export default function App(){
     {(isKaryawan?[['home','home','ESS'],['attendance','clock','Absensi'],['approval','check','Pengajuan'],['payroll','pay','Slip Gaji'],['profile','user','Profil']] as [View,string,string][]:[['home','home','Beranda'],['attendance','clock','Absensi'],['approval','check','Persetujuan'],['recap','report','Rekap'],['profile','user','Profil']] as [View,string,string][]).map(([v,ic,l])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={20}/></span>{l}</button>)}
   </nav>
 
-  {modal&&<div className="modalScrim" onClick={()=>setModal(null)}><div className={'modal'+(['attEdit','attHistory'].includes(modal.type)?' modalWide':'')} onClick={e=>e.stopPropagation()}>
+  {modal&&<div className="modalScrim drawerScrim" onClick={()=>setModal(null)}><div role="dialog" aria-modal="true" className={'modal drawerPanel'+(['attEdit','attHistory'].includes(modal.type)?' modalWide':'')} onClick={e=>e.stopPropagation()}>
     <button className="modalX" aria-label="Tutup" onClick={()=>setModal(null)}><Icon n="x" size={19}/></button>
     {modal.type==='request'&&<form onSubmit={submitRequest}><h2>Pengajuan {modal.kind}</h2>
       {isKaryawan?<><input type="hidden" name="empId" value={user.employeeId}/><p className="muted">Pengajuan untuk dirimu sendiri ({user.name}). Diteruskan ke {labelApprover({approverType:ruteUntuk(saya?.level||'',rute).approverType,approverPosition:ruteUntuk(saya?.level||'',rute).approverPosition} as Req)}.</p></>
-      :<label>Karyawan<select name="empId">{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level}</option>)}</select></label>}
-      <label>Jenis<select name="kind" defaultValue={modal.kind}><option>Cuti</option><option>Lembur</option><option>Sakit</option><option>Koreksi Absensi</option><option>Izin</option><option>Ganti Shift</option></select></label>
-      <label>Tanggal<input name="date" type="date" defaultValue={today()} required/></label>
+      :<label>Karyawan<PilihCustom name="empId">{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level}</option>)}</PilihCustom></label>}
+      <label>Jenis<PilihCustom name="kind" defaultValue={modal.kind}><option>Cuti</option><option>Lembur</option><option>Sakit</option><option>Koreksi Absensi</option><option>Izin</option><option>Ganti Shift</option></PilihCustom></label>
+      <label>Tanggal<TanggalCustom name="date" defaultValue={today()} required/></label>
       <label>Alasan<textarea name="reason" required placeholder="Tulis alasan…"/></label>
       <button className="primary big">Kirim pengajuan</button></form>}
     {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={...(modal.emp||{}),id:modal.emp?.id||Date.now(),nik:String(f.get('nik')),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today(),leaveBalance:Number(f.get('leaveBalance')||12)};simpanKaryawan(emp,modal.emp?.id)}}>
       <h2>{modal.emp?'Edit':'Tambah'} karyawan</h2>
       <label>Nama<input name="name" defaultValue={modal.emp?.name||''} required/></label>
       <label>NIK<input name="nik" defaultValue={modal.emp?.nik||'EMP-'+(1000+emps.length+1)} required/></label>
-      <label>Departemen<select name="dept" defaultValue={modal.emp?.dept}>{DEPTS.map(d=><option key={d}>{d}</option>)}</select></label>
-      <label>Jabatan (job position)<select name="level" defaultValue={modal.emp?.level}><option>Operator</option><option>Staf</option><option>Pemimpin</option><option>Manajer</option></select></label>
-      <label>Status<select name="status" defaultValue={modal.emp?.status}><option>Tetap</option><option>Percobaan</option><option>Kontrak</option><option>Pelatihan</option><option>Resign</option></select></label>
-      <label>Jenis kelamin<select name="gender" defaultValue={modal.emp?.gender}><option>Perempuan</option><option>Laki-laki</option></select></label>
-      <label>Shift<select name="shift" defaultValue={modal.emp?.shift}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</select></label>
+      <label>Departemen<PilihCustom name="dept" defaultValue={modal.emp?.dept}>{DEPTS.map(d=><option key={d}>{d}</option>)}</PilihCustom></label>
+      <label>Jabatan (job position)<PilihCustom name="level" defaultValue={modal.emp?.level}><option>Operator</option><option>Staf</option><option>Pemimpin</option><option>Manajer</option></PilihCustom></label>
+      <label>Status<PilihCustom name="status" defaultValue={modal.emp?.status}><option>Tetap</option><option>Percobaan</option><option>Kontrak</option><option>Pelatihan</option><option>Resign</option></PilihCustom></label>
+      <label>Jenis kelamin<PilihCustom name="gender" defaultValue={modal.emp?.gender}><option>Perempuan</option><option>Laki-laki</option></PilihCustom></label>
+      <label>Shift<PilihCustom name="shift" defaultValue={modal.emp?.shift}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</PilihCustom></label>
       <label>Saldo cuti (hari)<input name="leaveBalance" type="number" min="0" max="365" defaultValue={modal.emp?.leaveBalance??12}/></label>
       <button className="primary big">Simpan</button></form>}
     {modal.type==='shift'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);tambahShift({id:Date.now(),name:String(f.get('name')),start:String(f.get('start')),end:String(f.get('end')),grace:Number(f.get('grace'))})}}>
       <h2>Tambah shift</h2><label>Nama shift<input name="name" required placeholder="cth. Shift 1"/></label>
-      <label>Jam masuk<input name="start" type="time" defaultValue="07:00" required/></label>
-      <label>Jam pulang<input name="end" type="time" defaultValue="15:00" required/></label>
+      <label>Jam masuk<JamCustom name="start" defaultValue="07:00" required/></label>
+      <label>Jam pulang<JamCustom name="end" defaultValue="15:00" required/></label>
       <label>Toleransi telat (menit)<input name="grace" type="number" min="0" max="180" defaultValue="10" required/></label>
       <button className="primary big">Simpan shift</button></form>}
 
@@ -2206,11 +2499,11 @@ export default function App(){
       if(tx.end<tx.start){tandaiSalahForm(e.currentTarget,'end','Tanggal akhir tidak boleh sebelum tanggal mulai.');return say('Tanggal akhir tidak boleh sebelum tanggal mulai.');}
       await catatTx(tx);setModal(null);say('Karyawan ditetapkan: '+empName(tx.empId)+' +'+tx.amount+' hari '+tx.policy+' s.d. '+tx.end+'.')}}>
       <h2>Tetapkan Karyawan</h2><p className="muted">Tetapkan kebijakan & saldo cuti untuk karyawan (dummy).</p>
-      <label>Karyawan<select name="empId" defaultValue={modal.empId||emps[0]?.id}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · saldo {e.leaveBalance} hari</option>)}</select></label>
-      <label>Kebijakan cuti<select name="policy" defaultValue={modal.policy||'Cuti Tahunan'}><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option></select></label>
+      <label>Karyawan<PilihCustom name="empId" defaultValue={modal.empId||emps[0]?.id}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · saldo {e.leaveBalance} hari</option>)}</PilihCustom></label>
+      <label>Kebijakan cuti<PilihCustom name="policy" defaultValue={modal.policy||'Cuti Tahunan'}><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option></PilihCustom></label>
       <label>Saldo ditetapkan (hari)<input name="amount" type="number" min="1" max="365" defaultValue="12" required/></label>
-      <div className="grid2 mini"><label>Tanggal mulai<input name="start" type="date" defaultValue="2026-01-01" required/></label>
-      <label>Tanggal akhir<input name="end" type="date" defaultValue="2026-12-31" required/></label></div>
+      <div className="grid2 mini"><label>Tanggal mulai<TanggalCustom name="start" defaultValue="2026-01-01" required/></label>
+      <label>Tanggal akhir<TanggalCustom name="end" defaultValue="2026-12-31" required/></label></div>
       <label>Catatan<input name="note" placeholder="cth. Saldo awal tahun"/></label>
       <button className="primary big">Tetapkan & simpan</button></form>}
     {modal.type==='txAdjust'&&<form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
@@ -2219,11 +2512,11 @@ export default function App(){
       if(tx.end<tx.start){tandaiSalahForm(e.currentTarget,'end','Tanggal akhir tidak boleh sebelum tanggal mulai.');return say('Tanggal akhir tidak boleh sebelum tanggal mulai.');}
       await catatTx(tx);setModal(null);say('Saldo '+empName(tx.empId)+' disesuaikan '+(tx.amount>0?'+':'')+tx.amount+' hari.');}}>
       <h2>Sesuaikan Saldo Cuti</h2><p className="muted">Tambah (positif) atau kurangi (negatif) saldo karyawan (dummy).</p>
-      <label>Karyawan<select name="empId" defaultValue={modal.empId||emps[0]?.id}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · saldo {e.leaveBalance} hari</option>)}</select></label>
-      <label>Kebijakan cuti<select name="policy" defaultValue={modal.policy||'Cuti Tahunan'}><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option></select></label>
+      <label>Karyawan<PilihCustom name="empId" defaultValue={modal.empId||emps[0]?.id}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · saldo {e.leaveBalance} hari</option>)}</PilihCustom></label>
+      <label>Kebijakan cuti<PilihCustom name="policy" defaultValue={modal.policy||'Cuti Tahunan'}><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option></PilihCustom></label>
       <label>Penyesuaian (hari, boleh negatif)<input name="amount" type="number" min="-365" max="365" defaultValue="1" required/></label>
-      <div className="grid2 mini"><label>Tanggal mulai<input name="start" type="date" defaultValue={today()} required/></label>
-      <label>Tanggal akhir<input name="end" type="date" defaultValue="2026-12-31" required/></label></div>
+      <div className="grid2 mini"><label>Tanggal mulai<TanggalCustom name="start" defaultValue={today()} required/></label>
+      <label>Tanggal akhir<TanggalCustom name="end" defaultValue="2026-12-31" required/></label></div>
       <label>Alasan penyesuaian<input name="note" required placeholder="cth. Kompensasi hari libur"/></label>
       <button className="primary big">Simpan penyesuaian</button></form>}
     {modal.type==='txDetail'&&(()=>{const t=modal.tx;return <div><h2>Detail Transaksi Cuti</h2>
@@ -2241,10 +2534,10 @@ export default function App(){
       if(b.end<b.start){tandaiSalahForm(e.currentTarget,'end','Tanggal akhir tidak boleh sebelum tanggal mulai.');return say('Tanggal akhir tidak boleh sebelum tanggal mulai.');}
       setLeaveBlocks([b,...leaveBlocks]);setModal(null);say('Blokir cuti ditambahkan '+b.start+' – '+b.end+'.');}}>
       <h2>Tambah Blokir Cuti</h2><p className="muted">Periode karyawan tidak dianjurkan cuti (dummy).</p>
-      <div className="grid2 mini"><label>Tanggal mulai<input name="start" type="date" defaultValue={today()} required/></label>
-      <label>Tanggal akhir<input name="end" type="date" defaultValue={today()} required/></label></div>
-      <label>Cakupan<select name="scope"><option>Semua departemen</option>{DEPTS.map(d=><option key={d}>{d}</option>)}</select></label>
-      <label>Kebijakan<select name="policy"><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option></select></label>
+      <div className="grid2 mini"><label>Tanggal mulai<TanggalCustom name="start" defaultValue={today()} required/></label>
+      <label>Tanggal akhir<TanggalCustom name="end" defaultValue={today()} required/></label></div>
+      <label>Cakupan<PilihCustom name="scope"><option>Semua departemen</option>{DEPTS.map(d=><option key={d}>{d}</option>)}</PilihCustom></label>
+      <label>Kebijakan<PilihCustom name="policy"><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option></PilihCustom></label>
       <label>Alasan<input name="reason" required placeholder="cth. Order prioritas akhir tahun"/></label>
       <button className="primary big">Simpan blokir cuti</button></form>}
     {modal.type==='attDetail'&&(()=>{const e=modal.emp;return <div><h2>Detail Absensi</h2>
@@ -2261,41 +2554,12 @@ export default function App(){
       {modal.ed?.timeOff&&<div className="kv"><span>Cuti / izin</span><b>{modal.ed.timeOff}</b></div>}
       <button className="primary big" onClick={()=>setModal(null)}>Tutup</button></div>})()}
 
-    {modal.type==='attEdit'&&(()=>{const e=modal.emp;const ed=modal.ed||{};
-      const awal={shift:modal.shiftNama,clockIn:modal.masuk?.time||'',clockOut:modal.pulang?.time||'',kemarin:!!ed.kemarin,timeOff:ed.timeOff||'',otBefore:ed.otBefore||'00:00',otBeforeBreak:ed.otBeforeBreak||'00:00',otAfter:ed.otAfter||'00:00',otAfterBreak:ed.otAfterBreak||'00:00'};
-      return <form className="attEditForm" onSubmit={ev=>{ev.preventDefault();const f=new FormData(ev.currentTarget);
-        const baru:any={shift:String(f.get('shift')),clockIn:String(f.get('clockIn')||''),clockOut:String(f.get('clockOut')||''),kemarin:f.get('kemarin')==='on',timeOff:String(f.get('timeOff')||''),otBefore:String(f.get('otBefore')||'00:00'),otBeforeBreak:String(f.get('otBeforeBreak')||'00:00'),otAfter:String(f.get('otAfter')||'00:00'),otAfterBreak:String(f.get('otAfterBreak')||'00:00'),hapus:false};
-        const keM=(t:string)=>{const[a,b]=t.split(':').map(Number);return (a||0)*60+(b||0)};
-        if(!baru.timeOff&&!baru.clockIn&&!baru.clockOut){tandaiSalahForm(ev.currentTarget,'clockIn','Isi Clock In, atau pilih kebijakan cuti/izin.');return say('Isi Clock In atau pilih cuti/izin dulu.');}
-        if(baru.clockIn&&baru.clockOut&&!baru.kemarin&&keM(baru.clockOut)<=keM(baru.clockIn)){tandaiSalahForm(ev.currentTarget,'clockOut','Clock Out harus setelah Clock In (atau centang clock in kemarin / shift malam).');return say('Clock Out harus setelah Clock In.');}
-        if(keM(baru.otBeforeBreak)>keM(baru.otBefore)){tandaiSalahForm(ev.currentTarget,'otBeforeBreak','Istirahat lembur tidak boleh lebih lama dari durasi lemburnya.');return say('Istirahat lembur sebelum shift melebihi durasi lembur.');}
-        if(keM(baru.otAfterBreak)>keM(baru.otAfter)){tandaiSalahForm(ev.currentTarget,'otAfterBreak','Istirahat lembur tidak boleh lebih lama dari durasi lemburnya.');return say('Istirahat lembur sesudah shift melebihi durasi lembur.');}
+    {modal.type==='attEdit'&&<EditAbsensiForm modal={modal} shifts={shifts} say={say} onClose={()=>setModal(null)}
+      onSave={(baru:any,awal:any)=>{const e=modal.emp;
         const ringkas=(x:any)=>'Shift '+(x.shift||'-')+', Clock In '+(x.clockIn||'-')+', Clock Out '+(x.clockOut||'-')+(x.timeOff?', '+x.timeOff:'')+', lembur sebelum '+(x.otBefore||'00:00')+', lembur sesudah '+(x.otAfter||'00:00');
         setAttEdits({...attEdits,[e.id+'|'+modal.tanggal]:baru});
         catatAttLog(e.id,modal.tanggal,'Edit','Dari ['+ringkas(awal)+'] menjadi ['+ringkas(baru)+'].');
-        setModal(null);say('Absensi '+e.name+' diperbarui (dummy) dan tercatat di riwayat.');}}>
-      <h2>Edit Absensi — {e.name} ({e.nik})</h2>
-      <p className="muted">DEMO · DATA DUMMY — jam dapat diubah fleksibel oleh Super Admin & Admin. Setiap simpan tercatat di riwayat (audit log).</p>
-      <div className="grid2 mini"><label>Tanggal<input type="date" value={modal.tanggal} disabled/></label>
-      <label>Shift<select name="shift" defaultValue={awal.shift} required>{shifts.map((x:any)=><option key={x.id} value={x.name}>{x.name} ({x.start} – {x.end})</option>)}</select></label></div>
-      <div className="attEditSection"><div className="attEditHead"><b>Absensi</b><button type="button" className="link dangerLink" onClick={ev=>{const form=(ev.currentTarget as HTMLElement).closest('form') as HTMLFormElement;['clockIn','clockOut'].forEach(n=>{const el=form.querySelector(`[name="${n}"]`) as HTMLInputElement;if(el)el.value=''});const k=form.querySelector('[name="kemarin"]') as HTMLInputElement;if(k)k.checked=false;}}>Bersihkan</button></div>
-        <label className="check"><input type="checkbox" name="kemarin" defaultChecked={awal.kemarin}/> Clock in kemarin / shift malam (Clock Out boleh lewat tengah malam)</label>
-        <div className="grid2 mini"><label>Clock In<input type="time" name="clockIn" defaultValue={awal.clockIn}/></label>
-        <label>Clock Out<input type="time" name="clockOut" defaultValue={awal.clockOut}/></label></div>
-      </div>
-      <div className="attEditSection"><div className="attEditHead"><b>Cuti / Izin</b><button type="button" className="link dangerLink" onClick={ev=>{const sel=((ev.currentTarget as HTMLElement).closest('form') as HTMLFormElement).querySelector('[name="timeOff"]') as HTMLSelectElement;if(sel)sel.value='';}}>Bersihkan</button></div>
-        <label>Kebijakan cuti / izin<select name="timeOff" defaultValue={awal.timeOff}><option value="">— Tidak cuti —</option><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option><option>Izin Khusus</option></select></label>
-      </div>
-      <div className="attEditSection"><div className="attEditHead"><b>Lembur</b><button type="button" className="link dangerLink" onClick={ev=>{const form=(ev.currentTarget as HTMLElement).closest('form') as HTMLFormElement;['otBefore','otBeforeBreak','otAfter','otAfterBreak'].forEach(n=>{const el=form.querySelector(`[name="${n}"]`) as HTMLInputElement;if(el)el.value='00:00'});}}>Bersihkan</button></div>
-        <p className="attEditSub">Sebelum shift mulai</p>
-        <div className="grid2 mini"><label>Durasi lembur<input type="time" name="otBefore" defaultValue={awal.otBefore}/></label>
-        <label>Istirahat saat lembur<input type="time" name="otBeforeBreak" defaultValue={awal.otBeforeBreak}/></label></div>
-        <p className="attEditSub">Sesudah shift selesai</p>
-        <div className="grid2 mini"><label>Durasi lembur<input type="time" name="otAfter" defaultValue={awal.otAfter}/></label>
-        <label>Istirahat saat lembur<input type="time" name="otAfterBreak" defaultValue={awal.otAfterBreak}/></label></div>
-      </div>
-      <div className="row attEditActions"><button type="button" onClick={()=>setModal(null)}>Batal</button><button className="primary">Simpan perubahan</button></div>
-      </form>})()}
+        setModal(null);say('Absensi '+e.name+' diperbarui (dummy) dan tercatat di riwayat.');}}/>}
     {modal.type==='attHistory'&&(()=>{const e=modal.emp;
       const logs=attLog.filter((l:any)=>l.empId===e.id&&l.date===modal.tanggal);
       const fmtWaktu=(iso:string)=>new Date(iso).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -2355,11 +2619,11 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,
   <div className="headRow"><div><h1 className="pageTitle">Karyawan</h1>
    <p className="muted">{rows.length} karyawan ditampilkan · {jumlah.aktif} aktif · {jumlah.resign} resign{server?' · dari server':' · data dummy'}</p></div>
   <div className="row wrap"><input placeholder="Cari nama / ID / posisi…" value={query} onChange={e=>{setQuery(e.target.value);setHalaman(1)}}/>
-  <select value={cakupan} onChange={e=>{setCakupan(e.target.value);setHalaman(1)}} aria-label="Filter status karyawan">
+  <PilihCustom value={cakupan} onChange={e=>{setCakupan(e.target.value);setHalaman(1)}} aria-label="Filter status karyawan">
     <option value="aktif">Aktif saja ({jumlah.aktif})</option>
     <option value="semua">Aktif + resign ({jumlah.semua})</option>
-    <option value="resign">Resign saja ({jumlah.resign})</option></select>
-  <select value={dept} onChange={e=>{setDept(e.target.value);setHalaman(1)}} aria-label="Filter organisasi"><option>Semua</option>{depts.map(d=><option key={d}>{d}</option>)}</select>
+    <option value="resign">Resign saja ({jumlah.resign})</option></PilihCustom>
+  <PilihCustom value={dept} onChange={e=>{setDept(e.target.value);setHalaman(1)}} aria-label="Filter organisasi"><option>Semua</option>{depts.map(d=><option key={d}>{d}</option>)}</PilihCustom>
   <button onClick={()=>setPanel(panel==='ekspor'?'':'ekspor')}><Icon n="external" size={16}/> Ekspor</button>
   <button onClick={()=>setPanel(panel==='impor'?'':'impor')}><Icon n="report" size={16}/> Impor</button>
   <button onClick={()=>go('transfer')}>Pindah karyawan</button>
@@ -2471,7 +2735,7 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
  const baris=(label:string,k:string,edit:boolean,tipe='text',opsi?:string[])=>(
    <div className="detailRow" key={k}><span>{label}</span>
    {edit?(opsi
-     ?<select value={d[k]} onChange={e=>set(k,e.target.value)}>{opsi.map(x=><option key={x}>{x}</option>)}</select>
+     ?<PilihCustom value={d[k]} onChange={e=>set(k,e.target.value)}>{opsi.map(x=><option key={x}>{x}</option>)}</PilihCustom>
      :<input type={tipe} value={d[k]||''} required={['nama','email','tanggalLahir'].includes(k)} onChange={e=>set(k,e.target.value)}/>)
    :<b>{k==='tanggalLahir'?<>{tglLahir}{umur&&<em className="ageChip">{umur}</em>}</>:(d[k]||'-')}</b>}
    </div>);
@@ -2522,8 +2786,8 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
    {d.keluarga.map((r:any,i:number)=><div className="personalRow" key={i}>
     <div className="form2">
      <label>Nama<input value={r.nama} required placeholder="Nama anggota keluarga (contoh)" onChange={e=>ubahBaris('keluarga',i,'nama',e.target.value)}/></label>
-     <label>Hubungan<select value={r.hubungan} onChange={e=>ubahBaris('keluarga',i,'hubungan',e.target.value)}>{['Ayah','Ibu','Pasangan','Anak','Saudara','Lainnya'].map(x=><option key={x}>{x}</option>)}</select></label>
-     <label>Tanggal lahir<input type="date" value={r.tanggalLahir} onChange={e=>ubahBaris('keluarga',i,'tanggalLahir',e.target.value)}/></label>
+     <label>Hubungan<PilihCustom value={r.hubungan} onChange={e=>ubahBaris('keluarga',i,'hubungan',e.target.value)}>{['Ayah','Ibu','Pasangan','Anak','Saudara','Lainnya'].map(x=><option key={x}>{x}</option>)}</PilihCustom></label>
+     <label>Tanggal lahir<TanggalCustom value={r.tanggalLahir} onChange={e=>ubahBaris('keluarga',i,'tanggalLahir',e.target.value)}/></label>
      <label>Pekerjaan<input value={r.pekerjaan} onChange={e=>ubahBaris('keluarga',i,'pekerjaan',e.target.value)}/></label>
      <label>Nomor telepon<input value={r.telepon} onChange={e=>ubahBaris('keluarga',i,'telepon',e.target.value)}/></label>
     </div>
@@ -2538,7 +2802,7 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
    {d.darurat.map((r:any,i:number)=><div className="personalRow" key={i}>
     <div className="form2">
      <label>Nama kontak<input value={r.nama} required placeholder="Nama kontak darurat (contoh)" onChange={e=>ubahBaris('darurat',i,'nama',e.target.value)}/></label>
-     <label>Hubungan<select value={r.hubungan} onChange={e=>ubahBaris('darurat',i,'hubungan',e.target.value)}>{['Keluarga','Pasangan','Orang tua','Saudara','Teman','Lainnya'].map(x=><option key={x}>{x}</option>)}</select></label>
+     <label>Hubungan<PilihCustom value={r.hubungan} onChange={e=>ubahBaris('darurat',i,'hubungan',e.target.value)}>{['Keluarga','Pasangan','Orang tua','Saudara','Teman','Lainnya'].map(x=><option key={x}>{x}</option>)}</PilihCustom></label>
      <label>Nomor telepon darurat<input value={r.telepon} required onChange={e=>ubahBaris('darurat',i,'telepon',e.target.value)}/></label>
      <label>Alamat kontak<input value={r.alamat} onChange={e=>ubahBaris('darurat',i,'alamat',e.target.value)}/></label>
     </div>
@@ -2622,9 +2886,9 @@ function Kepegawaian({orang,rute,say,bisaUbah}:any){
     {field('Barcode','barcode')}
     {field('Nama organisasi / departemen','organisasi')}
     {field('Posisi jabatan (job position)','posisi')}
-    {edit?<div className="detailRow"><span>Level jabatan</span><select value={d.level} onChange={e=>set('level',e.target.value)}>{JABATAN.map(x=><option key={x}>{x}</option>)}</select></div>
+    {edit?<div className="detailRow"><span>Level jabatan</span><PilihCustom value={d.level} onChange={e=>set('level',e.target.value)}>{JABATAN.map(x=><option key={x}>{x}</option>)}</PilihCustom></div>
          :<BarisDetail label="Level jabatan" value={d.level}/>}
-    {edit?<div className="detailRow"><span>Status kepegawaian</span><select value={d.status} onChange={e=>set('status',e.target.value)}>{['Tetap','Kontrak','Percobaan','Pelatihan','Resign'].map(x=><option key={x}>{x}</option>)}</select></div>
+    {edit?<div className="detailRow"><span>Status kepegawaian</span><PilihCustom value={d.status} onChange={e=>set('status',e.target.value)}>{['Tetap','Kontrak','Percobaan','Pelatihan','Resign'].map(x=><option key={x}>{x}</option>)}</PilihCustom></div>
          :<BarisDetail label="Status kepegawaian" value={d.status}/>}
     {field('Cabang','cabang')}
     {field('Tanggal bergabung','bergabung','date')}
@@ -2677,7 +2941,7 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
   ?<div className="detailRow"><span>{label}</span><input type={type} value={d[k]} onChange={e=>set(k,type==='number'?Number(e.target.value):e.target.value)}/></div>
   :<BarisDetail label={label} value={type==='number'?rp(d[k]):(d[k]||'-')}/>;
  const pilih=(bagian:string,label:string,k:string,opsi:string[])=>edit===bagian
-  ?<div className="detailRow"><span>{label}</span><select value={d[k]} onChange={e=>set(k,e.target.value)}>{opsi.map(x=><option key={x}>{x}</option>)}</select></div>
+  ?<div className="detailRow"><span>{label}</span><PilihCustom value={d[k]} onChange={e=>set(k,e.target.value)}>{opsi.map(x=><option key={x}>{x}</option>)}</PilihCustom></div>
   :<BarisDetail label={label} value={d[k]}/>;
  return <div className="payrollInfoWrap">
   <h2 className="waktuTitle">Info penggajian</h2>
@@ -2761,8 +3025,8 @@ function PengunduranMassal({emps,go,say,onProcess}:any){
   <div className="headRow"><div><h1 className="pageTitle">Pengunduran diri massal</h1><p className="muted">Pilih beberapa karyawan, tentukan tanggal efektif, lalu proses sekaligus. Status berubah menjadi Resign.</p></div>
   <span className="tag warnTag">{sel.length} dipilih</span></div>
   <div className="form2">
-   <label>Tanggal efektif<input data-validasi="tanggal-resign" type="date" required value={tanggal} onChange={e=>setTanggal(e.target.value)}/></label>
-   <label>Alasan<select value={alasan} onChange={e=>setAlasan(e.target.value)}><option>Pengunduran diri</option><option>Habis kontrak</option><option>Pensiun</option><option>Lainnya</option></select></label>
+   <label>Tanggal efektif<TanggalCustom data-validasi="tanggal-resign" required value={tanggal} onChange={e=>setTanggal(e.target.value)}/></label>
+   <label>Alasan<PilihCustom value={alasan} onChange={e=>setAlasan(e.target.value)}><option>Pengunduran diri</option><option>Habis kontrak</option><option>Pensiun</option><option>Lainnya</option></PilihCustom></label>
    <label>Cari karyawan<input placeholder="Nama / NIK / departemen…" value={q} onChange={e=>setQ(e.target.value)}/></label>
    <div className="row wrap" style={{alignItems:'end'}}><button onClick={()=>setSel(aktif.map((e:Emp)=>e.id))}>Pilih semua tampil</button><button onClick={()=>setSel([])}>Bersihkan pilihan</button></div>
   </div>
@@ -2803,7 +3067,7 @@ function ProrataKaryawan({emps,go,say,exportCsv,exportExcel}:any){
   <div className="row wrap"><label className="fileBtn">Impor CSV<input type="file" accept=".csv" hidden onChange={e=>{const f=e.target.files?.[0];if(f)impor(f)}}/></label>
   <button className="primary" disabled={!rows.length} onClick={()=>exportExcel('prorata.xlsx',[['Nama','NIK','Gaji','HariKerja','HariMasuk','Prorata'],...rows.map(r=>[r.nama,r.nik,String(r.gaji),String(r.hariKerja),String(r.hariMasuk),String(r.prorata)])])}>Ekspor Excel</button></div></div>
   <div className="form2 prorataForm">
-   <label>Karyawan<select data-validasi="prorata-karyawan" value={empId} onChange={e=>setEmpId(Number(e.target.value))}>{emps.map((e:Emp)=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</select></label>
+   <label>Karyawan<PilihCustom data-validasi="prorata-karyawan" value={empId} onChange={e=>setEmpId(Number(e.target.value))}>{emps.map((e:Emp)=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</PilihCustom></label>
    <label>Gaji sebulan (Rp)<input data-validasi="prorata-gaji" type="number" min="1" required value={gaji} onChange={e=>setGaji(Number(e.target.value))}/></label>
    <label>Hari kerja sebulan<input data-validasi="prorata-hari-kerja" type="number" min="1" max="31" required value={hariKerja} onChange={e=>setHariKerja(Number(e.target.value))}/></label>
    <label>Hari masuk periode ini<input data-validasi="prorata-hari-masuk" type="number" min="0" max="31" required value={hariMasuk} onChange={e=>setHariMasuk(Number(e.target.value))}/></label>
@@ -2834,8 +3098,8 @@ function PenyesuaianPtkp({emps,go,say,exportExcel,isSuper}:any){
   <button className="primary" onClick={()=>{exportExcel('ptkp.xlsx',[['NIK','Nama','Departemen','Status PTKP'],...rows.map((e:Emp)=>[e.nik,e.name,e.dept,ptkp[e.id]||'TK/0'])]);say('Status PTKP diekspor Excel.')}}>Ekspor Excel</button></div></div>
   <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>NIK</th><th>Departemen</th><th>Status PTKP</th></tr></thead><tbody>
   {rows.map((e:Emp)=><tr key={e.id}><td><span className="avatar sm">{initials(e.name)}</span> {e.name}</td><td>{e.nik}</td><td>{e.dept}</td>
-   <td><select value={ptkp[e.id]||'TK/0'} onChange={ev=>{ubah(e.id,ev.target.value);say('PTKP '+e.name+' diubah ke '+ev.target.value+'.')}}>
-   {['TK/0','TK/1','TK/2','TK/3','K/0','K/1','K/2','K/3'].map(x=><option key={x}>{x}</option>)}</select></td></tr>)}
+   <td><PilihCustom value={ptkp[e.id]||'TK/0'} onChange={ev=>{ubah(e.id,ev.target.value);say('PTKP '+e.name+' diubah ke '+ev.target.value+'.')}}>
+   {['TK/0','TK/1','TK/2','TK/3','K/0','K/1','K/2','K/3'].map(x=><option key={x}>{x}</option>)}</PilihCustom></td></tr>)}
   </tbody></table>{rows.length===0&&<p className="emptyNote">Tidak ada karyawan yang cocok.</p>}</div>
  </section></div>;
 }
@@ -2890,22 +3154,22 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
         <label>Nomor telepon<input value={d.phone} onChange={e=>set('phone',e.target.value)} placeholder="08xx (contoh)"/></label>
         <label>Nomor telepon tambahan<input value={d.phone2} onChange={e=>set('phone2',e.target.value)} placeholder="0"/></label>
         <label>Tempat lahir<input value={d.birthPlace} onChange={e=>set('birthPlace',e.target.value)}/></label>
-        <label>Tanggal lahir*<input data-wizard-field="birthDate" required type="date" value={d.birthDate} onChange={e=>set('birthDate',e.target.value)}/></label>
+        <label>Tanggal lahir*<TanggalCustom data-wizard-field="birthDate" required value={d.birthDate} onChange={e=>set('birthDate',e.target.value)}/></label>
         <div><small className="label">Jenis kelamin</small><div className="row">
           {['Laki-laki','Perempuan'].map(g=><label key={g} className="check"><input type="radio" name="gender" checked={d.gender===g} onChange={()=>set('gender',g)}/>{g}</label>)}</div></div>
-        <label>Status perkawinan*<select data-wizard-field="marital" required value={d.marital} onChange={e=>set('marital',e.target.value)}>
-          <option value="">Pilih status</option><option>Belum menikah</option><option>Menikah</option><option>Cerai</option></select></label>
-        <label>Golongan darah<select value={d.blood} onChange={e=>set('blood',e.target.value)}>
-          <option value="">Pilih golongan darah</option>{['A','B','AB','O'].map(x=><option key={x}>{x}</option>)}</select></label>
-        <label>Agama*<select data-wizard-field="religion" required value={d.religion} onChange={e=>set('religion',e.target.value)}>
-          <option value="">Pilih agama</option>{['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Lainnya'].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Status perkawinan*<PilihCustom data-wizard-field="marital" required value={d.marital} onChange={e=>set('marital',e.target.value)}>
+          <option value="">Pilih status</option><option>Belum menikah</option><option>Menikah</option><option>Cerai</option></PilihCustom></label>
+        <label>Golongan darah<PilihCustom value={d.blood} onChange={e=>set('blood',e.target.value)}>
+          <option value="">Pilih golongan darah</option>{['A','B','AB','O'].map(x=><option key={x}>{x}</option>)}</PilihCustom></label>
+        <label>Agama*<PilihCustom data-wizard-field="religion" required value={d.religion} onChange={e=>set('religion',e.target.value)}>
+          <option value="">Pilih agama</option>{['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Lainnya'].map(x=><option key={x}>{x}</option>)}</PilihCustom></label>
       </div>
       <hr className="wizardSep"/>
       <h2>Alamat dan identitas</h2><p className="muted">Informasi alamat identitas karyawan</p>
       <div className="form2">
         <label>NIK KTP (NPWP 16 digit)<input value={d.ktp} onChange={e=>set('ktp',e.target.value)} placeholder="0000 0000 0000 0000 (dummy)"/></label>
         <label>Nomor paspor<input value={d.passport} onChange={e=>set('passport',e.target.value)}/></label>
-        <label>Tanggal kedaluwarsa paspor<input type="date" value={d.passportExpiry} onChange={e=>set('passportExpiry',e.target.value)} disabled={!d.passport}/></label>
+        <label>Tanggal kedaluwarsa paspor<TanggalCustom value={d.passportExpiry} onChange={e=>set('passportExpiry',e.target.value)} disabled={!d.passport}/></label>
         <label>Kode pos<input value={d.postal} onChange={e=>set('postal',e.target.value)} placeholder="0"/></label>
       </div>
       <label>Alamat KTP<textarea value={d.citizenAddress} onChange={e=>set('citizenAddress',e.target.value)}/></label>
@@ -2917,13 +3181,13 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
       <h2>Data kepegawaian</h2><p className="muted">Departemen, jabatan (job position), status, shift, dan saldo cuti.</p>
       <div className="form2">
         <label>NIK perusahaan<input data-wizard-field="nik" required value={d.nik} onChange={e=>set('nik',e.target.value)}/></label>
-        <label>Tanggal bergabung<input data-wizard-field="join" required type="date" value={d.join} onChange={e=>set('join',e.target.value)}/></label>
-        <label>Departemen<select value={d.dept} onChange={e=>set('dept',e.target.value)}>{DEPTS.map((x:string)=><option key={x}>{x}</option>)}</select></label>
-        <label>Jabatan (job position)<select value={d.level} onChange={e=>set('level',e.target.value)}>{JABATAN.map((x:string)=><option key={x}>{x}</option>)}</select>
+        <label>Tanggal bergabung<TanggalCustom data-wizard-field="join" required value={d.join} onChange={e=>set('join',e.target.value)}/></label>
+        <label>Departemen<PilihCustom value={d.dept} onChange={e=>set('dept',e.target.value)}>{DEPTS.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom></label>
+        <label>Jabatan (job position)<PilihCustom value={d.level} onChange={e=>set('level',e.target.value)}>{JABATAN.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom>
           <small className="muted">Menentukan jalur approval pengajuannya.</small></label>
-        <label>Status kepegawaian<select value={d.status} onChange={e=>set('status',e.target.value)}>
-          <option>Tetap</option><option>Percobaan</option><option>Kontrak</option></select></label>
-        <label>Shift<select value={d.shift} onChange={e=>set('shift',e.target.value)}>{shifts.map((x:any)=><option key={x.id}>{x.name}</option>)}</select></label>
+        <label>Status kepegawaian<PilihCustom value={d.status} onChange={e=>set('status',e.target.value)}>
+          <option>Tetap</option><option>Percobaan</option><option>Kontrak</option></PilihCustom></label>
+        <label>Shift<PilihCustom value={d.shift} onChange={e=>set('shift',e.target.value)}>{shifts.map((x:any)=><option key={x.id}>{x.name}</option>)}</PilihCustom></label>
         <label>Saldo cuti (hari)<input data-wizard-field="leaveBalance" required type="number" min="0" max="365" value={d.leaveBalance} onChange={e=>set('leaveBalance',e.target.value)}/></label>
         <label>Lokasi kerja<input value={d.location} onChange={e=>set('location',e.target.value)}/></label>
       </div>
@@ -2935,11 +3199,11 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
       <div className="form2">
         <label>Gaji pokok (Rp)<input type="number" value={d.gaji} onChange={e=>set('gaji',e.target.value)} placeholder="4500000 (contoh)"/></label>
         <label>Tunjangan (Rp)<input type="number" value={d.tunjangan} onChange={e=>set('tunjangan',e.target.value)} placeholder="0"/></label>
-        <label>Bank<select value={d.bank} onChange={e=>set('bank',e.target.value)}>
-          <option value="">Pilih bank</option>{['BCA','BRI','Mandiri','BNI','Lainnya'].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Bank<PilihCustom value={d.bank} onChange={e=>set('bank',e.target.value)}>
+          <option value="">Pilih bank</option>{['BCA','BRI','Mandiri','BNI','Lainnya'].map(x=><option key={x}>{x}</option>)}</PilihCustom></label>
         <label>Nomor rekening<input value={d.rekening} onChange={e=>set('rekening',e.target.value)} placeholder="0000000000 (dummy)"/></label>
-        <label>Status PTKP<select value={d.ptkp} onChange={e=>set('ptkp',e.target.value)}>
-          {['TK/0','TK/1','TK/2','TK/3','K/0','K/1','K/2','K/3'].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Status PTKP<PilihCustom value={d.ptkp} onChange={e=>set('ptkp',e.target.value)}>
+          {['TK/0','TK/1','TK/2','TK/3','K/0','K/1','K/2','K/3'].map(x=><option key={x}>{x}</option>)}</PilihCustom></label>
         <label>NPWP<input value={d.npwp} onChange={e=>set('npwp',e.target.value)} placeholder="00.000.000.0-000.000 (dummy)"/></label>
       </div></>}
     </div>}
@@ -2953,10 +3217,10 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
         <div className="stat"><span>NIK perusahaan</span><b>{d.nik}</b></div>
         <div className="stat"><span>Saldo cuti</span><b>{d.leaveBalance} hari</b></div>
       </div>
-      <label>Akses yang diberikan<select value={d.role} onChange={e=>set('role',e.target.value)}>
+      <label>Akses yang diberikan<PilihCustom value={d.role} onChange={e=>set('role',e.target.value)}>
         <option value="karyawan">User (Employee) · ESS</option>
         {isSuper&&<option value="admin">Admin (input data, tanpa gaji/pajak)</option>}
-      </select></label>
+      </PilihCustom></label>
       <label className="check"><input type="checkbox" checked={d.undang} onChange={e=>set('undang',e.target.checked)}/>
         Kirim undangan login ke {d.email||'email karyawan'} (demo)</label>
     </div>}
@@ -3000,12 +3264,12 @@ function PindahKaryawan({emps,shifts,transfers,say,go,exportExcel,onCreate,onImp
   {form&&<div className="wizardForm transferForm">
     <h2>Buat pindah karyawan</h2>
     <div className="form2">
-      <label>Karyawan<select data-validasi="pindah-karyawan" value={d.empId} onChange={e=>setD({...d,empId:Number(e.target.value)})}>
-        {emps.map((e:any)=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level} · {e.shift}</option>)}</select></label>
-      <label>Tanggal efektif<input data-validasi="pindah-tanggal" required type="date" value={d.tanggal} onChange={e=>setD({...d,tanggal:e.target.value})}/></label>
-      <label>Ke departemen<select value={d.keDept} onChange={e=>setD({...d,keDept:e.target.value})}>{DEPTS.map((x:string)=><option key={x}>{x}</option>)}</select></label>
-      <label>Ke jabatan<select value={d.keLevel} onChange={e=>setD({...d,keLevel:e.target.value})}>{JABATAN.map((x:string)=><option key={x}>{x}</option>)}</select></label>
-      <label>Ke shift<select value={d.keShift} onChange={e=>setD({...d,keShift:e.target.value})}>{shifts.map((x:any)=><option key={x.id}>{x.name}</option>)}</select></label>
+      <label>Karyawan<PilihCustom data-validasi="pindah-karyawan" value={d.empId} onChange={e=>setD({...d,empId:Number(e.target.value)})}>
+        {emps.map((e:any)=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level} · {e.shift}</option>)}</PilihCustom></label>
+      <label>Tanggal efektif<TanggalCustom data-validasi="pindah-tanggal" required value={d.tanggal} onChange={e=>setD({...d,tanggal:e.target.value})}/></label>
+      <label>Ke departemen<PilihCustom value={d.keDept} onChange={e=>setD({...d,keDept:e.target.value})}>{DEPTS.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom></label>
+      <label>Ke jabatan<PilihCustom value={d.keLevel} onChange={e=>setD({...d,keLevel:e.target.value})}>{JABATAN.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom></label>
+      <label>Ke shift<PilihCustom value={d.keShift} onChange={e=>setD({...d,keShift:e.target.value})}>{shifts.map((x:any)=><option key={x.id}>{x.name}</option>)}</PilihCustom></label>
       <label>Alasan pindah<input value={d.alasan} onChange={e=>setD({...d,alasan:e.target.value})} placeholder="cth. kebutuhan produksi"/></label>
     </div>
     {emp&&<p className="muted">{emp.name}: {emp.dept} · {emp.level} · {emp.shift} → <b>{d.keDept} · {d.keLevel} · {d.keShift}</b>, efektif {d.tanggal}.</p>}
@@ -3013,9 +3277,9 @@ function PindahKaryawan({emps,shifts,transfers,say,go,exportExcel,onCreate,onImp
     <button onClick={()=>setForm(false)}>Batal</button></div>
   </div>}
   <div className="filterRow">
-    <label>Status<select value={status} onChange={e=>setStatus(e.target.value)}>
-      <option>Semua status</option><option>Berlaku</option><option>Terjadwal</option></select></label>
-    <label>Tanggal efektif<input type="date" onChange={e=>say('Saringan tanggal efektif: '+e.target.value)}/></label>
+    <label>Status<PilihCustom value={status} onChange={e=>setStatus(e.target.value)}>
+      <option>Semua status</option><option>Berlaku</option><option>Terjadwal</option></PilihCustom></label>
+    <label>Tanggal efektif<TanggalCustom onChange={e=>say('Saringan tanggal efektif: '+e.target.value)}/></label>
     <button className="link" onClick={()=>say('Semua saringan pindah karyawan (demo).')}>Lihat semua saringan</button>
     <label className="grow">Cari karyawan<input placeholder="Cari karyawan…" value={q} onChange={e=>setQ(e.target.value)}/></label>
   </div>

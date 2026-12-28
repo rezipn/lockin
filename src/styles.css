@@ -1906,3 +1906,79 @@ button.fieldInvalid,.camBox.fieldInvalid,.tableWrap.fieldInvalid,.captchaWidget.
 .attLogItem small{display:block;color:#667085;margin-top:2px}
 .attLogItem p{margin:8px 0 0;line-height:1.55}
 @media(max-width:640px){.attEditActions .primary{flex:1}.modalWide{width:100%}}
+
+/* ===== Drawer kanan (model Talenta) untuk semua modal ===== */
+.drawerScrim{padding:0;place-items:stretch end;background:rgba(16,24,40,.45);animation:scrimIn .3s ease both}
+@keyframes scrimIn{from{opacity:0}to{opacity:1}}
+.drawerPanel{width:min(560px,100%);max-height:none;height:100dvh;border-radius:20px 0 0 20px;padding:28px 30px 24px;overflow-y:auto;overflow-x:hidden;animation:drawerIn .45s cubic-bezier(.16,1,.3,1) both;box-shadow:-24px 0 60px rgba(16,24,40,.22)}
+.drawerPanel.modalWide{width:min(680px,100%)}
+@keyframes drawerIn{from{transform:translateX(56px);opacity:.4}to{transform:none;opacity:1}}
+.drawerPanel .modalX{position:sticky;float:right;top:0;right:0;z-index:5;background:#fff}
+.drawerHead{padding-right:44px}
+.drawerFoot{position:sticky;bottom:-24px;margin:22px -30px -24px;padding:16px 30px;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border-top:1px solid #e4e7ec}
+@media(max-width:640px){.drawerPanel,.drawerPanel.modalWide{width:100%;border-radius:0;padding:22px 18px 18px}.drawerFoot{margin:22px -18px -18px;padding:14px 18px;bottom:-18px}}
+
+/* ===== Dropdown / jam / tanggal / bulan custom ===== */
+.customField{position:relative;width:100%;min-width:0;margin-top:5px}
+.customTrigger{width:100%;height:42px;min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px 0 14px;border:1px solid #cfd6e1;border-radius:12px;background:#fff;font-weight:500;color:#243044;text-align:left;transition:border-color .3s,box-shadow .3s,background .3s}
+.customTrigger:hover{border-color:#84adff;background:#fbfdff;transform:none;box-shadow:none}
+.customTrigger:focus-visible,.customTrigger.open{outline:none;border-color:#2e90fa;box-shadow:0 0 0 4px rgba(23,92,211,.14)}
+.customTrigger.placeholder{color:#98a2b3}
+.customTrigger:disabled{background:#f2f4f7;color:#667085;cursor:not-allowed}
+.customTriggerText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.customChev{display:grid;place-items:center;color:#667085;transition:transform .35s cubic-bezier(.16,1,.3,1);flex:none}
+.customTrigger.open .customChev{transform:rotate(180deg);color:#175cd3}
+.customTrigger.fieldInvalid{border-color:#f04438!important;box-shadow:0 0 0 4px rgba(240,68,56,.14)!important;background:#fffafa}
+.customPop{position:fixed;z-index:200;background:#fff;border:1px solid #e4e7ec;border-radius:16px;box-shadow:0 24px 48px -12px rgba(16,24,40,.25),0 4px 12px rgba(16,24,40,.08);padding:6px;animation:popSlide .32s cubic-bezier(.16,1,.3,1) both;max-height:min(380px,70vh);display:flex;flex-direction:column}
+@keyframes popSlide{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.customSearch{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #eef2f6;color:#98a2b3}
+.customSearch input{border:0;margin:0;padding:6px 0;height:auto;min-height:0;box-shadow:none!important}
+.customList{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px}
+.customOption{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;background:transparent;border-radius:10px;padding:10px 12px;font-weight:500;text-align:left;transition:background .2s,color .2s}
+.customOption:hover{background:#eff4ff;color:#175cd3;transform:none;box-shadow:none}
+.customOption.selected{background:#175cd3;color:#fff;font-weight:700}
+.customOption.selected:hover{background:#175cd3;color:#fff}
+.customEmpty{margin:10px 12px;color:#667085;font-size:14px}
+.customPopFoot{display:flex;justify-content:space-between;gap:10px;padding:8px 10px 4px;border-top:1px solid #eef2f6;margin-top:4px}
+.jamKolomWrap{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px}
+.jamKolom small{display:block;text-align:center;color:#667085;font-weight:700;margin:2px 0 6px}
+.jamList{height:216px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:flex;flex-direction:column;gap:2px;padding:2px}
+.jamItem{border:0;background:transparent;border-radius:10px;padding:8px 0;font-weight:600;color:#344054;transition:background .2s,color .2s}
+.jamItem:hover{background:#eff4ff;color:#175cd3;transform:none;box-shadow:none}
+.jamItem.selected{background:#175cd3;color:#fff}
+.kalHead{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 10px}
+.kalHead button{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;padding:0}
+.kalHead b{font-size:15px}
+.kalGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:0 4px}
+.kalHari span{text-align:center;font-size:12px;font-weight:700;color:#98a2b3;padding:4px 0}
+.kalHariBtn{border:0;background:transparent;border-radius:10px;height:38px;padding:0;font-weight:600;color:#344054;transition:background .2s,color .2s,transform .2s}
+.kalHariBtn:hover:not(:disabled){background:#eff4ff;color:#175cd3;transform:scale(1.06);box-shadow:none}
+.kalHariBtn.hariIni{box-shadow:inset 0 0 0 1.5px #84adff;color:#175cd3}
+.kalHariBtn.selected{background:#175cd3;color:#fff}
+.kalHariBtn:disabled{opacity:.3;cursor:not-allowed}
+.bulanGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 4px 6px}
+.bulanBtn{border:0;background:#f8fafc;border-radius:12px;padding:14px 0;font-weight:700;color:#344054;transition:background .2s,color .2s}
+.bulanBtn:hover{background:#eff4ff;color:#175cd3;transform:none;box-shadow:none}
+.bulanBtn.selected{background:#175cd3;color:#fff}
+/* konteks inline/toolbar/tabel: samakan perilaku select lama */
+.announceTools .customField,.cutiFilters .customField,.profToolbar .customField{margin:0}
+.announceTools .customField{width:auto;min-width:130px}
+.miniSelect.customField{width:auto;min-width:130px;margin:0}
+.miniSelect .customTrigger{height:40px;min-height:40px}
+.profSelect.customField{width:auto;min-width:190px}
+.headRow .row .customField{width:auto;min-width:180px}
+.profPager .customField{display:inline-block;width:auto;min-width:76px;margin:0 0 0 8px;vertical-align:middle}
+.profPager .customTrigger{height:38px;min-height:38px;padding:0 8px 0 10px}
+.profMonth.customField{margin:0;width:auto;min-width:190px}
+.profMonth .customTrigger{padding-right:36px}
+td .customField{margin:0;min-width:150px}
+.loginLang .customField{margin:0}
+.loginLang .customTrigger{height:50px;justify-content:center}
+.loginLang .customTriggerText{text-align:center}
+@media(max-width:900px){.headRow .row .customField{width:100%}}
+@media(max-width:640px){.customTrigger{height:46px;min-height:46px;font-size:16px}.profSelect.customField,.profMonth.customField{width:100%}}
+@media(prefers-reduced-motion:reduce){.drawerPanel,.drawerScrim,.customPop{animation:none}.customChev{transition:none}}
+/* Animasi masuk tidak boleh menahan transform (fill both) karena itu membuat
+   popover fixed dropdown/tanggal/jam bergeser dari posisi trigger-nya. */
+.reveal,.main>*,.modal,.drawerPanel,.sidebar button,.topbar,.kv,.quick,.promoIn,tbody tr,.stat,.shiftCard,.msgRow,.popover,.accountPanel,section,.card,form,.wizardWrap,.wizardMain,.wizardForm,.detailSection,.personalWrap{animation-fill-mode:backwards!important}
+.reveal,.main>*{will-change:auto}
