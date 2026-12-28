@@ -808,7 +808,7 @@ export default function App(){
        <footer className="loginFooter reveal">
          <div className="loginLegal">
            <button onClick={()=>setLoginInfo(en?'Privacy: Lockin processes employee data only for HRIS and attendance under company authorization.':'Privasi: Lockin memproses data karyawan hanya untuk HRIS dan absensi atas izin perusahaan.')}>{en?'Privacy policy':'Kebijakan privasi'}</button><span>•</span>
-           <button onClick={()=>setLoginInfo(en?'Terms: use only your own account and keep your password private.':'Ketentuan: gunakan akunmu sendiri dan jaga kata sandi tetap rahasia.')}>{en?'Terms of use':'Ketentuan penggunaan'}</button><br/>
+           <button onClick={()=>setLoginInfo(en?'Terms: use only your own account and keep your password private.':'Ketentuan: gunakan akunmu sendiri dan jaga kata sandi tetap rahasia.')}>{en?'Terms of use':'Ketentuan penggunaan'}</button><span aria-hidden="true">•</span>
            <button onClick={()=>setLoginInfo(en?'Lockin Account is the single sign-in for Lockin HRIS and Attendance.':'Akun Lockin adalah akses tunggal untuk Lockin HRIS dan Absensi.')}>{en?'About Lockin Account':'Tentang Akun Lockin'}</button>
          </div>
          <label className="loginLang"><span className="srOnly">{en?'Language':'Bahasa'}</span><PilihCustom value={loginLang} onChange={e=>setLoginLang(e.target.value as 'id'|'en')}><option value="id">Bahasa Indonesia</option><option value="en">English</option></PilihCustom></label>

@@ -2070,3 +2070,33 @@ td .customField{margin:0;min-width:150px}
 .clockSuccess .clockListLink:focus-visible{outline:3px solid rgba(33,150,243,.35);outline-offset:3px}
 @media(max-width:760px){.clockSuccess .clockListLink{min-height:56px;font-size:16.5px}}
 @media(prefers-reduced-motion:reduce){.main.pageTransition>*,.navSweep,.navSweep::before,.navSweep i{animation:none!important}.navSweep{display:none}.clockSuccess .clockListLink{transition:none}}
+
+/* Footer login: link legal dan pilihan bahasa satu garis rapi */
+.loginFooter{gap:20px}
+.loginLegal{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;line-height:1}
+.loginLegal button{min-height:38px;padding:0 2px;display:inline-flex;align-items:center;border-radius:8px;font-size:12.5px;line-height:1.2;white-space:nowrap;transition:color .25s var(--easeSoft),background .25s var(--easeSoft)}
+.loginLegal button:hover{color:#175cd3;background:#eff4ff;transform:none;box-shadow:none}
+.loginLegal button:focus-visible{outline:3px solid rgba(33,150,243,.32);outline-offset:2px}
+.loginLegal span{margin:0;color:#98a2b3;font-size:11px;line-height:1}
+.loginLang{flex:0 0 196px;width:196px}
+.loginLang .customTrigger{height:38px;min-height:38px;padding:0 12px 0 16px;border-radius:10px;font-size:13.5px;justify-content:space-between}
+.loginLang .customTriggerText{flex:1;text-align:left}
+@media(max-width:1100px) and (min-width:761px){
+ .loginFooter{left:34px;right:34px;gap:14px}
+ .loginLegal{gap:2px 7px}
+ .loginLegal button{font-size:12px}
+ .loginLang{flex-basis:178px;width:178px}
+}
+@media(max-width:900px) and (min-width:761px){
+ .loginFooter{justify-content:center}
+ .loginLegal{justify-content:center}
+}
+@media(max-width:760px){
+ .loginFooter{padding:18px 22px 32px}
+ .loginLegal{justify-content:center;gap:2px 8px}
+ .loginLegal button{min-height:40px;font-size:13px}
+ .loginLang{width:min(230px,100%);margin:14px auto 18px}
+ .loginLang .customTrigger{height:48px;min-height:48px;padding:0 14px 0 18px;border-radius:12px;font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.loginLegal button{transition:none}}
+@media(max-width:760px){.loginLegal span{display:none}.loginLegal{gap:2px 14px}}
