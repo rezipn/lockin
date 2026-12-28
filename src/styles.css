@@ -1885,3 +1885,24 @@ button.fieldInvalid,.camBox.fieldInvalid,.tableWrap.fieldInvalid,.captchaWidget.
   .attSide button{justify-content:flex-start}
 }
 .attSide button{justify-content:flex-start}
+
+/* ===== Aksi absensi: Edit / Riwayat / Hapus (Super Admin & Admin) ===== */
+.attTable{min-width:1080px}
+.attTable td.aksiCell{z-index:9}
+.attTable tbody tr.attRowOpen{position:relative;z-index:30}
+.aksiMenu button:disabled{opacity:.45;cursor:not-allowed}
+.modalWide{width:min(680px,100%)}
+.attEditForm h2{margin-bottom:4px}
+.attEditSection{border-top:1px solid #e4e7ec;padding:14px 0 4px;margin-top:14px}
+.attEditHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.attEditHead b{font-size:16px}
+.dangerLink{color:#d92d20!important}
+.attEditSub{font-weight:700;margin:12px 0 8px}
+.attEditActions{justify-content:flex-end;margin-top:18px}
+.attEditActions .primary{min-width:180px}
+.attHistory h3{margin:18px 0 10px}
+.attLogItem{display:flex;gap:12px;padding:14px 0;border-top:1px solid #eef2f6;align-items:flex-start}
+.attLogItem b{display:block}
+.attLogItem small{display:block;color:#667085;margin-top:2px}
+.attLogItem p{margin:8px 0 0;line-height:1.55}
+@media(max-width:640px){.attEditActions .primary{flex:1}.modalWide{width:100%}}
