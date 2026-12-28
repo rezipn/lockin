@@ -2122,3 +2122,9 @@ td .customField{margin:0;min-width:150px}
 .zeerpClose{border:1px solid rgba(181,226,122,.45);background:transparent;color:#e7f6d8;border-radius:10px;padding:0 16px;min-height:42px;font-weight:700}
 .zeerpClose:hover{background:rgba(181,226,122,.14);transform:none;box-shadow:none}
 @media(max-width:900px){.accountPanel.withPromo{grid-template-columns:1fr;width:min(430px,calc(100vw - 24px))}.accountPanel.noPromo{width:min(390px,calc(100vw - 24px))}}
+
+/* Baris tombol tidak mepet konten di atasnya */
+.row{gap:12px}
+.tableWrap+.row,.emptyNote+.row,.card>p+.row,.card>ul+.row,.card>fieldset+.row{margin-top:20px}
+.essActions{margin-top:22px;padding-top:18px;border-top:1px solid #eef1f6;gap:12px}
+@media(max-width:760px){.essActions{margin-top:18px;padding-top:16px}.essActions button{flex:1 1 auto}}
