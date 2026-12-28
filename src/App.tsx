@@ -1540,7 +1540,25 @@ export default function App(){
       <div className="popWrap"><button className={'iconBtn gridBtn'+(pop==='grid'?' on':'')} aria-label="Ganti aplikasi" onClick={()=>setPop(pop==='grid'?'':'grid')}><Icon n="grid" size={21}/></button>
         {pop==='grid'&&<div className="popover appsMenu"><button onClick={()=>go('home')}><Icon n="home" size={18}/>HRIS</button><button onClick={()=>go('attendance')}><Icon n="clock" size={18}/>Absensi</button>{!isAdmin&&<button onClick={()=>go('payroll')}><Icon n="pay" size={18}/>{isKaryawan?'Slip Gaji Saya':'Penggajian'}</button>}</div>}</div>
       <div className="popWrap"><button className={'userChip'+(pop==='user'?' on':'')} onClick={()=>setPop(pop==='user'?'':'user')}><Avatar user={user}/><span className="userText"><b>{user.name}</b><small>{settings.company}</small></span></button>
-        {pop==='user'&&<div className="accountPanel noPromo">
+        {pop==='user'&&<div className="accountPanel withPromo">
+          <div className="zeerpPromo">
+            <div className="zeerpArt"><div className="zeerpGlow"/><div className="zeerpScene">
+              <div className="zeerpDash">
+                <div className="zdHead"><span className="zdLogo">z</span><b>zeerp</b><em>LIVE EFF</em></div>
+                <div className="zdEff"><span>Produksi Per Jam</span><b>86%</b></div>
+                <div className="zdBars">{[38,55,44,70,58,82,66].map((h,i)=><i key={i} style={{height:h+'%'}}/>)}</div>
+                <div className="zdRows"><span>PPIC · Order berjalan</span><b>12</b></div>
+                <div className="zdRows"><span>Inventori fabric</span><b>aman</b></div>
+              </div>
+              <div className="zeerpCard zc2"><Icon n="apps" size={15}/>Inventori</div>
+              <div className="zeerpCard zc3"><Icon n="clock" size={15}/>PPIC</div>
+              <div className="zeerpCard zc1"><Icon n="chart" size={15}/>Dashboard</div>
+            </div><div className="zeerpBase"/></div>
+            <h3>Lebih optimal dengan zeerp</h3>
+            <p>Atasi tantangan pengelolaan produksi, inventori, dan operasional pabrik dengan sistem ERP yang terhubung langsung dengan data karyawan di Lockin.</p>
+            <button className="link" onClick={()=>window.open('https://rezipn.github.io/zeerp-showcase/','_blank')}>Lihat selengkapnya</button>
+            <div className="zeerpFoot"><span/><button className="primary" onClick={()=>say('Diskusi zeerp (demo): hubungi Admin untuk jadwal demo.')}>Jadwalkan diskusi</button></div>
+          </div>
           <div className="accountMenu">
             <div className="accountHead"><Avatar user={user} cls="lg"/><b>{user.name}</b><small>{settings.company}</small></div>
             <button onClick={()=>go('account')}><Icon n="gear" size={18}/>Pengaturan akun</button>
