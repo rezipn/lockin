@@ -1,27 +1,48 @@
 # Paket komplit 1 VPS: app + PostgreSQL + Caddy (HTTPS otomatis dari domain)
+# Nilai asli hanya di .env VPS (tidak di-commit). Lihat .env.example.
 services:
   app:
     build: .
     restart: unless-stopped
     environment:
+      NODE_ENV: production
+      TZ: Asia/Jakarta
+      DOMAIN: ${DOMAIN}
       DATABASE_URL: postgres://lockin:${DB_PASSWORD}@db:5432/lockin
       JWT_SECRET: ${JWT_SECRET}
-      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-turnstile}
+      CAPTCHA_SITE_KEY: ${CAPTCHA_SITE_KEY:-}
+      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
+      CAPTCHA_REQUIRED: ${CAPTCHA_REQUIRED:-true}
+      SAML_IDP_METADATA_URL: ${SAML_IDP_METADATA_URL:-}
+      SAML_ENTITY_ID: ${SAML_ENTITY_ID:-}
+      SAML_ACS_URL: ${SAML_ACS_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       UPLOAD_DIR: /app/uploads
     volumes:
       - uploads:/app/uploads
     depends_on:
       - db
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Database TIDAK dibuka ke internet: hanya app di jaringan Docker ini.
     environment:
       POSTGRES_DB: lockin
       POSTGRES_USER: lockin
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -35,6 +56,8 @@ services:
       - caddy_data:/data
     depends_on:
       - app
+    security_opt:
+      - no-new-privileges:true
 volumes:
   pgdata:
   uploads:

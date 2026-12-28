@@ -14,8 +14,14 @@ const SECRET = process.env.JWT_SECRET || 'dev-only-change-me';
 const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || path.join(root, 'uploads'));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-if (process.env.NODE_ENV === 'production' && (!process.env.DATABASE_URL || SECRET === 'dev-only-change-me')) {
-  console.error('Production wajib DATABASE_URL dan JWT_SECRET asli di .env. Berhenti.');
+if (process.env.NODE_ENV === 'production' && (!process.env.DATABASE_URL || SECRET === 'dev-only-change-me' || SECRET.length < 32)) {
+  console.error('Production wajib DATABASE_URL dan JWT_SECRET acak minimal 32 karakter di .env. Berhenti.');
+  process.exit(1);
+}
+// Fail-closed: server dengan DOMAIN perusahaan tidak boleh diam-diam jalan
+// sebagai demo in-memory (akun demo) hanya karena DATABASE_URL lupa diisi.
+if (!process.env.DATABASE_URL && process.env.DOMAIN && process.env.ALLOW_DEMO_SERVER !== 'true') {
+  console.error('DOMAIN terisi tetapi DATABASE_URL kosong. Isi .env produksi, atau set ALLOW_DEMO_SERVER=true khusus demo. Berhenti.');
   process.exit(1);
 }
 
@@ -43,7 +49,9 @@ const auth = (req, res, next) => {
   const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!t) return res.status(401).json({ error: 'Silakan masuk dulu (token wajib).' });
   const [b, sig] = t.split('.');
-  if (!b || !sig || crypto.createHmac('sha256', SECRET).update(b).digest('base64url') !== sig)
+  const sigBenar = b ? crypto.createHmac('sha256', SECRET).update(b).digest('base64url') : '';
+  if (!b || !sig || sig.length !== sigBenar.length ||
+      !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(sigBenar)))
     return res.status(401).json({ error: 'Token tidak valid, silakan masuk lagi.' });
   try { req.user = JSON.parse(Buffer.from(b, 'base64url').toString()); }
   catch { return res.status(401).json({ error: 'Token tidak valid, silakan masuk lagi.' }); }
@@ -190,6 +198,7 @@ const captchaWajib = process.env.CAPTCHA_REQUIRED === 'true' || captchaSiap;
 const normalTelepon = (v) => String(v || '').replace(/\D/g, '').replace(/^62/, '0');
 const percobaanLogin = new Map();
 function batasiPercobaan(req, kunci, maks = 12, jendelaMs = 15 * 60 * 1000) {
+  if (percobaanLogin.size > 5000) percobaanLogin.clear(); // cegah map tumbuh tanpa batas
   const id = `${req.ip || 'local'}:${kunci}`; const kini = Date.now();
   const daftar = (percobaanLogin.get(id) || []).filter((t) => kini - t < jendelaMs);
   if (daftar.length >= maks) return false;
@@ -226,6 +235,31 @@ async function verifikasiCaptcha(req, res) {
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1); // di belakang Caddy: req.ip = IP karyawan asli untuk rate-limit
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (process.env.NODE_ENV === 'production')
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  // CSP: script hanya dari domain sendiri + captcha resmi; tile peta OSM/CARTO.
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.basemaps.cartocdn.com",
+    "connect-src 'self' https://challenges.cloudflare.com",
+    "frame-src https://challenges.cloudflare.com https://www.google.com",
+    "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '));
+  next();
+});
 app.use(express.json({ limit: '1mb' })); // selfie terkompres ~80-120KB
 
 app.get('/api/health', bungkus(async (_req, res) => {

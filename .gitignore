@@ -1,5 +1,36 @@
-node_modules
-dist
+# Dependensi & build
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Rahasia — JANGAN pernah commit nilai asli. Hanya .env.example (placeholder).
 .env
-uploads
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+
+# Data asli perusahaan / hasil ekspor / backup — jangan masuk GitHub
+uploads/
+backups/
+private-data/
+*.dump
+*.sql.gz
+*.bak
+Employee_*.xlsx
+attendance-*.xlsx
+Overtime_Report_*.xlsx
+Report_Salary_Detail_*.xlsx
+
+# Lokal & OS
 *.log
+*.local
+.DS_Store
+Thumbs.db
