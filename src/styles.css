@@ -2100,3 +2100,25 @@ td .customField{margin:0;min-width:150px}
 }
 @media(prefers-reduced-motion:reduce){.loginLegal button{transition:none}}
 @media(max-width:760px){.loginLegal span{display:none}.loginLegal{gap:2px 14px}}
+
+/* Hero ESS: statistik terbaca, bukan kotak putih kosong */
+.essHero{display:grid;grid-template-columns:minmax(430px,1.05fr) minmax(430px,.95fr);align-items:center}
+.essHero .heroMeta>span{white-space:nowrap}
+.essHero .heroPills{flex-wrap:wrap}
+.essStats{width:100%;min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.essStats .essStat{min-height:132px;padding:18px;border-radius:18px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;color:#101828;backdrop-filter:none;box-shadow:0 12px 28px rgba(16,24,40,.07)}
+.essStats .essStat svg{width:38px;height:38px;padding:9px;border-radius:12px;background:#fff;box-shadow:0 6px 16px rgba(16,24,40,.08)}
+.essStats .essStat.cuti{background:linear-gradient(145deg,#ecfdf3,#d3f8df);border:1px solid #a6f4c5;color:#05603a}.essStats .essStat.cuti svg{color:#079455}
+.essStats .essStat.pengajuan{background:linear-gradient(145deg,#eff4ff,#dbeafe);border:1px solid #b9d2f5;color:#0b4f9e}.essStats .essStat.pengajuan svg{color:#175cd3}
+.essStats .essStat.approval{background:linear-gradient(145deg,#fffaeb,#fef0c7);border:1px solid #fedf89;color:#93370d}.essStats .essStat.approval svg{color:#dc6803}
+.essStats .essStat b{margin:4px 0 0;font-size:27px;line-height:1;color:inherit}
+.essStats .essStat span{color:inherit;opacity:.82;font-size:13px;line-height:1.35}
+@media(max-width:1250px){.essHero{grid-template-columns:1fr}.essStats{max-width:760px}}
+@media(max-width:760px){.essStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.essStats .essStat{min-height:112px;padding:12px}.essStats .essStat b{font-size:20px}.essStats .essStat span{font-size:11.5px}}
+/* Panel akun: zeerp hanya muncul setelah diklik, bukan otomatis */
+.accountPanel.noPromo{width:min(390px,calc(100vw - 32px));grid-template-columns:1fr}
+.accountPanel.withPromo{width:min(760px,calc(100vw - 32px));grid-template-columns:1.25fr 1fr}
+.zeerpFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
+.zeerpClose{border:1px solid rgba(181,226,122,.45);background:transparent;color:#e7f6d8;border-radius:10px;padding:0 16px;min-height:42px;font-weight:700}
+.zeerpClose:hover{background:rgba(181,226,122,.14);transform:none;box-shadow:none}
+@media(max-width:900px){.accountPanel.withPromo{grid-template-columns:1fr;width:min(430px,calc(100vw - 24px))}.accountPanel.noPromo{width:min(390px,calc(100vw - 24px))}}

@@ -499,7 +499,7 @@ export default function App(){
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',seedReq));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [flyOpen,setFlyOpen]=useState(''); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[]));
+ const [flyOpen,setFlyOpen]=useState(''); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [showZeerp,setShowZeerp]=useState(false); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[]));
  const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
@@ -1539,20 +1539,21 @@ export default function App(){
       <button className={'iconBtn'+(view==='inbox'?' on':'')} aria-label="Pesan dan notifikasi" onClick={()=>go('inbox')}><Icon n="bell"/>{(isKaryawan?pendingSaya:pending)>0&&<em>{isKaryawan?pendingSaya:pending}</em>}</button>
       <div className="popWrap"><button className={'iconBtn gridBtn'+(pop==='grid'?' on':'')} aria-label="Ganti aplikasi" onClick={()=>setPop(pop==='grid'?'':'grid')}><Icon n="grid" size={21}/></button>
         {pop==='grid'&&<div className="popover appsMenu"><button onClick={()=>go('home')}><Icon n="home" size={18}/>HRIS</button><button onClick={()=>go('attendance')}><Icon n="clock" size={18}/>Absensi</button>{!isAdmin&&<button onClick={()=>go('payroll')}><Icon n="pay" size={18}/>{isKaryawan?'Slip Gaji Saya':'Penggajian'}</button>}</div>}</div>
-      <div className="popWrap"><button className={'userChip'+(pop==='user'?' on':'')} onClick={()=>setPop(pop==='user'?'':'user')}><Avatar user={user}/><span className="userText"><b>{user.name}</b><small>{settings.company}</small></span></button>
-        {pop==='user'&&<div className="accountPanel">
-          {!hideZeerp&&<div className="zeerpPromo">
+      <div className="popWrap"><button className={'userChip'+(pop==='user'?' on':'')} onClick={()=>{setPop(pop==='user'?'':'user');setShowZeerp(false)}}><Avatar user={user}/><span className="userText"><b>{user.name}</b><small>{settings.company}</small></span></button>
+        {pop==='user'&&<div className={'accountPanel '+(showZeerp?'withPromo':'noPromo')}>
+          {showZeerp&&<div className="zeerpPromo">
             <div className="zeerpArt" aria-hidden="true"><div className="zeerpGlow"/><div className="zeerpScene"><div className="zeerpDash"><div className="zdHead"><span className="zdLogo">Z</span><b>zeerp</b><em>LIVE EFF</em></div><div className="zdEff"><span>Produksi Per Jam</span><b>86%</b></div><div className="zdBars"><i style={{height:'38%'}}/><i style={{height:'55%'}}/><i style={{height:'46%'}}/><i style={{height:'72%'}}/><i style={{height:'64%'}}/><i style={{height:'88%'}}/><i style={{height:'100%'}}/></div><div className="zdRows"><span>PPIC · Order berjalan</span><b>12</b></div><div className="zdRows"><span>Inventori fabric</span><b>aman</b></div></div><div className="zeerpCard zc1"><Icon n="chart" size={16}/><span>Dashboard</span></div><div className="zeerpCard zc2"><Icon n="apps" size={16}/><span>Inventori</span></div><div className="zeerpCard zc3"><Icon n="clock" size={16}/><span>PPIC</span></div></div><div className="zeerpBase"/></div>
             <h3>Lebih optimal dengan zeerp</h3>
             <p>Atasi tantangan pengelolaan produksi, inventori, dan operasional pabrik dengan sistem ERP yang terhubung langsung dengan data karyawan di Lockin.</p>
             <button className="link" onClick={()=>say('zeerp: ERP garment untuk produksi, inventori, PPIC, dan laporan operasional.')}>Lihat selengkapnya</button>
-            <div className="zeerpFoot"><label className="check"><input type="checkbox" onChange={e=>{if(e.target.checked){setHideZeerp(true);say('Promo zeerp disembunyikan untuk sesi ini.')}}}/> Jangan tampilkan lagi</label>
+            <div className="zeerpFoot"><button className="zeerpClose" onClick={()=>setShowZeerp(false)}>Tutup</button>
             <button className="primary" onClick={()=>say('Jadwal diskusi zeerp dicatat (demo). Tim akan menghubungi Super Admin.')}>Jadwalkan diskusi</button></div>
           </div>}
           <div className="accountMenu">
             <div className="accountHead"><Avatar user={user} cls="lg"/><b>{user.name}</b><small>{settings.company}</small></div>
             <button onClick={()=>go('account')}><Icon n="gear" size={18}/>Pengaturan akun</button>
             <button onClick={()=>go('company')}><Icon n="building" size={18}/>Info perusahaan</button>
+            <button onClick={()=>setShowZeerp(!showZeerp)} aria-expanded={showZeerp}><Icon n="sparkle" size={18}/>{showZeerp?'Sembunyikan zeerp':'Lihat zeerp'}</button>
             <div className="plusSep"/>
             <button onClick={()=>say('Permintaan kontak PIC terkirim (demo).')}><Icon n="users" size={18}/>Minta kontak PIC</button>
             <button onClick={()=>say('Pusat bantuan Lockin (demo): panduan absensi, shift, dan persetujuan.')}><Icon n="help" size={18}/>Pusat bantuan<em className="newTag">Baru</em><span className="ext"><Icon n="external" size={15}/></span></button>
@@ -1605,7 +1606,7 @@ export default function App(){
   {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}
   {view==='home'&&mobileHome}
   {view==='home'&&isKaryawan&&<>
-    <section className="card heroCard reveal"><div className="heroText">
+    <section className="card heroCard essHero reveal"><div className="heroText">
       <h1>{sapaan}{namaSapaan}!</h1>
       <div className="heroMeta"><span><Icon n="calendar" size={15}/>{new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><span><Icon n="building" size={15}/>{saya?`${saya.dept} · ${saya.level}`:settings.company}</span>{saya&&<span><Icon n="clock" size={15}/>Shift {saya.shift}</span>}</div>
       <small className="label">Pintasan ESS</small><div className="row wrap heroPills">
@@ -1615,9 +1616,9 @@ export default function App(){
         <button className="pill" onClick={()=>go('payroll')}>Slip gaji saya</button>
       </div></div>
       <div className="essStats">
-        <div className="stat"><b>{saya?.leaveBalance??12} hari</b><span>Sisa saldo cuti</span></div>
-        <div className="stat"><b>{reqs.filter(r=>r.empId===user.employeeId&&r.status==='Menunggu').length}</b><span>Pengajuan saya menunggu</span></div>
-        <div className="stat"><b>{pendingSaya}</b><span>Menunggu persetujuan saya{saya?` (${saya.level})`:''}</span></div>
+        <div className="stat essStat cuti"><Icon n="calendar" size={20}/><b>{saya?.leaveBalance??12} hari</b><span>Sisa saldo cuti</span></div>
+        <div className="stat essStat pengajuan"><Icon n="form" size={20}/><b>{reqs.filter(r=>r.empId===user.employeeId&&r.status==='Menunggu').length}</b><span>Pengajuan saya menunggu</span></div>
+        <div className="stat essStat approval"><Icon n="check" size={20}/><b>{pendingSaya}</b><span>Menunggu persetujuan saya{saya?` (${saya.level})`:''}</span></div>
       </div>
     </section>
     <section className="card reveal"><h3>Pengajuan saya</h3>
