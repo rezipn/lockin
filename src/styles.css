@@ -1690,3 +1690,58 @@ input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.45;cursor:not-
 .prorataTable tfoot td{font-weight:800;color:#175cd3;background:#eff4ff;border-top:2px solid #d6e4ff}
 @media(max-width:1100px){.prorataForm{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){.prorataForm{grid-template-columns:1fr}.prorataStats{grid-template-columns:1fr}.prorataCard .headRow{flex-direction:column}.prorataActions button{flex:1}}
+
+/* ===== Audit semua menu 28 Des: konsistensi tombol/ikon/tab/checkbox/dropdown/spacing/overflow ===== */
+/* Kontrol form satu tinggi: input = select = 42px desktop */
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),select{height:42px;min-height:42px;padding-top:0;padding-bottom:0}
+textarea{min-height:88px}
+select{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.miniSelect{height:40px;min-height:40px;padding-right:30px;background-position:right 8px center}
+.dashSearch input,.inboxSearch input{height:40px;min-height:40px}
+.topSearch{height:40px;min-height:40px}
+/* Tombol satu skala: reguler 40, kecil 36, ikon 40 */
+.small{min-height:36px}
+.aksiBtn{min-height:36px;padding:7px 14px}
+.toolBtn{min-height:40px}
+.iconBtn{width:40px;height:40px;min-height:40px;display:inline-grid;place-items:center;padding:0}
+.fileBtn{display:inline-flex;align-items:center;gap:8px;min-height:40px}
+.inboxPager button{min-width:40px;min-height:40px}
+.inboxCats button{min-height:44px;padding:11px 22px}
+.reportMenu{align-items:stretch}
+.reportMenu button{height:100%;min-height:78px}
+.payrollTabs button,.tabs button,.cutiTabs button,.profTabs button,.personalTabsBar button{min-height:46px}
+.profileCam{width:32px;height:32px;min-height:32px;min-width:32px}
+.personalSection .detailEditBtns,.payrollSection .detailEditBtns{min-height:36px;padding:7px 14px}
+/* Checkbox tabel Cuti tidak terjepit kolom */
+.cutiTable th:first-child,.cutiTable td:first-child{width:38px}
+.cutiTable input[type=checkbox]{width:18px;height:18px;flex:none}
+.msgRow input[type=checkbox]{margin-top:2px}
+.inboxCheck input[type=checkbox]{width:18px;height:18px}
+/* Inbox: isi pesan rata kiri menempel checkbox, bukan melayang di tengah */
+.msgMain{justify-content:flex-start;justify-items:start;text-align:left;min-height:0}
+.msgFrom,.msgTitle,.msgDetail{text-align:left}
+.msgDetail{color:#667085;font-size:13px;line-height:1.45}
+.inboxList{min-width:0}
+/* Kalender: grid tidak boleh melebar keluar kartu di mobile */
+.calGrid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.calCell{min-width:0;overflow:hidden}
+.calEv{max-width:100%}
+@media(max-width:760px){
+ input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),select{height:46px;min-height:46px}
+ .miniSelect{height:40px;min-height:40px}
+ .small,td button{min-height:38px}
+ .calGrid{gap:4px}
+ .calHead{font-size:12px;padding:4px 0}
+ .calCell{min-height:62px;padding:5px 4px;border-radius:8px;font-size:13px}
+ .calEv{font-size:9.5px;padding:2px 4px;margin-top:3px}
+ .reportMenu button{min-height:72px}
+ .inboxCats button{min-height:40px;padding:9px 14px}
+ .msgRow{flex-wrap:nowrap;gap:10px;padding:14px 4px}
+ .msgWhen{font-size:13px}
+ .tableWrap{scrollbar-width:thin;scrollbar-color:#cfd6e1 transparent}
+ .tableWrap::-webkit-scrollbar{height:6px}
+ .tableWrap::-webkit-scrollbar-thumb{background:#cfd6e1;border-radius:99px}
+}
+.camEmpty{display:grid;place-items:center;gap:10px;color:#d0d5dd}
+.profileNavMain,.profileSub button{height:42px;min-height:42px;padding-top:0;padding-bottom:0}
+@media(max-width:760px){.reportMenu button{min-height:82px}}
