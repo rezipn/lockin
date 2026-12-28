@@ -492,6 +492,7 @@ export default function App(){
    if(lama)lama.role=ROLE_LABEL[lama.roleKey]||lama.role;
    return lama});
  const [view,setView]=useState<View>(()=>(new URLSearchParams(location.search).get('view') as View)||'home');
+ const [navFx,setNavFx]=useState(0); const [navDir,setNavDir]=useState<'next'|'prev'>('next');
  const [emps,setEmps]=useState<Emp[]>(()=>{const lama=load<Emp[]>('emps',seedEmp);const kurang=seedEmp.filter(e=>e.id>=25&&!lama.some(x=>x.id===e.id));return kurang.length?[...lama,...kurang]:lama});
  const [shifts,setShifts]=useState<Shift[]>(()=>load('shifts',seedShift));
  const [atts,setAtts]=useState<Att[]>(()=>load('atts',seedAtt));
@@ -623,7 +624,14 @@ export default function App(){
  const say=(m:string)=>{setToast(m);setTimeout(()=>setToast(''),3200)};
  const roleKey=user?.roleKey||'super_admin'; const isSuper=roleKey==='super_admin'; const isAdmin=roleKey==='admin'; const isKaryawan=roleKey==='karyawan'; const bisaInput=isSuper||isAdmin;
  const catatAttLog=(empId:number,date:string,aksi:string,detail:string)=>setAttLog((prev:any[])=>[{id:Date.now()+Math.random(),empId,date,waktu:new Date().toISOString(),oleh:user?.name||roleKey,role:ROLE_LABEL[roleKey]||roleKey,aksi,detail},...prev].slice(0,300));
- const go=(v:View)=>{setView(v);setDrawer(false);setPop('');setFlyOpen('');window.scrollTo({top:0,behavior:'smooth'})};
+ const go=(v:View)=>{
+   setDrawer(false);setPop('');setFlyOpen('');
+   if(v===view){window.scrollTo({top:0,behavior:'smooth'});return}
+   const urutan:View[]=['home','profile','employees','addEmployee','transfer','resignation','prorate','ptkp','attendance','timeoff','overtime','calendar','liveness','shift','approval','recap','payroll','company','settings','inbox','account'];
+   setNavDir(urutan.indexOf(v)>=urutan.indexOf(view)?'next':'prev');
+   setNavFx(n=>n+1);setView(v);
+   window.scrollTo({top:0,behavior:'auto'});
+ };
  const gagal=(e:any)=>{const m=e?.message||'Terjadi kesalahan. Coba lagi.';setApiError(m);say(m)};
  const muatServer=async(tk:string)=>{
    const [e,sh,at,rq,st,rc,rt]=await Promise.all([
@@ -1504,7 +1512,7 @@ export default function App(){
        <span className={'clockSuccessStatus '+(clockFlow.hasil.telat||clockFlow.hasil.outside?'late':'ok')}>{clockFlow.hasil.outside?'Di luar radius · menunggu persetujuan':clockFlow.hasil.telat?'Terlambat hadir':clockFlow.type==='Masuk'?'Tepat waktu':'Clock out tercatat'}</span>
        <p>Presensi Anda berhasil terkirim. Data akan muncul di log dalam beberapa saat.</p>
        <button className="clockSubmit" onClick={()=>{setClockFlow(null);go('home')}}>Kembali ke beranda</button>
-       <button className="link clockListLink" onClick={()=>{setClockFlow(null);go('attendance')}}>Lihat daftar absensi</button>
+       <button className="clockListLink" onClick={()=>{setClockFlow(null);go('attendance')}}><Icon n="form" size={21}/><span>Lihat daftar absensi</span><Icon n="chevR" size={20}/></button>
      </section>
    </>}
  </div>;
@@ -1592,7 +1600,8 @@ export default function App(){
     </div>}
   {drawer&&<div className="scrim" onClick={()=>{setDrawer(false);setFlyOpen('')}}/>}
 
-  <main className="main" key={view}>
+  {navFx>0&&<div className={'navSweep '+navDir} key={'sweep-'+navFx} aria-hidden="true"><i/></div>}
+  <main className={'main pageTransition '+navDir} key={view+'-'+navFx}>
   {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}
   {view==='home'&&mobileHome}
   {view==='home'&&isKaryawan&&<>
