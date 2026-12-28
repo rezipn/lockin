@@ -125,36 +125,62 @@ const initials=(n:string)=>n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpper
 const Avatar=({user,cls=''}:{user:any;cls?:string})=>user?.photo
   ?<img className={'avatar avatarImg '+cls} src={user.photo} alt={'Foto profil '+user.name}/>
   :<span className={'avatar '+cls}>{initials(user?.name||'?')}</span>;
-// Peta radius GPS orisinal (tanpa tile eksternal): lingkaran radius, pin kantor,
-// titik posisi GPS bila ada. Klik peta (mode ubah) memindah titik kantor.
+// Peta radius GPS: Leaflet + tile OpenStreetMap (ringan, dimuat lazy hanya
+// saat peta tampil). Lingkaran radius & pin akurat menurut koordinat.
+// Tile provider: demo memakai tile.openstreetmap.org (kebijakan OSM: hanya
+// pemakaian ringan, bukan untuk aplikasi terdistribusi/berat). Untuk produksi
+// ~400 karyawan di domain sendiri, isi VITE_MAP_TILE_URL dengan CARTO Voyager
+// berkunci gratis (komersial gratis s.d. 1 jt tile/bulan; estimasi Lockin
+// ±125–250 rb tile/bulan) atau provider/self-host lain. Atribusi wajib tampil.
+const TILE_URL=(import.meta as any).env?.VITE_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTRIBUTION=(import.meta as any).env?.VITE_MAP_TILE_ATTRIBUTION||'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
 function PetaRadius({lat,lng,radius,gps,editable,onPick,height=320}:{lat:number;lng:number;radius:number;gps?:any;editable?:boolean;onPick?:(lat:number,lng:number)=>void;height?:number}){
-  const [zoom,setZoom]=useState(1);
-  const W=720,H=440,cx=W/2,cy=H/2;
-  const pxPerM=(150/Math.max(30,radius))*zoom; // lingkaran radius ±150px pada zoom 1
-  const rPx=radius*pxPerM;
-  let gx=null,gy=null;
-  if(gps){const dLat=(gps.lat-lat)*111320;const dLng=(gps.lng-lng)*111320*Math.cos(lat*Math.PI/180);gx=cx+dLng*pxPerM;gy=cy-dLat*pxPerM;}
-  const klik=(e:any)=>{if(!editable||!onPick)return;const rect=e.currentTarget.getBoundingClientRect();
-    const x=(e.clientX-rect.left)/rect.width*W, y=(e.clientY-rect.top)/rect.height*H;
-    const dLng=(x-cx)/pxPerM, dLat=(cy-y)/pxPerM;
-    onPick(Number((lat+dLat/111320).toFixed(6)),Number((lng+dLng/(111320*Math.cos(lat*Math.PI/180))).toFixed(6)));};
+  const wadah=useRef<HTMLDivElement>(null);
+  const petaRef=useRef<any>(null);
+  const layerRef=useRef<any>(null);
+  const pickRef=useRef(onPick); pickRef.current=onPick;
+  const editableRef=useRef(editable); editableRef.current=editable;
+  const [gagal,setGagal]=useState(false);
+  // Inisialisasi sekali; Leaflet + CSS-nya chunk terpisah (lazy).
+  useEffect(()=>{let hidup=true;
+    (async()=>{try{
+      const L=(await import('leaflet')).default;
+      await import('leaflet/dist/leaflet.css');
+      if(!hidup||!wadah.current||petaRef.current)return;
+      const map=L.map(wadah.current,{zoomControl:true,scrollWheelZoom:false,attributionControl:true}).setView([lat,lng],17);
+      map.attributionControl.setPrefix(false);
+      L.tileLayer(TILE_URL,{maxZoom:19,attribution:TILE_ATTRIBUTION,detectRetina:false,updateWhenIdle:true,keepBuffer:1}).addTo(map);
+      map.on('click',(e:any)=>{if(editableRef.current&&pickRef.current)pickRef.current(Number(e.latlng.lat.toFixed(6)),Number(e.latlng.lng.toFixed(6)))});
+      petaRef.current={L,map};layerRef.current=L.layerGroup().addTo(map);
+      gambar();
+    }catch(err){ console.error('Peta Leaflet gagal dimuat',err); if(hidup)setGagal(true); }})();
+    return ()=>{hidup=false;if(petaRef.current){petaRef.current.map.remove();petaRef.current=null;layerRef.current=null}};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
+  const gambar=()=>{
+    const ctx=petaRef.current;if(!ctx||!layerRef.current)return;
+    const {L,map}=ctx;const layer=layerRef.current;layer.clearLayers();
+    const kantor=L.latLng(lat,lng);
+    const lingkaran=L.circle(kantor,{radius,color:'#12a150',weight:2.5,dashArray:'8 6',fillColor:'#12a150',fillOpacity:.14}).addTo(layer);
+    const pin=L.divIcon({className:'petaPinIcon',html:'<span class="petaPinBentuk"><i></i></span><b>Kantor</b>',iconSize:[64,54],iconAnchor:[32,46]});
+    L.marker(kantor,{icon:pin,keyboard:false}).addTo(layer);
+    let batas=kantor.toBounds(Math.max(60,radius*2));
+    if(gps&&isFinite(gps.lat)&&isFinite(gps.lng)){
+      const posisi=L.latLng(gps.lat,gps.lng);
+      if(gps.acc)L.circle(posisi,{radius:gps.acc,color:'#0b5cad',weight:1,fillColor:'#0b5cad',fillOpacity:.12}).addTo(layer);
+      L.circleMarker(posisi,{radius:8,color:'#fff',weight:3,fillColor:'#0b5cad',fillOpacity:1}).addTo(layer)
+        .bindTooltip('Posisi kamu'+(gps.dist!=null?` · ${gps.dist} m dari kantor`:''),{direction:'top',offset:[0,-10]});
+      batas=batas.extend(posisi);
+    }
+    map.invalidateSize();map.fitBounds(batas,{padding:[36,36],maxZoom:17,animate:false});setTimeout(()=>{if(petaRef.current){map.invalidateSize();map.fitBounds(batas,{padding:[36,36],maxZoom:17,animate:false})}},450);
+  };
+  useEffect(()=>{gambar();/* eslint-disable-next-line */},[lat,lng,radius,gps?.lat,gps?.lng,gps?.acc,gps?.dist]);
   return <div className="petaWrap">
-    <svg className={'peta'+(editable?' editable':'')} viewBox={`0 0 ${W} ${H}`} style={{height}} onClick={klik} role="img" aria-label={`Peta radius GPS ${radius} meter dari kantor`}>
-      <rect width={W} height={H} fill="#eef3ea"/>
-      {[70,150,235,320,405].map(y=><g key={'h'+y}><rect x="0" y={y} width={W} height="16" fill="#fff"/><rect x="0" y={y+7} width={W} height="2" fill="#d8e2d0"/></g>)}
-      {[90,210,330,450,570].map(x=><g key={'v'+x}><rect x={x} y="0" width="16" height={H} fill="#fff"/><rect x={x+7} y="0" width="2" height={H} fill="#d8e2d0"/></g>)}
-      <path d="M0 390 C180 340 300 430 470 385 C590 355 660 400 720 375 L720 440 L0 440 Z" fill="#cfe6f5"/>
-      <rect x="478" y="34" width="150" height="92" rx="18" fill="#cfe8c9"/><rect x="36" y="250" width="120" height="66" rx="16" fill="#d9ecd2"/>
-      <g fill="#dde5d8">{[[120,36],[252,96],[492,258],[612,180],[150,338],[540,330]].map(([x,y],i)=><rect key={i} x={x} y={y} width="54" height="34" rx="6"/>)}</g>
-      <circle cx={cx} cy={cy} r={rPx} fill="rgba(18,161,80,.14)" stroke="#12a150" strokeWidth="2.5" strokeDasharray="8 6" className="petaRadius"/>
-      <circle cx={cx} cy={cy} r={Math.max(4,rPx/5)} fill="none" stroke="rgba(18,161,80,.35)" strokeWidth="1.5"/>
-      {gx!=null&&gy!=null&&gx>-40&&gx<W+40&&gy>-40&&gy<H+40&&<g><circle cx={gx} cy={gy} r="17" fill="rgba(11,92,173,.18)"/><circle cx={gx} cy={gy} r="8" fill="#0b5cad" stroke="#fff" strokeWidth="3"/><text x={gx+14} y={gy+4} className="petaLabel">Posisi kamu{gps.dist!=null?` · ${gps.dist} m`:''}</text></g>}
-      <g className="petaPin"><path d={`M${cx} ${cy+6} c-16-18-22-28-22-40 a22 22 0 1 1 44 0 c0 12-6 22-22 40z`} fill="#06231f"/><circle cx={cx} cy={cy-34} r="10" fill="#b5e27a"/><text x={cx} y={cy+30} textAnchor="middle" className="petaLabel strong">Kantor</text></g>
-      <text x="16" y="28" className="petaLabel">Radius absensi {radius} m</text>
-      <text x="16" y={H-14} className="petaLabel small">{lat.toFixed(5)}, {lng.toFixed(5)}{editable?' · klik peta untuk memindah titik kantor':''}</text>
-    </svg>
-    <div className="petaZoom"><button type="button" aria-label="Perbesar peta" onClick={()=>setZoom(Math.min(3,zoom*1.35))}><Icon n="plus" size={17}/></button><button type="button" aria-label="Perkecil peta" onClick={()=>setZoom(Math.max(.45,zoom/1.35))}><Icon n="minus" size={17}/></button></div>
-    <div className="petaLegend"><span><em className="dot" style={{background:'#06231f'}}/>Kantor</span><span><em className="dot" style={{background:'#12a150'}}/>Radius {radius} m</span>{gps&&<span><em className="dot" style={{background:'#0b5cad'}}/>Posisi GPS</span>}</div>
+    <div ref={wadah} className={'petaLeaflet'+(editable?' editable':'')} style={{height}} role="img"
+      aria-label={`Peta OpenStreetMap radius GPS ${radius} meter dari kantor${editable?', klik peta untuk memindah titik kantor':''}`}>
+      {gagal&&<div className="petaGagal">Peta belum bisa dimuat (koneksi/tile). Koordinat kantor {lat.toFixed(5)}, {lng.toFixed(5)} · radius {radius} m.</div>}
+    </div>
+    <div className="petaLegend"><span><em className="dot" style={{background:'#06231f'}}/>Kantor</span><span><em className="dot" style={{background:'#12a150'}}/>Radius {radius} m</span>{gps&&<span><em className="dot" style={{background:'#0b5cad'}}/>Posisi GPS{gps.dist!=null?` · ${gps.dist} m`:''}</span>}{editable&&<span>Klik peta untuk memindah titik kantor</span>}</div>
   </div>;
 }
 const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z',info:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13h.01M12 11v5',warn:'M12 3L2.5 20h19zM12 10v4M12 17.5h.01',dots:'M12 5h.01M12 12h.01M12 19h.01',arrowR:'M4 12h15M13 6l6 6-6 6',x:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',chevL:'M15 6l-6 6 6 6',camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',pin:'M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'};
@@ -177,7 +203,7 @@ export default function App(){
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',seedReq));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [flyOpen,setFlyOpen]=useState(''); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[]));
+ const [flyOpen,setFlyOpen]=useState(''); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [hideZeerp,setHideZeerp]=useState(false); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[]));
  const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
@@ -1282,29 +1308,108 @@ export default function App(){
     </div>
   </>}
 
-  {view==='attendance'&&<>
-    <h1 className="pageTitle">Absensi</h1><p className="muted">Absen masuk/pulang dengan GPS + selfie. Di luar radius tetap tercatat, lalu diteruskan ke Super Admin — kecuali ada jalur approval berdasarkan jabatanmu (bukan penolakan otomatis).</p>
-    <div className="grid2">
-      <section className="card reveal"><h3>Absen Masuk / Pulang — {user.name}</h3>
-        <div className="camBox" data-validasi="selfie" tabIndex={-1}>{camOn?<video ref={videoRef} autoPlay playsInline muted/>:selfie?<img src={selfie} alt="Selfie"/>:<div className="camEmpty"><Icon n="camera" size={52}/><span>Selfie belum diambil</span></div>}</div>
-        <div className="row wrap">
-          {!camOn?<button className="primary" onClick={startCam}>Buka kamera</button>:<><button className="primary" onClick={capture}>Ambil selfie</button><button onClick={stopCam}>Tutup kamera</button></>}
-          <label className="fileBtn">Unggah foto<input type="file" accept="image/*" capture="user" hidden onChange={e=>e.target.files?.[0]&&uploadSelfie(e.target.files[0])}/></label>
-          <button data-validasi="gps" onClick={getGps}><Icon n="pin" size={17}/>Ambil GPS</button>
+  {view==='attendance'&&(()=>{
+    const daftarEmp=isKaryawan?emps.filter(e=>e.id===user.employeeId):emps;
+    const baris=daftarEmp.map(e=>{
+      const masuk=atts.find(a=>a.empId===e.id&&a.date===attDate&&a.type==='Masuk');
+      const pulang=atts.find(a=>a.empId===e.id&&a.date===attDate&&a.type==='Pulang');
+      const sh=shifts.find(x=>x.name===e.shift)||shifts[0];
+      const kode=masuk?(masuk.status==='Telat'?'LI':'H')+(pulang?'':'/NCO'):(attDate<today()?'A':attDate===today()?'NCI':'-');
+      return {e,masuk,pulang,sh,kode};
+    }).filter(({e})=>(e.name+' '+e.nik+' '+e.dept+' '+e.shift).toLowerCase().includes(attQ.toLowerCase()));
+    const hadir=baris.filter(b=>b.masuk).length;
+    const telat=baris.filter(b=>b.masuk?.status==='Telat').length;
+    const belum=baris.filter(b=>!b.masuk).length;
+    const menuAtt=[['aktivitas','Data Aktivitas','clock'],['laporan','Laporan','report'],['potongan','Potongan','wallet'],['pengaturan','Pengaturan','gear']];
+    return <>
+    <div className="headRow"><div><h1 className="pageTitle">Absensi</h1><p className="muted">Data aktivitas absensi karyawan. DEMO · DATA DUMMY — nama, foto, dan ID contoh, bukan data asli.</p></div>
+      <span className="modeTag local">DEMO · DATA DUMMY</span></div>
+    <div className="attLayout">
+      <aside className="card attSide" aria-label="Submenu Absensi">
+        {menuAtt.map(([k,label,ic])=><button key={k} className={attTab===k?'on':''} aria-current={attTab===k?'page':undefined} onClick={()=>setAttTab(k)}><Icon n={ic} size={18}/>{label}</button>)}
+        <p className="attSideNote">Radius GPS hanya dapat diubah Super Admin di menu Pengaturan/Perusahaan. Di menu Absensi peta hanya untuk dilihat (read-only) semua role.</p>
+      </aside>
+      <div className="attMain">
+      {attTab==='aktivitas'&&<>
+        <section className="card reveal attCard">
+          <div className="attFilter">
+            <label>Tanggal<input type="date" value={attDate} max={today()} onChange={e=>setAttDate(e.target.value||today())}/></label>
+            <label className="attSearch">Cari karyawan<span className="searchBox"><Icon n="search" size={17}/><input value={attQ} onChange={e=>setAttQ(e.target.value)} placeholder="Nama / ID dummy / departemen / shift"/></span></label>
+            {!isKaryawan&&<label className={'fileBtn'+(attLock?' isDisabled':'')} aria-disabled={attLock}><Icon n="form" size={17}/>Impor<input type="file" accept=".xlsx,.csv" hidden disabled={attLock} onChange={e=>{const f=e.target.files?.[0];if(f)say('Impor absensi "'+f.name+'" diterima (demo — data dummy tidak berubah).');e.target.value=''}}/></label>}
+            {!isKaryawan&&<button className={attLock?'primary':''} onClick={()=>{setAttLock(!attLock);say(attLock?'Data absensi dibuka kuncinya.':'Data absensi dikunci — impor dan aksi dinonaktifkan.')}}><Icon n={attLock?'check':'warn'} size={17}/>{attLock?'Buka kunci':'Kunci data'}</button>}
+          </div>
+          {attLock&&<div className="banner warn"><Icon n="warn" size={17}/><span>Data tanggal ini terkunci. Impor dan aksi tabel dinonaktifkan sampai dibuka kuncinya.</span></div>}
+          <div className="grid4 attStats">
+            <div className="stat"><b>{hadir}</b><span>Hadir</span></div>
+            <div className="stat"><b>{telat}</b><span>Telat (LI)</span></div>
+            <div className="stat"><b>{belum}</b><span>Belum clock in (NCI/A)</span></div>
+            <div className="stat"><b>{pending}</b><span>Menunggu persetujuan</span></div>
+          </div>
+          <div className="tableWrap"><table className="attTable"><thead><tr>
+            {!isKaryawan&&<th><input type="checkbox" aria-label="Pilih semua karyawan tampil" checked={baris.length>0&&attSel.length===baris.length} onChange={e=>setAttSel(e.target.checked?baris.map(b=>b.e.id):[])}/></th>}
+            <th>Karyawan</th><th>Shift</th><th>Jadwal</th><th>Clock In</th><th>Clock Out</th><th>Kode</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>{baris.map(({e,masuk,pulang,sh,kode})=><tr key={e.id}>
+              {!isKaryawan&&<td><input type="checkbox" aria-label={'Pilih '+e.name} checked={attSel.includes(e.id)} onChange={ev=>setAttSel(ev.target.checked?[...attSel,e.id]:attSel.filter(x=>x!==e.id))}/></td>}
+              <td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td>
+              <td>{e.shift}</td><td>{sh?sh.start+' – '+sh.end:'-'}</td>
+              <td>{masuk?masuk.time:'-'}{masuk?.dist!=null&&<small className="cellSub">{masuk.dist} m dari kantor</small>}</td>
+              <td>{pulang?pulang.time:'-'}</td>
+              <td><span className="attCode">{kode}</span></td>
+              <td><span className={'tag '+(masuk?(masuk.status==='Telat'?'warnTag':'ok'):'bad')}>{masuk?masuk.status:(attDate>today()?'Belum terjadwal':'Belum absen')}</span></td>
+              <td><button className="small" disabled={attLock} onClick={()=>setModal({type:'attDetail',emp:e,masuk,pulang,sh,kode,tanggal:attDate})}>Lihat detail</button></td>
+            </tr>)}
+            {baris.length===0&&<tr><td colSpan={9}><p className="emptyNote">Tidak ada karyawan cocok dengan pencarian.</p></td></tr>}
+            </tbody></table></div>
+          <p className="muted attFoot">{baris.length} karyawan tampil{attSel.length?` · ${attSel.length} dipilih`:''} · Kode H hadir, LI telat, NCI belum clock in, NCO belum clock out, A tidak hadir.</p>
+        </section>
+        <div className="grid2">
+          <section className="card reveal"><h3>Absen Masuk / Pulang — {user.name}</h3>
+            <div className="camBox" data-validasi="selfie" tabIndex={-1}>{camOn?<video ref={videoRef} autoPlay playsInline muted/>:selfie?<img src={selfie} alt="Selfie"/>:<div className="camEmpty"><Icon n="camera" size={52}/><span>Selfie belum diambil</span></div>}</div>
+            <div className="row wrap">
+              {!camOn?<button className="primary" onClick={startCam}>Buka kamera</button>:<><button className="primary" onClick={capture}>Ambil selfie</button><button onClick={stopCam}>Tutup kamera</button></>}
+              <label className="fileBtn">Unggah foto<input type="file" accept="image/*" capture="user" hidden onChange={e=>e.target.files?.[0]&&uploadSelfie(e.target.files[0])}/></label>
+              <button data-validasi="gps" onClick={getGps}><Icon n="pin" size={17}/>Ambil GPS</button>
+            </div>
+            <p className="muted">{gps?`Lokasi ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} · akurasi ±${gps.acc} m · jarak kantor ${gps.dist} m (radius ${settings.radius} m)`:'Lokasi belum diambil.'} Di luar radius tetap tercatat lalu masuk persetujuan, bukan penolakan otomatis.</p>
+            <div className="row"><button className="primary big" onClick={()=>clock('Masuk')}>Absen Masuk</button><button className="big" onClick={()=>clock('Pulang')}>Absen Pulang</button></div>
+          </section>
+          <section className="card reveal attendanceSummary"><h3>Peta radius GPS kantor</h3>
+            <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={300}/>
+            <p className="muted">Peta read-only untuk semua role di menu Absensi. Mengubah titik/radius hanya Super Admin lewat Pengaturan atau Perusahaan.</p>
+            <button className="primary attendanceRecapBtn" onClick={()=>go('recap')}>Lihat rekap</button>
+          </section>
         </div>
-        <p className="muted">{gps?`Lokasi ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} · akurasi ±${gps.acc} m · jarak kantor ${gps.dist} m (radius ${settings.radius} m)`:'Lokasi belum diambil.'}</p>
-        <div className="row"><button className="primary big" onClick={()=>clock('Masuk')}>Absen Masuk</button><button className="big" onClick={()=>clock('Pulang')}>Absen Pulang</button></div>
-      </section>
-      <section className="card reveal"><h3>{isKaryawan?'Absensi saya hari ini':'Ringkasan hari ini'}</h3>
-        <div className="grid2 mini"><div className="stat"><b>{present}</b><span>Hadir</span></div><div className="stat"><b>{late}</b><span>Telat</span></div><div className="stat"><b>{pending}</b><span>Menunggu persetujuan</span></div><div className="stat"><b>{emps.length-present}</b><span>Belum absen masuk</span></div></div>
-        <button className="primary" onClick={()=>go('recap')}>Lihat rekap</button>
-        <h3 className="appsTitle">Peta radius GPS kantor</h3>
-        <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={260}/>
-      </section>
+      </>}
+      {attTab==='laporan'&&<section className="card reveal attCard"><h3>Laporan Absensi</h3>
+        <p className="muted">Rekap harian dan laporan format payroll (60 kolom) dari data dummy. Tanggal masa depan dikosongkan, bukan dihitung tidak hadir.</p>
+        <div className="grid4 attStats"><div className="stat"><b>{hadir}</b><span>Hadir {attDate}</span></div><div className="stat"><b>{telat}</b><span>Telat</span></div><div className="stat"><b>{belum}</b><span>Belum clock in</span></div><div className="stat"><b>{baris.length}</b><span>Total tampil</span></div></div>
+        <div className="row wrap"><button className="primary" onClick={()=>go('recap')}>Buka Laporan Waktu</button>
+        <button onClick={()=>{setPayrollTab('laporan');setPayrollReport('absensi');go('payroll')}}>Laporan Absensi Penggajian</button></div>
+      </section>}
+      {attTab==='potongan'&&<section className="card reveal attCard"><h3>Potongan Keterlambatan</h3>
+        <p className="muted">Simulasi dummy dari menit telat terhadap jadwal shift. Nominal potongan resmi mengikuti aturan payroll perusahaan{isAdmin?' dan tidak ditampilkan untuk Admin':''}.</p>
+        <div className="tableWrap"><table className="attTable"><thead><tr><th>Karyawan</th><th>Shift</th><th>Jadwal masuk</th><th>Clock In</th><th>Telat</th><th>Status</th></tr></thead>
+        <tbody>{baris.filter(b=>b.masuk?.status==='Telat').map(({e,masuk,sh})=>{
+          const [jh,jm]=(sh?.start||'07:00').split(':').map(Number);const [ch,cm]=(masuk?.time||'07:00').split(':').map(Number);
+          const menit=Math.max(0,(ch*60+cm)-(jh*60+jm)-(sh?.grace||0));
+          return <tr key={e.id}><td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td><td>{e.shift}</td><td>{sh?.start}</td><td>{masuk?.time}</td><td>{menit} menit</td><td><span className="tag warnTag">Simulasi</span></td></tr>})}
+        {telat===0&&<tr><td colSpan={6}><p className="emptyNote">Tidak ada keterlambatan pada tanggal ini.</p></td></tr>}
+        </tbody></table></div>
+      </section>}
+      {attTab==='pengaturan'&&<section className="card reveal attCard"><h3>Pengaturan Absensi</h3>
+        <div className="kv"><span>Titik kantor</span><b>{settings.lat.toFixed(5)}, {settings.lng.toFixed(5)}</b></div>
+        <div className="kv"><span>Radius GPS</span><b>{settings.radius} meter</b></div>
+        <div className="kv"><span>Wajib selfie</span><b>{settings.selfie?'Ya':'Tidak'}</b></div>
+        <div className="kv"><span>Wajib GPS</span><b>{settings.gps?'Ya':'Tidak'}</b></div>
+        <p className="muted">Hanya <b>Super Admin</b> yang dapat mengubah titik dan radius, melalui menu Pengaturan atau Perusahaan. Admin dan Karyawan hanya melihat (read-only), termasuk di menu Absensi ini.</p>
+        <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={300}/>
+        {isSuper?<div className="row wrap attActions"><button className="primary" onClick={()=>go('settings')}>Ubah di Pengaturan</button><button onClick={()=>go('company')}>Ubah di Perusahaan</button></div>
+        :<div className="banner warn"><Icon n="warn" size={17}/><span>Terkunci untuk role kamu — perubahan radius khusus Super Admin.</span></div>}
+      </section>}
+      </div>
     </div>
-    <section className="card reveal"><h3>Riwayat absensi</h3><div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Tanggal</th><th>Tipe</th><th>Jam</th><th>Jarak</th><th>Status</th><th>Selfie</th></tr></thead>
-      <tbody>{(isKaryawan?atts.filter(a=>a.empId===user.employeeId):atts).slice(0,30).map(a=><tr key={a.id}><td>{empName(a.empId)}</td><td>{a.date}</td><td>{a.type}</td><td>{a.time}</td><td>{a.dist??'-'} m</td><td><span className={'tag '+(a.status==='Tepat waktu'?'ok':'warnTag')}>{a.status}</span></td><td>{a.selfie?<img className="thumb" src={a.selfie}/>:<span className="muted"><Icon n="check" size={17}/></span>}</td></tr>)}</tbody></table></div></section>
-  </>}
+  </>})()}
+
 
 
   {view==='inbox'&&(()=>{const cats=['Kotak Masuk','Lembur','Cuti','Pembuat Laporan','Delegasi','Ganti Shift','Absensi','Ganti Data','Penggantian Biaya','Tambah Karyawan','Pindah Karyawan','MPP','Tujuan','Ulasan','Formulir','Lembar Waktu','Tugas',...(isAdmin?[]:['Penggajian']),'Pengingat','Terkirim'];
@@ -2117,6 +2222,18 @@ export default function App(){
       <label>Kebijakan<select name="policy"><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option></select></label>
       <label>Alasan<input name="reason" required placeholder="cth. Order prioritas akhir tahun"/></label>
       <button className="primary big">Simpan blokir cuti</button></form>}
+    {modal.type==='attDetail'&&(()=>{const e=modal.emp;return <div><h2>Detail Absensi</h2>
+      <p className="muted">DEMO · DATA DUMMY</p>
+      <div className="kv"><span>Karyawan</span><b>{e.name}</b></div>
+      <div className="kv"><span>ID dummy</span><b>{e.nik}</b></div>
+      <div className="kv"><span>Departemen</span><b>{e.dept}</b></div>
+      <div className="kv"><span>Tanggal</span><b>{modal.tanggal}</b></div>
+      <div className="kv"><span>Shift / jadwal</span><b>{e.shift} · {modal.sh?modal.sh.start+' – '+modal.sh.end:'-'}</b></div>
+      <div className="kv"><span>Clock In</span><b>{modal.masuk?modal.masuk.time:'-'}</b></div>
+      <div className="kv"><span>Clock Out</span><b>{modal.pulang?modal.pulang.time:'-'}</b></div>
+      <div className="kv"><span>Kode</span><b>{modal.kode}</b></div>
+      <div className="kv"><span>Jarak GPS</span><b>{modal.masuk?.dist!=null?modal.masuk.dist+' m dari kantor':'-'}</b></div>
+      <button className="primary big" onClick={()=>setModal(null)}>Tutup</button></div>})()}
     {modal.type==='announce'&&<form onSubmit={e=>{e.preventDefault();setModal(null);say('Pengumuman diterbitkan ke semua karyawan (demo).')}}>
       <h2>Buat pengumuman</h2><label>Judul<input required/></label><label>Isi<textarea required/></label><button className="primary big">Terbitkan</button></form>}
   </div></div>}

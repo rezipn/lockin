@@ -1816,3 +1816,72 @@ button.fieldInvalid,.camBox.fieldInvalid,.tableWrap.fieldInvalid,.captchaWidget.
   .profileSide{overflow:visible}
   .profileNavMain,.profileSub button{min-height:48px}
 }
+
+/* ===== Absensi: ringkasan, tombol rekap, dan peta tidak bertumpuk ===== */
+.attendanceSummary{display:flex;flex-direction:column}
+.attendanceStats{gap:14px;margin:2px 0 18px}
+.attendanceStats .stat{min-height:96px;display:flex;flex-direction:column;justify-content:center;animation:none}
+.attendanceStats .stat b{line-height:1.15;margin:0 0 6px}
+.attendanceStats .stat span{line-height:1.4}
+.attendanceRecapBtn{align-self:flex-start;min-height:42px;margin:0;padding:10px 18px}
+.attendanceMapTitle{margin:26px 0 14px!important;line-height:1.35}
+@media(max-width:760px){
+  .attendanceStats{gap:12px;margin-bottom:16px}
+  .attendanceStats .stat{min-height:88px;padding:14px}
+  .attendanceRecapBtn{width:100%;justify-content:center}
+  .attendanceMapTitle{margin-top:22px!important}
+}
+
+/* ===== Peta Leaflet OpenStreetMap ===== */
+.petaLeaflet{width:100%;border:1px solid #dde3ec;border-radius:16px;overflow:hidden;background:#eef3ea;z-index:0;font-family:inherit}
+.petaLeaflet.editable{cursor:crosshair}
+.petaLeaflet .leaflet-control-zoom{border:0;box-shadow:0 4px 14px rgba(16,24,40,.16);border-radius:10px;overflow:hidden}
+.petaLeaflet .leaflet-control-zoom a{width:36px;height:36px;line-height:36px;color:#243044;border:0}
+.petaLeaflet .leaflet-control-attribution{font-size:10px;background:rgba(255,255,255,.82);color:#667085;padding:2px 6px}
+.petaLeaflet .leaflet-control-attribution a{color:#475467}
+.petaPinIcon{background:none;border:0;text-align:center;pointer-events:none}
+.petaPinBentuk{display:block;width:34px;height:34px;margin:0 auto;background:#06231f;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 8px 18px rgba(6,35,31,.35);position:relative}
+.petaPinBentuk i{position:absolute;inset:7px;background:#b5e27a;border-radius:50%}
+.petaPinIcon b{display:block;margin-top:3px;font-size:12px;color:#06231f;text-shadow:0 1px 0 #fff,0 -1px 0 #fff,1px 0 0 #fff,-1px 0 0 #fff}
+.petaGagal{display:grid;place-items:center;height:100%;padding:24px;text-align:center;color:#475467;font-weight:600}
+@media(max-width:760px){.petaLeaflet{border-radius:14px}}
+
+/* ===== Absensi model Talenta: submenu kiri + filter + tabel ===== */
+.attLayout{display:grid;grid-template-columns:224px minmax(0,1fr);gap:18px;align-items:start}
+.attSide{display:grid;gap:6px;padding:16px;position:sticky;top:76px}
+.attSide button{display:flex;align-items:center;gap:11px;min-height:46px;padding:11px 13px;border:0;border-radius:11px;background:transparent;color:#344054;text-align:left;font-weight:650}
+.attSide button:hover{background:#eef4ff;transform:none;box-shadow:none}
+.attSide button.on{background:linear-gradient(135deg,#2196f3,#0d47a1);color:#fff;box-shadow:0 10px 22px rgba(13,71,161,.24)}
+.attSideNote{margin:12px 4px 2px;font-size:12.5px;line-height:1.55;color:#667085}
+.attMain{min-width:0;display:grid;gap:18px}
+.attMain .card{margin-bottom:0}
+.attFilter{display:grid;grid-template-columns:190px minmax(220px,1fr) auto auto;gap:12px;align-items:end;margin-bottom:16px}
+.attFilter label{margin:0}
+.attFilter input[type=date]{height:44px}
+.attSearch .searchBox{display:flex;align-items:center;gap:9px;border:1px solid #cfd6e1;border-radius:10px;padding:0 12px;margin-top:5px;background:#fff;color:#98a2b3}
+.attSearch .searchBox input{border:0;margin:0;padding:11px 0;box-shadow:none!important}
+.attFilter .fileBtn,.attFilter>button{min-height:44px;justify-content:center}
+.fileBtn.isDisabled{opacity:.5;pointer-events:none}
+.attStats{gap:14px;margin-bottom:16px}
+.attStats .stat{min-height:92px;display:flex;flex-direction:column;justify-content:center;animation:none}
+.attStats .stat b{line-height:1.15;margin:0 0 6px}
+.attTable{min-width:860px}
+.attTable th:first-child,.attTable td:first-child{width:40px}
+.attEmp{display:flex;align-items:center;gap:10px;min-width:190px}
+.attEmp b{display:block}
+.attEmp small{display:block;color:#667085;margin-top:2px}
+.attCode{display:inline-block;min-width:52px;text-align:center;padding:4px 8px;border-radius:999px;background:#eef4ff;color:#0b5cad;font-weight:800;font-size:12px}
+.attFoot{margin:12px 2px 0}
+.attActions{margin-top:16px}
+@media(max-width:1100px){.attFilter{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){
+  .attLayout{grid-template-columns:minmax(0,1fr)}
+  .attSide{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .attSideNote{grid-column:1/-1}
+}
+@media(max-width:640px){
+  .attFilter{grid-template-columns:minmax(0,1fr)}
+  .attStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .attSide button{justify-content:flex-start}
+}
+.attSide button{justify-content:flex-start}
