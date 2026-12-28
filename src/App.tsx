@@ -68,7 +68,7 @@ type Emp = { id:number; nik:string; name:string; dept:string; level:string; stat
   passport?:string; passportExp?:string };
 type Shift = { id:number; name:string; start:string; end:string; grace:number };
 type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; status:string; selfie?:string; note:string };
-type Req = { id:number; empId:number; kind:string; date:string; reason:string; status:'Menunggu'|'Disetujui'|'Ditolak'|'Dibatalkan'; approverType?:string; approverPosition?:string|null; policy?:string; policyCode?:string; endDate?:string; days?:number; attachment?:boolean };
+type Req = { id:number; empId:number; kind:string; date:string; reason:string; status:'Menunggu'|'Disetujui'|'Ditolak'|'Dibatalkan'; approverType?:string; approverPosition?:string|null; policy?:string; policyCode?:string; endDate?:string; days?:number; attachment?:boolean; detail?:any };
 type Mode = 'memeriksa'|'lokal'|'server';
 // 3 akses: Super Admin (tertinggi, approval default + gaji/pajak),
 // Admin (input data, tanpa gaji/pajak), User/Employee = ESS.
@@ -187,7 +187,7 @@ function PetaRadius({lat,lng,radius,gps,editable,onPick,height=320}:{lat:number;
     <div className="petaLegend"><span><em className="dot" style={{background:'#06231f'}}/>Kantor</span><span><em className="dot" style={{background:'#12a150'}}/>Radius {radius} m</span>{gps&&<span><em className="dot" style={{background:'#0b5cad'}}/>Posisi GPS{gps.dist!=null?` · ${gps.dist} m`:''}</span>}{editable&&<span>Klik peta untuk memindah titik kantor</span>}</div>
   </div>;
 }
-const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z',info:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13h.01M12 11v5',warn:'M12 3L2.5 20h19zM12 10v4M12 17.5h.01',dots:'M12 5h.01M12 12h.01M12 19h.01',arrowR:'M4 12h15M13 6l6 6-6 6',x:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',chevL:'M15 6l-6 6 6 6',camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',pin:'M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'};
+const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z',info:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13h.01M12 11v5',warn:'M12 3L2.5 20h19zM12 10v4M12 17.5h.01',dots:'M12 5h.01M12 12h.01M12 19h.01',arrowR:'M4 12h15M13 6l6 6-6 6',x:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',chevL:'M15 6l-6 6 6 6',camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',target:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-5a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-3.5h.01',folder:'M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',filter:'M4 5h16l-6 7v5l-4 2v-7z',pin:'M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'};
 const Icon=({n,size=20}:{n:string;size?:number})=>n==='grid'?<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5,12,19].map(y=>[5,12,19].map(x=><circle key={x+'-'+y} cx={x} cy={y} r="1.9"/>))}</svg>:<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[n]||ICONS.apps}/></svg>;
 
 /* ===== Kontrol custom: dropdown, jam, tanggal, bulan =====
@@ -441,6 +441,171 @@ function BulanCustom(props:KontrolProps){
   </div>;
 }
 
+const JENIS_CUTI=['Sakit Dengan Surat Dokter','Sakit Rawat Inap','Sakit Tanpa Surat Dokter','Cuti Tahunan','Cuti Menikah (special leave)','Cuti Menikahkan Anak (special leave)','Cuti Khitanan Anak (special leave)','Cuti Baptis Anak (special leave)','Cuti Istri Melahirkan atau Keguguran (special leave)','Cuti Keluarga Meninggal (special leave)','Cuti Anggota Keluarga Dalam Satu Rumah Meninggal (special leave)','Cuti Melahirkan','Cuti Haji / Umrah','Izin Khusus'];
+const rpMobile=(n:number)=>'Rp'+Math.round(n||0).toLocaleString('id-ID');
+function LampiranMobile({files,setFiles,max=5,say}:any){
+  const pilih=(list:FileList|null)=>{
+    if(!list)return;
+    const baru=[...files];
+    for(const f of Array.from(list)){
+      if(baru.length>=max){say('Maksimal '+max+' file.');break}
+      if(f.size>10*1024*1024){say('File '+f.name+' melebihi 10 MB.');continue}
+      baru.push({name:f.name,size:f.size});
+    }
+    setFiles(baru);
+  };
+  return <div className="reqAttach">
+    <span>Lampiran</span>
+    <div className="reqAttachGrid">
+      {files.map((f:any,i:number)=><div className="reqFile" key={f.name+i}><Icon n="report" size={24}/><b>{f.name}</b><small>{Math.max(1,Math.round(f.size/1024))} KB</small><button type="button" aria-label={'Hapus '+f.name} onClick={()=>setFiles(files.filter((_:any,x:number)=>x!==i))}><Icon n="x" size={15}/></button></div>)}
+      {files.length<max&&<label className="reqAttachAdd"><Icon n="plus" size={34}/><input type="file" multiple={max>1} hidden accept=".pdf,.jpg,.jpeg,.png,.xlsx,.xls,.docx,.doc,.csv,.txt,.ppt,.pptx" onChange={e=>pilih(e.target.files)}/></label>}
+    </div>
+    <p>Anda dapat mengunggah maksimal {max} file, dan harus berformat PDF, JPG, PNG, XLSX, XLS, JPEG, DOCX, DOC, CSV, TXT, PPT, dan PPTX maksimum 10 MB.</p>
+  </div>;
+}
+function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubmit,say}:any){
+  const [step,setStep]=useState(kind==='Perubahan data'?'list':'form');
+  const [year,setYear]=useState(String(new Date().getFullYear()));
+  const [files,setFiles]=useState<any[]>([]);
+  const [items,setItems]=useState<any[]>([]);
+  const [cutiPicker,setCutiPicker]=useState(false);
+  const [cutiQ,setCutiQ]=useState('');
+  const [d,setD]=useState<any>({policy:'',date:today(),endDate:today(),reason:'',description:'',delegate:'',shift:shifts[0]?.name||'',otBefore:'',otBeforeBreak:'',otAfter:'',otAfterBreak:'',compensation:'Uang lembur',field:'Nomor telepon',oldValue:'',newValue:''});
+  const set=(k:string,v:any)=>setD((s:any)=>({...s,[k]:v}));
+  const total=items.reduce((a,x)=>a+(Number(x.amount)||0),0);
+  const keMenit=(t:string)=>{const[a,b]=(t||'').split(':').map(Number);return (a||0)*60+(b||0)};
+  const judul:any={Reimbursement:'Pengajuan reimburse',Cuti:'Pengajuan Cuti',Absensi:'Pengajuan presensi','Perubahan shift':'Pengajuan ganti shift',Lembur:'Pengajuan lembur','Perubahan data':'Ubah data'};
+  const gagal=(form:any,name:string,msg:string)=>{tandaiSalahForm(form,name,msg);say(msg);return false};
+  const kirim=async(e:any)=>{
+    e.preventDefault();const form=e.currentTarget;
+    const base={empId:ownEmp?.id,date:d.date,reason:d.reason||d.description||kind,attachment:files.length>0};
+    let payload:any=null;
+    if(kind==='Reimbursement'){
+      if(!d.policy)return gagal(form,'policy','Kebijakan reimburse wajib dipilih.');
+      if(!items.length||total<=0)return gagal(form,'itemAmount','Tambahkan minimal satu item benefit dengan nominal.');
+      if(items.some(x=>!x.name.trim()))return gagal(form,'itemName','Nama item benefit wajib diisi.');
+      payload={...base,kind:'Reimbursement',policy:d.policy,reason:d.description||d.policy,detail:{items,total,files:files.map((f:any)=>f.name)}};
+    }else if(kind==='Cuti'){
+      if(!d.policy)return gagal(form,'policy','Jenis cuti wajib dipilih.');
+      if(d.endDate<d.date)return gagal(form,'endDate','Tanggal akhir cuti tidak boleh sebelum tanggal mulai.');
+      if(!d.reason.trim())return gagal(form,'reason','Alasan cuti wajib diisi.');
+      const days=Math.max(1,Math.round((new Date(d.endDate).getTime()-new Date(d.date).getTime())/86400000)+1);
+      payload={...base,kind:d.policy.startsWith('Sakit')?'Sakit':'Cuti',policy:d.policy,endDate:d.endDate,days,detail:{delegate:d.delegate,files:files.map((f:any)=>f.name)}};
+    }else if(kind==='Absensi'){
+      if(!d.reason.trim())return gagal(form,'reason','Alasan presensi wajib diisi.');
+      payload={...base,kind:'Koreksi Absensi',detail:{files:files.map((f:any)=>f.name)}};
+    }else if(kind==='Perubahan shift'){
+      if(!d.shift)return gagal(form,'shift','Shift baru wajib dipilih.');
+      if(!d.reason.trim())return gagal(form,'reason','Alasan ganti shift wajib diisi.');
+      payload={...base,kind:'Ganti Shift',detail:{shiftBaru:d.shift,shiftLama:ownEmp?.shift}};
+    }else if(kind==='Lembur'){
+      if(!keMenit(d.otBefore)&&!keMenit(d.otAfter))return gagal(form,'otAfter','Isi durasi lembur sebelum atau setelah shift.');
+      if(keMenit(d.otBeforeBreak)>keMenit(d.otBefore))return gagal(form,'otBeforeBreak','Istirahat tidak boleh lebih lama dari durasi lembur sebelum shift.');
+      if(keMenit(d.otAfterBreak)>keMenit(d.otAfter))return gagal(form,'otAfterBreak','Istirahat tidak boleh lebih lama dari durasi lembur setelah shift.');
+      if(!d.reason.trim())return gagal(form,'reason','Alasan lembur wajib diisi.');
+      payload={...base,kind:'Lembur',detail:{shift:d.shift,otBefore:d.otBefore,otBeforeBreak:d.otBeforeBreak,otAfter:d.otAfter,otAfterBreak:d.otAfterBreak,compensation:d.compensation,files:files.map((f:any)=>f.name)}};
+    }else if(kind==='Perubahan data'){
+      if(!d.newValue.trim())return gagal(form,'newValue','Data baru wajib diisi.');
+      if(!d.reason.trim())return gagal(form,'reason','Alasan perubahan data wajib diisi.');
+      payload={...base,kind:'Perubahan Data',date:today(),detail:{field:d.field,oldValue:d.oldValue,newValue:d.newValue,files:files.map((f:any)=>f.name)}};
+    }
+    if(!payload)return;
+    const ok=await onSubmit(payload);
+    if(ok){if(kind==='Perubahan data')setStep('list');else onClose();}
+  };
+  const alasan=(label='Alasan',required=true)=><label className="reqLine"><span>{label}</span><textarea name="reason" required={required} maxLength={200} value={d.reason} onChange={e=>set('reason',e.target.value)} placeholder={'Tulis '+label.toLowerCase()}/><em>{d.reason.length}/200</em></label>;
+  const tombol=(teks='Kirim')=><div className="reqActions"><button className="reqSubmit">{teks}</button><button type="button" className="reqCancel" onClick={onClose}>Batal</button></div>;
+  if(kind==='Perubahan data'&&step==='list'){
+    const rows=dataChanges.filter((x:any)=>String(x.date||'').startsWith(year));
+    return <div className="reqOverlay" role="dialog" aria-modal="true" aria-label="Ubah data">
+      <header className="reqHead plain"><button aria-label="Kembali" onClick={onClose}><Icon n="chevL" size={27}/></button><div><h1>Ubah data</h1><label className="reqYear"><PilihCustom value={year} onChange={(e:any)=>setYear(e.target.value)}>{[2027,2026,2025].map(y=><option key={y} value={y}>{y}</option>)}</PilihCustom></label></div><button aria-label="Filter perubahan data" onClick={()=>say('Filter tahun '+year+' aktif.')}><Icon n="filter" size={25}/></button></header>
+      <main className="reqBody reqDataList">
+        {rows.length===0?<section className="reqEmpty"><span className="reqFolder"><Icon n="folder" size={92}/><em>?</em></span><h2>Belum ada pengajuan perubahan data</h2><p>Semua pengajuan perubahan data akan tampil di sini.</p><small>DEMO · DATA DUMMY</small></section>
+        :rows.map((x:any)=><article className="reqDataRow" key={x.id}><span><b>{x.field}</b><small>{x.oldValue||'-'} → {x.newValue}</small><small>{labelTanggal(x.date)} · {x.reason}</small></span><em>{x.status}</em></article>)}
+      </main>
+      <footer className="reqFoot"><button className="reqSubmit" onClick={()=>setStep('form')}>Ajukan perubahan data</button></footer>
+    </div>;
+  }
+  return <div className="reqOverlay" role="dialog" aria-modal="true" aria-label={judul[kind]}>
+    <header className={'reqHead '+(kind==='Cuti'?'red':'plain')}><button aria-label="Kembali" onClick={kind==='Perubahan data'?()=>setStep('list'):onClose}><Icon n="chevL" size={27}/></button><h1>{kind==='Perubahan data'?'Ajukan perubahan data':judul[kind]}</h1><span/></header>
+    <form className="reqBody" onSubmit={kirim}>
+      <p className="reqDummy">DEMO · DATA DUMMY · untuk {ownEmp?.name||'kamu sendiri'}</p>
+      {kind==='Reimbursement'&&<>
+        <section className="reqCard">
+          <label className="reqLine"><span>Kebijakan reimburse</span><PilihCustom name="policy" value={d.policy} onChange={(e:any)=>set('policy',e.target.value)}><option value="">Pilih kebijakan</option><option>Transportasi</option><option>Kesehatan</option><option>Komunikasi</option><option>Perjalanan dinas</option><option>Operasional kerja</option></PilihCustom></label>
+          <label className="reqLine"><span>Tanggal transaksi<em>*</em></span><TanggalCustom name="date" value={d.date} onChange={(e:any)=>set('date',e.target.value)} required/></label>
+          <LampiranMobile files={files} setFiles={setFiles} max={5} say={say}/>
+          <label className="reqLine"><span>Deskripsi</span><textarea value={d.description} onChange={e=>set('description',e.target.value)} placeholder="Tulis deskripsi"/></label>
+        </section>
+        <section className="reqCard"><h2>Item benefit</h2><p>Tambahkan rincian benefit yang akan diajukan.</p>
+          {items.map((x,i)=><div className="reqItem" key={i}>
+            <input name="itemName" value={x.name} placeholder="Nama item" onChange={e=>setItems(items.map((y,j)=>j===i?{...y,name:e.target.value}:y))}/>
+            <input name="itemAmount" type="number" min="0" value={x.amount} placeholder="Nominal (Rp)" onChange={e=>setItems(items.map((y,j)=>j===i?{...y,amount:e.target.value}:y))}/>
+            <button type="button" aria-label="Hapus item" onClick={()=>setItems(items.filter((_,j)=>j!==i))}><Icon n="trash" size={18}/></button>
+          </div>)}
+          <button type="button" className="reqAddItem" onClick={()=>setItems([...items,{name:'',amount:''}])}><Icon n="plus" size={22}/> Tambahkan item</button>
+          <div className="reqTotal"><span>Total jumlah pengajuan</span><b>{rpMobile(total)}</b></div>
+          {tombol('Kirim')}
+        </section>
+      </>}
+      {kind==='Cuti'&&<section className="reqCard cutiCard">
+        <div className="reqIconLine"><Icon n="building" size={24}/><button type="button" data-validasi="policy" className={d.policy?'':'placeholder'} onClick={()=>setCutiPicker(true)}><span>{d.policy||'Jenis cuti'}</span><Icon n="chevD" size={20}/></button><input type="hidden" name="policy" value={d.policy}/></div>
+        <div className="reqIconLine"><Icon n="calendar" size={24}/><div className="reqDates"><label><span>Tanggal mulai</span><TanggalCustom name="date" value={d.date} onChange={(e:any)=>set('date',e.target.value)} required/></label><label><span>Tanggal selesai</span><TanggalCustom name="endDate" value={d.endDate} onChange={(e:any)=>set('endDate',e.target.value)} required/></label></div></div>
+        <div className="reqIconLine top"><Icon n="form" size={24}/>{alasan('Alasan')}</div>
+        <div className="reqIconLine"><Icon n="user" size={24}/><label className="reqLine"><span>Delegasi ke (opsional)</span><PilihCustom name="delegate" value={d.delegate} onChange={(e:any)=>set('delegate',e.target.value)}><option value="">Pilih rekan kerja</option>{emps.filter((e:any)=>e.id!==ownEmp?.id).map((e:any)=><option key={e.id} value={e.name}>{e.name} — {e.dept}</option>)}</PilihCustom><small>Delegasikan persetujuan kepada rekan kerja Anda</small></label></div>
+        <div className="reqIconLine top"><Icon n="report" size={24}/><LampiranMobile files={files} setFiles={setFiles} max={5} say={say}/></div>
+        <button className="reqSubmit cutiSubmit">Kirim pengajuan</button>
+      </section>}
+      {kind==='Absensi'&&<section className="reqCard">
+        <label className="reqLine"><span>Tanggal presensi<em>*</em></span><TanggalCustom name="date" value={d.date} onChange={(e:any)=>set('date',e.target.value)} required/></label>
+        {alasan('Alasan')}
+        <LampiranMobile files={files} setFiles={setFiles} max={5} say={say}/>
+        {tombol('Kirim')}
+      </section>}
+      {kind==='Perubahan shift'&&<section className="reqCard">
+        <label className="reqLine"><span>Tanggal pengajuan<em>*</em></span><TanggalCustom name="date" value={d.date} onChange={(e:any)=>set('date',e.target.value)} required/></label>
+        <label className="reqLine"><span>Shift saat ini</span><input value={ownEmp?.shift||'-'} disabled/></label>
+        <label className="reqLine"><span>Shift baru</span><PilihCustom name="shift" value={d.shift} onChange={(e:any)=>set('shift',e.target.value)}>{shifts.map((x:any)=><option key={x.id} value={x.name}>{x.name} ({x.start} – {x.end})</option>)}</PilihCustom></label>
+        {alasan('Alasan')}
+        {tombol('Kirim')}
+      </section>}
+      {kind==='Lembur'&&<>
+        <section className="reqCard"><h2>Jadwal lembur</h2>
+          <label className="reqLine"><span>Tanggal lembur<em>*</em></span><TanggalCustom name="date" value={d.date} onChange={(e:any)=>set('date',e.target.value)} required/></label>
+          <label className="reqLine"><span>Shift</span><PilihCustom name="shift" value={d.shift} onChange={(e:any)=>set('shift',e.target.value)}>{shifts.map((x:any)=><option key={x.id} value={x.name}>{x.name} ({x.start} – {x.end})</option>)}</PilihCustom></label>
+          <h3>Lembur sebelum shift</h3><div className="reqOtBox">
+            <label className="reqLine"><span>Durasi lembur</span><JamCustom name="otBefore" value={d.otBefore} onChange={(e:any)=>set('otBefore',e.target.value)}/></label>
+            <label className="reqLine"><span>Durasi istirahat lembur</span><JamCustom name="otBeforeBreak" value={d.otBeforeBreak} onChange={(e:any)=>set('otBeforeBreak',e.target.value)}/><small>Opsional</small></label>
+          </div>
+          <h3>Lembur setelah shift</h3><div className="reqOtBox">
+            <label className="reqLine"><span>Durasi lembur</span><JamCustom name="otAfter" value={d.otAfter} onChange={(e:any)=>set('otAfter',e.target.value)}/></label>
+            <label className="reqLine"><span>Durasi istirahat lembur</span><JamCustom name="otAfterBreak" value={d.otAfterBreak} onChange={(e:any)=>set('otAfterBreak',e.target.value)}/><small>Opsional</small></label>
+          </div>
+        </section>
+        <section className="reqCard"><h2>Informasi tambahan</h2>
+          <label className="reqLine"><span>Kompensasi</span><PilihCustom name="compensation" value={d.compensation} onChange={(e:any)=>set('compensation',e.target.value)}><option>Uang lembur</option><option>Cuti pengganti</option></PilihCustom></label>
+          {alasan('Alasan')}
+          <LampiranMobile files={files} setFiles={setFiles} max={5} say={say}/>
+          {tombol('Kirim')}
+        </section>
+      </>}
+      {kind==='Perubahan data'&&<section className="reqCard">
+        <label className="reqLine"><span>Data yang diubah</span><PilihCustom name="field" value={d.field} onChange={(e:any)=>set('field',e.target.value)}><option>Nomor telepon</option><option>Email</option><option>Alamat domisili</option><option>Kontak darurat</option><option>Rekening bank (dummy)</option><option>Status perkawinan</option></PilihCustom></label>
+        <label className="reqLine"><span>Data lama</span><input name="oldValue" value={d.oldValue} onChange={e=>set('oldValue',e.target.value)} placeholder="Data lama (opsional)"/></label>
+        <label className="reqLine"><span>Data baru<em>*</em></span><input name="newValue" required value={d.newValue} onChange={e=>set('newValue',e.target.value)} placeholder="Data baru"/></label>
+        {alasan('Alasan')}
+        <LampiranMobile files={files} setFiles={setFiles} max={5} say={say}/>
+        {tombol('Kirim')}
+      </section>}
+    </form>
+    {cutiPicker&&<div className="reqPicker" role="dialog" aria-modal="true" aria-label="Jenis cuti">
+      <header><button aria-label="Tutup jenis cuti" onClick={()=>setCutiPicker(false)}><Icon n="x" size={28}/></button><h2>Jenis cuti</h2><span/></header>
+      <label className="reqSearch"><Icon n="search" size={22}/><input autoFocus value={cutiQ} onChange={e=>setCutiQ(e.target.value)} placeholder="Cari..."/></label>
+      <div className="reqPickerList">{JENIS_CUTI.filter(x=>x.toLowerCase().includes(cutiQ.toLowerCase())).map(x=><button type="button" key={x} onClick={()=>{set('policy',x);setCutiPicker(false)}}><span>{x}</span><em className={d.policy===x?'on':''}/></button>)}</div>
+    </div>}
+  </div>;
+}
+
 function EditAbsensiForm({modal,shifts,onSave,onClose,say}:any){
   const e=modal.emp;const ed=modal.ed||{};
   const awal={shift:modal.shiftNama,clockIn:modal.masuk?.time||'',clockOut:modal.pulang?.time||'',kemarin:!!ed.kemarin,timeOff:ed.timeOff||'',otBefore:ed.otBefore||'00:00',otBeforeBreak:ed.otBeforeBreak||'00:00',otAfter:ed.otAfter||'00:00',otAfterBreak:ed.otAfterBreak||'00:00'};
@@ -499,7 +664,7 @@ export default function App(){
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',seedReq));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [flyOpen,setFlyOpen]=useState(''); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[]));
+ const [flyOpen,setFlyOpen]=useState(''); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [inboxDummyStatus,setInboxDummyStatus]=useState<any>({}); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
  const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
@@ -559,6 +724,7 @@ export default function App(){
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-reqs',JSON.stringify(reqs))},[reqs,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-settings',JSON.stringify(settings))},[settings,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-rute',JSON.stringify(rute))},[rute,mode]);
+  useEffect(()=>{localStorage.setItem('lockin-dataChanges',JSON.stringify(dataChanges))},[dataChanges]);
  useEffect(()=>{localStorage.setItem('lockin-transfers',JSON.stringify(transfers))},[transfers]);
  useEffect(()=>{localStorage.setItem('lockin-leaveTx',JSON.stringify(leaveTx))},[leaveTx]);
   useEffect(()=>{localStorage.setItem('lockin-leaveBlocks',JSON.stringify(leaveBlocks))},[leaveBlocks]);
@@ -841,6 +1007,15 @@ export default function App(){
    if(server){ try{await api('/api/requests',token,{method:'POST',body:JSON.stringify({employee_id:payload.empId,kind:payload.kind,request_date:payload.date,reason:payload.reason})});await muatServer(token)}catch(err){return gagal(err)} }
    else setReqs([{id:Date.now(),...payload,status:'Menunggu',...ruteUntuk(emps.find(e=>e.id===payload.empId)?.level||'',rute)},...reqs]);
    setModal(null);say('Pengajuan terkirim — diteruskan ke '+(ruteUntuk(emps.find(e=>e.id===payload.empId)?.level||'',rute).approverType==='job_position'?('jabatan '+ruteUntuk(emps.find(e=>e.id===payload.empId)?.level||'',rute).approverPosition):'Super Admin (default)')+'.')};
+
+ const buatPengajuanMobile=async(payload:any)=>{
+   const emp=emps.find(e=>e.id===payload.empId);
+   const ruteReq=ruteUntuk(emp?.level||'',rute);
+   if(server){try{await api('/api/requests',token,{method:'POST',body:JSON.stringify({employee_id:payload.empId,kind:payload.kind,request_date:payload.date,reason:payload.reason})});await muatServer(token)}catch(err){gagal(err);return false}}
+   else setReqs((prev:Req[])=>[{id:Date.now(),...payload,status:'Menunggu',...ruteReq},...prev]);
+   say('Pengajuan '+payload.kind+' terkirim — diteruskan ke '+(ruteReq.approverType==='job_position'?('jabatan '+ruteReq.approverPosition):'Super Admin (default)')+'.');
+   return true;
+ };
  const putuskan=async(r:Req,keputusan:'Disetujui'|'Ditolak')=>{
    if(!server&&!bisaMemutuskan(r))return say('Pengajuan ini diteruskan ke '+labelApprover(r)+'. Akunmu tidak bisa memutuskannya.');
    if(server){ try{await api(`/api/requests/${r.id}/decide`,token,{method:'POST',body:JSON.stringify({decision:keputusan})});await muatServer(token)}catch(err){return gagal(err)} }
@@ -1470,10 +1645,10 @@ export default function App(){
    </div>
    <div className="mobileShortcuts">
      {[
-       ['wallet','Reimbursement',()=>{setProfileTab('keuangan');setUmumTab('penggantian');go('profile')}],
-       ['calendar','Cuti',()=>go('timeoff')],
+       ['wallet','Reimbursement',()=>setReqForm('Reimbursement')],
+       ['calendar','Cuti',()=>setReqForm('Cuti')],
        ['pin','Presensi Online',()=>openClock(clockInSaya&&!clockOutSaya?'Pulang':'Masuk')],
-       ['clock','Lembur',()=>go('overtime')],
+       ['clock','Lembur',()=>setReqForm('Lembur')],
        ['form','Daftar Kehadiran',()=>go('attendance')],
        ['pay','Slip Gaji',()=>go('payroll')],
        ['calendar','Kalender',()=>go('calendar')],
@@ -1828,7 +2003,7 @@ export default function App(){
 
 
 
-  {view==='inbox'&&(()=>{const cats=['Kotak Masuk','Lembur','Cuti','Pembuat Laporan','Delegasi','Ganti Shift','Absensi','Ganti Data','Penggantian Biaya','Tambah Karyawan','Pindah Karyawan','MPP','Tujuan','Ulasan','Formulir','Lembar Waktu','Tugas',...(isAdmin?[]:['Penggajian']),'Pengingat','Terkirim'];
+  {view==='inbox'&&(()=>{const cats=['Kotak Masuk','Reimbursement','Lembur','Cuti','Presensi','Perubahan Shift','Perubahan Data','Goals','Timesheet','Penambahan Karyawan','Pemindahan Karyawan','Pembuat Laporan','Delegasi','Ganti Shift','Absensi','Ganti Data','Penggantian Biaya','Tambah Karyawan','Pindah Karyawan','MPP','Tujuan','Ulasan','Formulir','Lembar Waktu','Tugas',...(isAdmin?[]:['Penggajian']),'Pengingat','Terkirim'];
     const msgs=[
       ...exportJobs.map((j:any)=>({id:j.id,cat:j.cat||'Pembuat Laporan',from:'LOCKIN',title:j.title||'Ekspor Karyawan Selesai',when:j.waktu,isNew:true,job:j})),
       {id:1,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'Hari ini',isNew:true},
@@ -1840,13 +2015,58 @@ export default function App(){
       {id:7,cat:'Absensi',from:'Karyawan Demo',title:'Pengajuan Absensi Disetujui',when:'18-12-2026'},
       {id:8,cat:'Pembuat Laporan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'17-12-2026'},
       {id:9,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'11-12-2026'},
-      ...reqs.map((r,i)=>({id:100+r.id,cat:r.kind==='Lembur'?'Lembur':r.kind==='Cuti'?'Cuti':'Absensi',from:empName(r.empId),title:'Pengajuan '+r.kind+' — '+r.status,when:r.date,isNew:r.status==='Menunggu'}))];
+      ...reqs.map((r,i)=>({id:100+r.id,cat:r.kind==='Reimbursement'?'Reimbursement':r.kind==='Lembur'?'Lembur':['Cuti','Sakit'].includes(r.kind)?'Cuti':r.kind==='Ganti Shift'?'Perubahan Shift':r.kind==='Perubahan Data'?'Perubahan Data':'Presensi',from:empName(r.empId),title:'Pengajuan '+r.kind+' — '+r.status,when:r.date,isNew:r.status==='Menunggu'}))];
     const visible=msgs.filter(m=>!(isAdmin&&m.cat==='Penggajian')).filter(m=>!inboxGone.includes(m.id)&&(inboxCat==='Kotak Masuk'||m.cat===inboxCat)&&(m.from+m.title).toLowerCase().includes(inboxQ.toLowerCase()));
     const perPage=8;const pages=Math.max(1,Math.ceil(visible.length/perPage));const page=Math.min(inboxPage,pages);
     const rows=visible.slice((page-1)*perPage,page*perPage);
     const unread=msgs.filter(m=>m.isNew&&!inboxRead.includes(m.id)&&!inboxGone.includes(m.id)).length;
     const toggle=(id:number)=>setInboxSel(inboxSel.includes(id)?inboxSel.filter(x=>x!==id):[...inboxSel,id]);
-    return <div className="inboxWrap reveal">
+    const kategoriApproval:[string,string,string][]=[
+      ['Reimbursement','wallet','#0e9384'],['Cuti','calendar','#2e6ff2'],['Presensi','pin','#f79009'],['Lembur','clock','#f04438'],
+      ['Perubahan shift','swap','#06aed4'],['Perubahan data','user','#9e77ed'],['Formulir','form','#7a5af8'],['Goals','target','#d92d20'],
+      ['Timesheet','report','#175cd3'],['Tugas','task','#12b76a'],['Penambahan karyawan','user','#f79009'],['Pemindahan karyawan','folder','#f79009']];
+    const catDariReq=(r:Req)=>r.kind==='Reimbursement'?'Reimbursement':['Cuti','Sakit'].includes(r.kind)?'Cuti':r.kind==='Koreksi Absensi'?'Presensi':r.kind==='Lembur'?'Lembur':r.kind==='Ganti Shift'?'Perubahan shift':r.kind==='Perubahan Data'?'Perubahan data':'Presensi';
+    const dummyApproval=kategoriApproval.map(([cat],i)=>({id:'dummy-'+cat,cat,empId:(i%8)+1,kind:cat,date:today(),reason:'Pengajuan '+cat.toLowerCase()+' contoh untuk persetujuan (dummy).',status:inboxDummyStatus[cat]||'Menunggu',dummy:true}));
+    const approvalRows=(cat:string)=>{
+      const asli=reqs.filter(r=>catDariReq(r)===cat).map(r=>({...r,cat,dummy:false}));
+      return asli.length?asli:dummyApproval.filter(r=>r.cat===cat);
+    };
+    const jumlahApproval=(cat:string)=>approvalRows(cat).filter((r:any)=>r.status==='Menunggu').length;
+    const notifRows=[
+      ...exportJobs.map((j:any)=>({id:'job'+j.id,name:'LOCKIN',title:j.title||'Ekspor selesai',sub:'File siap diunduh · '+(j.waktu||'Hari ini'),job:j})),
+      ...reqs.slice(0,14).map(r=>({id:'req'+r.id,name:empName(r.empId),title:'Pengajuan '+r.kind+' pada '+labelTanggal(r.date),sub:r.status==='Menunggu'?'Menunggu persetujuan':r.status==='Disetujui'?'Pengajuan disetujui':r.status==='Ditolak'?'Pengajuan ditolak':'Pengajuan dibatalkan',req:r})),
+      {id:'demo-live-1',name:'Karyawan Demo',title:'Pengajuan presensi langsung pada 05 Okt 2026',sub:'Pengajuan presensi langsung ditolak'},
+      {id:'demo-live-2',name:'Karyawan Demo',title:'Pengajuan presensi langsung pada 05 Jun 2026',sub:'Pengajuan presensi langsung disetujui'}];
+    const mobileInbox=<section className="mobileInbox" aria-label="Inbox mobile">
+      <h1>Inbox</h1>
+      <div className="mobileInboxTabs" role="tablist">
+        <button role="tab" aria-selected={inboxTab==='notif'} className={inboxTab==='notif'?'on':''} onClick={()=>{setInboxTab('notif');setInboxApprovalCat('')}}>Notifikasi</button>
+        <button role="tab" aria-selected={inboxTab==='approval'} className={inboxTab==='approval'?'on':''} onClick={()=>setInboxTab('approval')}>Perlu Persetujuan</button>
+      </div>
+      {inboxTab==='notif'&&<div className="mobileNotifList">
+        {inboxBanner&&<article className="inboxDataBanner"><span><Icon n="info" size={22}/></span><div><h2>Ketersediaan data</h2><p>Anda hanya dapat mengakses data dari 2 tahun terakhir. Untuk mengakses data yang lebih lama, silakan hubungi kami melalui email.</p><div><button onClick={()=>say('Hubungi Admin perusahaan melalui email HR (dummy).')}>Hubungi kami</button><button onClick={()=>setInboxBanner(false)}>Oke, mengerti</button></div></div></article>}
+        {notifRows.map((m:any)=><button className="mobileNotifRow" key={m.id} onClick={()=>{if(m.job)unduhEkspor(m.job);else if(m.req)setModal({type:'reqDetail',req:m.req});else say(m.title+' — '+m.sub+' (demo, data dummy).')}}>
+          <span className="mobileNotifAvatar">{initials(m.name)}</span><span><b>{m.name}</b><small>{m.title}</small><small>{m.sub}</small></span><Icon n="chevR" size={21}/>
+        </button>)}
+        <p className="mobileInboxDummy">DEMO · DATA DUMMY</p>
+      </div>}
+      {inboxTab==='approval'&&!inboxApprovalCat&&<div className="mobileApprovalCats">
+        {kategoriApproval.map(([cat,ic,warna])=><button key={cat} onClick={()=>setInboxApprovalCat(cat)}><span style={{background:warna}}><Icon n={ic} size={23}/></span><b>{cat}</b>{jumlahApproval(cat)>0&&<em>{jumlahApproval(cat)}</em>}<Icon n="chevR" size={22}/></button>)}
+      </div>}
+      {inboxTab==='approval'&&inboxApprovalCat&&<div className="mobileApprovalList">
+        <button className="mobileApprovalBack" onClick={()=>setInboxApprovalCat('')}><Icon n="chevL" size={22}/> {inboxApprovalCat}</button>
+        {approvalRows(inboxApprovalCat).length===0&&<p className="emptyNote">Belum ada pengajuan {inboxApprovalCat.toLowerCase()}.</p>}
+        {approvalRows(inboxApprovalCat).map((r:any)=><article className="mobileApprovalRow" key={r.id}>
+          <button onClick={()=>r.dummy?say('Detail '+r.kind+' dummy — '+empName(r.empId)+'.'):setModal({type:'reqDetail',req:r})}>
+            <span className="mobileNotifAvatar">{initials(empName(r.empId))}</span>
+            <span><b>{empName(r.empId)}</b><small>{r.kind} · {labelTanggal(r.date)}</small><small>{r.reason}</small></span>
+            <em className={r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':''}>{r.status}</em>
+          </button>
+          {r.status==='Menunggu'&&(r.dummy?(isSuper||isAdmin):bisaMemutuskan(r))&&<div><button className="primary" onClick={()=>r.dummy?setInboxDummyStatus({...inboxDummyStatus,[r.cat]:'Disetujui'}):putuskan(r,'Disetujui')}>Setujui</button><button onClick={()=>r.dummy?setInboxDummyStatus({...inboxDummyStatus,[r.cat]:'Ditolak'}):putuskan(r,'Ditolak')}>Tolak</button></div>}
+        </article>)}
+      </div>}
+    </section>;
+    return <>{mobileInbox}<div className="inboxWrap desktopInbox reveal">
       <div className="inboxHead"><h1>Pesan</h1><div className="row wrap">
         <button onClick={()=>go('approval')}><Icon n="check" size={17}/> DAFTAR PERSETUJUAN{pending>0&&<em className="badge">{pending}</em>}</button>
         <button onClick={()=>setModal({type:'announce'})}><Icon n="mail" size={17}/> PESAN BARU</button></div></div>
@@ -1877,7 +2097,7 @@ export default function App(){
           </div>
         </div>
       </section>
-    </div>})()}
+    </div></>})()}
 
 
   {view==='addEmployee'&&(isKaryawan
@@ -2550,12 +2770,18 @@ export default function App(){
   <nav className="bottomNav">
     <button className={view==='home'?'active':''} onClick={()=>go('home')}><span><Icon n="home" size={21}/></span>Beranda</button>
     <button className={['employees','profile'].includes(view)?'active':''} onClick={()=>go(isKaryawan?'profile':'employees')}><span><Icon n="users" size={21}/></span>Pegawai</button>
-    <button className={view==='approval'?'active':''} onClick={()=>request('Cuti')}><span><Icon n="plus" size={23}/></span>Pengajuan</button>
+    <button className={(reqSheet||reqForm)?'active':''} onClick={()=>setReqSheet(true)}><span><Icon n="plus" size={23}/></span>Pengajuan</button>
     <button className={view==='inbox'?'active':''} onClick={()=>go('inbox')}><span><Icon n="bell" size={21}/></span>Inbox{(isKaryawan?pendingSaya:pending)>0&&<em>{isKaryawan?pendingSaya:pending}</em>}</button>
     <button className={view==='account'?'active':''} onClick={()=>go('account')}><span><Icon n="user" size={21}/></span>Akun</button>
   </nav>
 
   {clockOverlay}
+
+  {reqSheet&&<div className="reqSheetScrim" onClick={()=>setReqSheet(false)}><section className="reqSheet" role="dialog" aria-modal="true" aria-label="Ajukan untuk" onClick={e=>e.stopPropagation()}>
+    <span className="reqSheetHandle"/><header><h2>Ajukan untuk</h2><button aria-label="Tutup pengajuan" onClick={()=>setReqSheet(false)}><Icon n="x" size={27}/></button></header>
+    {[['wallet','Reimbursement'],['clock','Cuti'],['pin','Absensi'],['building','Perubahan shift'],['clock','Lembur'],['user','Perubahan data']].map(([ic,label])=><button className="reqSheetItem" key={label} onClick={()=>{setReqSheet(false);setReqForm(label)}}><Icon n={ic} size={27}/><span>{label}</span><Icon n="chevR" size={22}/></button>)}
+  </section></div>}
+  {reqForm&&<PengajuanMobileForm kind={reqForm} emps={emps} shifts={shifts} ownEmp={ownEmp} dataChanges={dataChanges} say={say} onClose={()=>setReqForm(null)} onSubmit={async(payload:any)=>{const ok=await buatPengajuanMobile(payload);if(ok&&payload.kind==='Perubahan Data')setDataChanges((prev:any[])=>[{id:Date.now(),date:payload.date,field:payload.detail.field,oldValue:payload.detail.oldValue,newValue:payload.detail.newValue,reason:payload.reason,status:'Menunggu'},...prev]);return ok}}/>}
   {modal&&<div className="modalScrim drawerScrim" onClick={()=>setModal(null)}><div role="dialog" aria-modal="true" className={'modal drawerPanel'+(['attEdit','attHistory'].includes(modal.type)?' modalWide':'')} onClick={e=>e.stopPropagation()}>
     <button className="modalX" aria-label="Tutup" onClick={()=>setModal(null)}><Icon n="x" size={19}/></button>
     {modal.type==='request'&&<form onSubmit={submitRequest}><h2>Pengajuan {modal.kind}</h2>
@@ -2583,6 +2809,18 @@ export default function App(){
       <label>Toleransi telat (menit)<input name="grace" type="number" min="0" max="180" defaultValue="10" required/></label>
       <button className="primary big">Simpan shift</button></form>}
 
+    {modal.type==='reqDetail'&&(()=>{const r=modal.req;return <div><h2>Detail Pengajuan {r.kind}</h2><p className="muted">DEMO · DATA DUMMY</p>
+      <div className="kv"><span>Karyawan</span><b>{empName(r.empId)}</b></div>
+      <div className="kv"><span>Tanggal</span><b>{labelTanggal(r.date)}{r.endDate&&r.endDate!==r.date?' – '+labelTanggal(r.endDate):''}</b></div>
+      {r.policy&&<div className="kv"><span>Kebijakan / jenis</span><b>{r.policy}</b></div>}
+      <div className="kv"><span>Alasan / deskripsi</span><b>{r.reason||'-'}</b></div>
+      {r.detail?.total!=null&&<div className="kv"><span>Total pengajuan</span><b>{rpMobile(r.detail.total)}</b></div>}
+      {r.detail?.shiftBaru&&<div className="kv"><span>Perubahan shift</span><b>{r.detail.shiftLama} → {r.detail.shiftBaru}</b></div>}
+      {r.detail?.field&&<div className="kv"><span>Perubahan data</span><b>{r.detail.field}: {r.detail.oldValue||'-'} → {r.detail.newValue}</b></div>}
+      <div className="kv"><span>Diteruskan ke</span><b>{labelApprover(r)}</b></div>
+      <div className="kv"><span>Status</span><b>{r.status}</b></div>
+      {r.status==='Menunggu'&&bisaMemutuskan(r)&&<div className="row wrap modalActions"><button className="primary" onClick={()=>{setModal(null);putuskan(r,'Disetujui')}}>Setujui</button><button onClick={()=>{setModal(null);putuskan(r,'Ditolak')}}>Tolak</button></div>}
+      <button className="primary big" onClick={()=>setModal(null)}>Tutup</button></div>})()}
     {modal.type==='cutiDetail'&&(()=>{const r=modal.req;const e=emps.find(x=>x.id===r.empId);return <div><h2>Detail Pengajuan Cuti</h2>
       <div className="kv"><span>Nama karyawan</span><b>{empName(r.empId)}</b></div>
       <div className="kv"><span>ID karyawan (dummy)</span><b>{e?.nik||'-'}</b></div>
