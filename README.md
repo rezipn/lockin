@@ -281,8 +281,12 @@ Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Rincian Gaji**.
   massal juga menyimpan tanggal efektif + alasan.
 - **Absensi:** kartu statistik Hadir/Telat/**Belum clock in** bisa diklik;
   klik Belum clock in menampilkan semua user yang belum absen pada tanggal itu.
-- **Telat:** status telat setelah toleransi, tetapi menit potongan dihitung
-  dari awal jam masuk shift (tab Potongan; tarif per menit diatur Super Admin).
+- **Telat:** **Toleransi keterlambatan (menit)** diatur Super Admin di
+  **Pengaturan → Umum & GPS**, default **5 menit** untuk semua shift.
+  Masuk dalam toleransi = Tepat waktu tanpa potongan; lewat toleransi =
+  Telat (status, kode LI, statistik, rekap) dan menit potongan dihitung
+  dari awal jam masuk shift (tab Potongan + Rincian Gaji; tarif per menit
+  diatur Super Admin).
 - **Lembur:** otomatis dari clock out user sendiri setelah jam pulang shift;
   Admin tidak bisa input durasi lembur (form, Edit Absensi, dan API menolak).
   Tampilan user mengikuti jam clock out yang dia input. Tarif per jam diatur
@@ -290,6 +294,17 @@ Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Rincian Gaji**.
 - **Cuti tahunan:** kuota 12 hari/tahun (diatur Super Admin), saldo tampil di
   daftar karyawan & form pengajuan, pengajuan melebihi saldo ditolak, dan
   saldo berkurang sekali saat disetujui (lokal + server + PostgreSQL).
+- **Onboarding & Offboarding:** menu **Karyawan → Onboarding** (checklist
+  karyawan aktif/baru masuk: data & dokumen, akun aktivasi, shift, atasan/
+  jalur approval, orientasi, aset/seragam/APD, BPJS & data penggajian) dan
+  **Karyawan → Offboarding** (khusus karyawan resign: tanggal & alasan,
+  serah terima, pengembalian aset, akun dinonaktifkan, gaji terakhir & BPJS
+  dicek Super Admin, dokumen keluar, arsip data). Terhubung ke data karyawan
+  yang sama — karyawan baru otomatis masuk Onboarding, yang diproses Resign
+  otomatis masuk Offboarding, yang diaktifkan kembali keluar dari
+  Offboarding. Progres + catatan per karyawan; mode lokal tersimpan di
+  browser, server/VPS di PostgreSQL (`employee_checklists`, hanya
+  Super Admin/Admin; API menolak Onboarding untuk resign dan sebaliknya).
 - **BPJS otomatis:** saat Super Admin input gaji pokok/tunjangan, iuran
   karyawan terhitung otomatis (Kesehatan 1% plafon Rp12 jt, JHT 2%,
   Jaminan Pensiun 1% plafon Rp10.547.400; komponen ditanggung perusahaan

@@ -57,7 +57,7 @@ const fieldSudahBenar=(el:FieldValidasi)=>{
   return el.checkValidity();
 };
 
-type View = 'home'|'profile'|'employees'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'payroll'|'company'|'settings'|'inbox'|'account';
+type View = 'home'|'profile'|'employees'|'onboarding'|'offboarding'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'payroll'|'company'|'settings'|'inbox'|'account';
 type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number; email?:string; phone?:string; birthPlace?:string; birthDate?:string; marital?:string; religion?:string; blood?:string; address?:string;
   // hasil impor/ekspor Excel 54 kolom (opsional; sensitif hanya Super Admin)
   position?:string; levelRaw?:string; statusRaw?:string; resignDate?:string; resignReason?:string; endDate?:string; signDate?:string;
@@ -97,8 +97,11 @@ const mapShift=(x:any):Shift=>({id:x.id,name:x.name,start:String(x.start_time).s
 const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Date(a.clock_time).toTimeString().slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,acc:a.accuracy_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||''});
 const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),endDate:r.end_date?String(r.end_date).slice(0,10):undefined,days:r.days?Number(r.days):undefined,policy:r.policy||undefined,reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null});
 // ---------- aturan telat, lembur otomatis, BPJS (simulasi payroll) ----------
-// Telat: status Telat bila lewat toleransi, tetapi menit potongan dihitung
-// dari AWAL jam masuk shift (bukan dari akhir toleransi).
+// Telat: toleransi keterlambatan perusahaan diatur Super Admin di
+// Pengaturan -> Umum & GPS (default 5 menit, berlaku semua shift).
+// Masuk <= toleransi = Tepat waktu, tanpa potongan. Lewat toleransi =
+// Telat, dan menit potongan dihitung dari AWAL jam masuk shift
+// (bukan dari akhir toleransi).
 // Lembur: otomatis dari clock out user sendiri setelah jam pulang shift.
 // Admin/Super Admin tidak menginput durasi lembur manual.
 const menitDariJam=(t?:string)=>{if(!t)return null;const[a,b]=String(t).split(':').map(Number);return isFinite(a)&&isFinite(b)?a*60+b:null};
@@ -116,6 +119,10 @@ const lemburDariClockOut=(sh:any,clockOut?:string)=>{
   const menit=pulangAbs-akhirAbs;
   return menit>0&&menit<=720?menit:0; // batas wajar 12 jam, di atas itu cek koreksi absensi
 };
+const toleransiTelatMenit=(settings:any)=>{if(settings?.toleransiTelatMenit==null)return 5;const n=Number(settings.toleransiTelatMenit);
+  return Number.isFinite(n)?Math.min(240,Math.max(0,Math.round(n))):5};
+const menitPotonganTelat=(sh:any,clockIn:string|undefined,toleransi:number)=>{
+  const m=telatDariAwalShift(sh,clockIn);return m>toleransi?m:0};
 const formatDurasiMenit=(m:number)=>m>0?Math.floor(m/60)+'j '+String(m%60).padStart(2,'0')+'m':'-';
 // Iuran karyawan (simulasi, bukan hitungan resmi): BPJS Kesehatan 1% (plafon
 // upah Rp12 jt), JHT 2%, Jaminan Pensiun 1% (plafon Rp10.547.400).
@@ -128,6 +135,38 @@ const hitungBpjsKaryawan=(upah:number,opsi:any={})=>{
   return {kes,jht,jp,total:kes+jht+jp};
 };
 const sudahResign=(e:Emp)=>!!e.resignDate||e.status==='Resign';
+// Onboarding = karyawan aktif (baru masuk). Offboarding = khusus karyawan
+// resign. Checklist terhubung ke data karyawan yang sama: karyawan baru
+// otomatis masuk Onboarding, karyawan yang diproses Resign otomatis masuk
+// Offboarding, dan yang diaktifkan kembali keluar dari Offboarding.
+type JenisChecklist='onboarding'|'offboarding';
+const CHECKLIST_KARYAWAN:Record<JenisChecklist,{key:string;label:string;desc:string}[]> = {
+ onboarding:[
+  {key:'data',label:'Data karyawan & dokumen lengkap',desc:'Identitas, kontak, dan dokumen pendukung sudah diperiksa.'},
+  {key:'akun',label:'Akun login dibuat / undangan aktivasi terkirim',desc:'User membuat kata sandi sendiri lewat tautan aktivasi.'},
+  {key:'shift',label:'Shift & jadwal ditetapkan',desc:'Jam masuk/pulang dan toleransi telat sudah sesuai.'},
+  {key:'atasan',label:'Atasan & jalur approval ditentukan',desc:'Pengajuan diteruskan ke jabatan/Super Admin yang benar.'},
+  {key:'orientasi',label:'Orientasi & aturan perusahaan',desc:'Absensi radius GPS, cuti, lembur, dan tata tertib dijelaskan.'},
+  {key:'aset',label:'Aset / seragam / APD diserahkan',desc:'Barang perusahaan yang diterima karyawan dicatat.'},
+  {key:'bpjs',label:'BPJS & data penggajian dilengkapi',desc:'Kelengkapan dicek; nominal gaji/pajak hanya Super Admin.'},
+ ],
+ offboarding:[
+  {key:'resign',label:'Tanggal & alasan resign tercatat',desc:'Sesuai data Resign, bukan Hapus karyawan.'},
+  {key:'serah',label:'Serah terima pekerjaan selesai',desc:'Tugas, file, dan tanggung jawab dialihkan.'},
+  {key:'aset',label:'Aset / seragam / APD dikembalikan',desc:'Semua barang perusahaan sudah kembali / dicatat kekurangannya.'},
+  {key:'akun',label:'Akun login dinonaktifkan',desc:'Akses ESS karyawan resign sudah dicabut.'},
+  {key:'gaji',label:'Gaji terakhir & BPJS dicek Super Admin',desc:'Perhitungan akhir diperiksa sebelum dibayarkan.'},
+  {key:'dokumen',label:'Surat / dokumen keluar diterbitkan',desc:'Dokumen yang menjadi hak karyawan sudah disiapkan.'},
+  {key:'arsip',label:'Data & riwayat diarsipkan',desc:'Data tetap tersimpan di Data Resign, tidak dihapus.'},
+ ],
+};
+const kunciChecklist=(empId:number,kind:JenisChecklist)=>empId+':'+kind;
+const progresChecklist=(checks:any,empId:number,kind:JenisChecklist)=>{
+ const items=CHECKLIST_KARYAWAN[kind];
+ const done=items.filter(i=>checks?.[kunciChecklist(empId,kind)]?.items?.[i.key]).length;
+ return {done,total:items.length,pct:items.length?Math.round(done/items.length*100):0,
+  status:done===0?'Belum mulai':done===items.length?'Selesai':'Berlangsung'};
+};
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
 const SHIFT_AWAL:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
@@ -832,7 +871,7 @@ export default function App(){
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
  const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attStatFilter,setAttStatFilter]=useState(''); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
- const [settings,setSettings]=useState(()=>({company:'PT Jumpwin Sports Indonesia',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',tarifLemburPerJam:25000,potonganTelatPerMenit:1000,cutiTahunanPerTahun:12,...load('settings',{})}));
+ const [settings,setSettings]=useState(()=>({company:'PT Jumpwin Sports Indonesia',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',toleransiTelatMenit:5,tarifLemburPerJam:25000,potonganTelatPerMenit:1000,cutiTahunanPerTahun:12,...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('lokal')||new URLSearchParams(location.search).has('demo');
  const [mode,setMode]=useState<Mode>(forceLocal?'lokal':'memeriksa');
@@ -857,6 +896,7 @@ export default function App(){
  const [profHistQ,setProfHistQ]=useState('');
  const profilPertama=useRef(true);
  const [transfers,setTransfers]=useState<any[]>(()=>load('transfers',[]));
+ const [lifecycleChecks,setLifecycleChecks]=useState<any>(()=>load('lifecycleChecks',{})); const [lifecycleEmpId,setLifecycleEmpId]=useState(0);
  const [saldoTab,setSaldoTab]=useState('ringkasan'); const [txAksi,setTxAksi]=useState(0); const [txQ,setTxQ]=useState(''); const [logJenis,setLogJenis]=useState('Semua jenis');
  const [leaveTx,setLeaveTx]=useState<any[]>(()=>load('leaveTx',[]));
  const [leaveBlocks,setLeaveBlocks]=useState<any[]>(()=>load('leaveBlocks',[]));
@@ -895,6 +935,7 @@ export default function App(){
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-accounts',JSON.stringify(akunLogin))},[akunLogin,mode]);
   useEffect(()=>{localStorage.setItem('lockin-dataChanges',JSON.stringify(dataChanges))},[dataChanges]);
  useEffect(()=>{localStorage.setItem('lockin-transfers',JSON.stringify(transfers))},[transfers]);
+ useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-lifecycleChecks',JSON.stringify(lifecycleChecks))},[lifecycleChecks,mode]);
  useEffect(()=>{localStorage.setItem('lockin-leaveTx',JSON.stringify(leaveTx))},[leaveTx]);
   useEffect(()=>{localStorage.setItem('lockin-leaveBlocks',JSON.stringify(leaveBlocks))},[leaveBlocks]);
  useEffect(()=>{localStorage.setItem('lockin-attEdits',JSON.stringify(attEdits))},[attEdits]);
@@ -962,7 +1003,7 @@ export default function App(){
  const go=(v:View)=>{
    setDrawer(false);setPop('');setFlyOpen('');
    if(v===view){window.scrollTo({top:0,behavior:'smooth'});return}
-   const urutan:View[]=['home','profile','employees','addEmployee','transfer','resignation','prorate','ptkp','attendance','timeoff','overtime','calendar','liveness','shift','approval','recap','payroll','company','settings','inbox','account'];
+   const urutan:View[]=['home','profile','employees','onboarding','offboarding','addEmployee','transfer','resignation','prorate','ptkp','attendance','timeoff','overtime','calendar','liveness','shift','approval','recap','payroll','company','settings','inbox','account'];
    setNavDir(urutan.indexOf(v)>=urutan.indexOf(view)?'next':'prev');
    setNavFx(n=>n+1);setView(v);
    window.scrollTo({top:0,behavior:'auto'});
@@ -970,7 +1011,7 @@ export default function App(){
  const gagal=(e:any)=>{const m=e?.message||'Terjadi kesalahan. Coba lagi.';setApiError(m);say(m)};
  const muatServer=async(tk:string)=>{
    const [e,sh,at,rq,st,rc,rt]=await Promise.all([
-     api('/api/employees',tk),api('/api/shifts',tk),api('/api/attendance?limit=300',tk),
+     api('/api/employees?semua=1',tk),api('/api/shifts',tk),api('/api/attendance?limit=300',tk),
      api('/api/requests',tk),api('/api/settings',tk),api('/api/recap',tk),api('/api/approval-routes',tk)]);
    setRute(rt.routes||{});
    try{const py=await api('/api/payroll',tk);setPayrollApi(py.rows||[])}catch{setPayrollApi(null)} // Admin: 403 gaji/pajak
@@ -984,6 +1025,9 @@ export default function App(){
    setSettings((lama:any)=>({...lama,...st,selfie:st.selfie!==false,gps:st.gps!==false,quota:'unlimited'}));
    setRecapApi(rc);setApiError('');
    try{const ak=await api('/api/accounts',tk);setAkunLogin(ak.accounts||[]);setAkunEmailSiap(!!ak.emailConfigured)}catch{setAkunLogin([]);setAkunEmailSiap(null)}
+   try{const ck=await api('/api/employee-checklists',tk);const peta:any={};
+     (ck.checklists||[]).forEach((c:any)=>{peta[kunciChecklist(Number(c.employee_id),c.kind)]={items:c.items||{},note:c.note||'',updatedBy:c.updated_by_name||'',updatedAt:c.updated_at||''}});
+     setLifecycleChecks(peta)}catch{setLifecycleChecks({})} // ESS: checklist khusus Super Admin/Admin
  };
  useEffect(()=>{ if(forceLocal)return; let hidup=true;
    (async()=>{ try{
@@ -1149,7 +1193,7 @@ export default function App(){
  const empName=(id:number)=>emps.find(e=>e.id===id)?.name||'-';
  const pending=reqs.filter(r=>r.status==='Menunggu').length;
  const present=new Set(atts.filter(a=>a.date===today()&&a.type==='Masuk').map(a=>a.empId)).size;
- const late=atts.filter(a=>a.date===today()&&a.status==='Telat').length;
+ const late=atts.filter(a=>a.date===today()&&a.type==='Masuk'&&telatDariAwalShift(shifts.find(x=>x.name===emps.find(e=>e.id===a.empId)?.shift),a.time)>toleransiTelatMenit(settings)).length;
  const jam=new Date().getHours();
  const sapaan=(jam<11?'Selamat pagi':jam<15?'Selamat siang':jam<19?'Selamat sore':'Selamat malam');
  const namaSapaan=user&&!['Super','Admin'].includes(user.name.split(' ')[0])?', '+user.name.split(' ')[0]:'';
@@ -1365,7 +1409,7 @@ export default function App(){
  // barisnya agar riwayat absensi lama tetap bisa diaudit, tidak tampil lagi).
  const hapusKaryawan=async(emp:Emp)=>{
    if(server){ try{await api(`/api/employees/${emp.id}`,token,{method:'DELETE'});await muatServer(token)}catch(err){return gagal(err)} }
-   else{setEmps(emps.filter(x=>x.id!==emp.id));setAkunLogin(akunLogin.filter((a:any)=>a.employee_id!==emp.id));}
+   else{setEmps(emps.filter(x=>x.id!==emp.id));setAkunLogin(akunLogin.filter((a:any)=>a.employee_id!==emp.id));const sisa={...lifecycleChecks};delete sisa[kunciChecklist(emp.id,'onboarding')];delete sisa[kunciChecklist(emp.id,'offboarding')];setLifecycleChecks(sisa);}
    say(emp.name+' dihapus dari daftar karyawan. Ini bukan resign.')};
  const prosesResign=async(emp:Emp,tanggal:string,alasan:string)=>{
    const baru={...emp,status:'Resign',resignDate:tanggal,resignReason:alasan};
@@ -1377,6 +1421,15 @@ export default function App(){
    if(server){ try{await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify(empKeBody(baru))});await muatServer(token)}catch(err){return gagal(err)} }
    else setEmps(emps.map(x=>x.id===emp.id?baru:x));
    say(emp.name+' diaktifkan kembali.'); return true};
+ const simpanChecklist=async(emp:Emp,kind:JenisChecklist,items:any,note:string)=>{
+   const kunci=kunciChecklist(emp.id,kind); const sebelum=lifecycleChecks;
+   const entri={items,note,updatedBy:user?.name||ROLE_LABEL[roleKey]||roleKey,updatedAt:new Date().toISOString()};
+   setLifecycleChecks({...lifecycleChecks,[kunci]:entri});
+   if(server){ try{
+     const j=await api(`/api/employee-checklists/${emp.id}/${kind}`,token,{method:'PUT',body:JSON.stringify({items,note})});
+     const c=j.checklist; if(c)setLifecycleChecks((prev:any)=>({...prev,[kunci]:{items:c.items||items,note:c.note||'',updatedBy:c.updated_by_name||entri.updatedBy,updatedAt:c.updated_at||entri.updatedAt}}));
+   }catch(err){setLifecycleChecks(sebelum);return gagal(err)} }
+   say('Checklist '+(kind==='onboarding'?'Onboarding':'Offboarding')+' '+emp.name+' tersimpan.'); return true};
  const prosesResignMassal=async(ids:number[],tanggal=today(),alasan='Pengunduran diri')=>{
    const target=emps.filter(x=>ids.includes(x.id));
    if(server){ try{ for(const emp of target){ await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify(empKeBody({...emp,status:'Resign',resignDate:tanggal,resignReason:alasan}))}); } await muatServer(token); }catch(err){return gagal(err)} }
@@ -1441,7 +1494,7 @@ export default function App(){
     const outside=!!(gps&&(settings.radiusStrict===false?gps.dist>settings.radius:gps.dist+gps.acc>settings.radius));
     const menit=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3,5));
     let selisih=menit(time)-menit(ownShift.start); if(selisih<-720)selisih+=1440;
-    const telat=type==='Masuk'&&selisih>(ownShift.grace||0);
+    const telat=type==='Masuk'&&selisih>toleransiTelatMenit(settings);
     const status=outside?'Di luar radius':telat?'Telat':'Tepat waktu';
     const note=catatan.trim()||(outside?'Menunggu persetujuan':selfie?'GPS + swafoto':'GPS · swafoto opsional tidak diambil');
     if(server){
@@ -1583,7 +1636,7 @@ export default function App(){
         const pulang=atts.find(a=>a.empId===e.id&&a.date===date&&a.type==='Pulang');
         if(masuk||pulang){
           const tokens=['H'];
-          if(masuk&&(masuk.status==='Telat'||(shift&&masuk.time>shift.start&&masuk.time>`${shift.start.slice(0,3)}${String(Number(shift.start.slice(3))+shift.grace).padStart(2,'0')}`)))tokens.push('LI');
+          if(masuk&&telatDariAwalShift(shift,masuk.time)>toleransiTelatMenit(settings))tokens.push('LI');
           if(pulang&&shift&&shift.end>shift.start&&pulang.time<shift.end)tokens.push('EO');
           if(!masuk&&pulang)tokens.push('NCI');
           if(masuk&&!pulang&&date<today())tokens.push('NCO');
@@ -1623,7 +1676,7 @@ export default function App(){
     say('Template laporan absensi 60 kolom terunduh (data contoh).');
   };
  const recapRows=server&&recapApi?recapApi.map((r:any)=>({e:{id:r.employee_id,nik:r.nik,name:r.name,dept:r.department} as Emp,hadir:r.hadir,telat:r.telat,izin:r.izin,sakit:r.sakit,alpha:r.alpha,lembur:r.lembur}))
-   :emps.map(e=>{const mine=atts.filter(a=>a.empId===e.id);const rq=reqs.filter(r=>r.empId===e.id&&r.status==='Disetujui');return{e,hadir:mine.filter(a=>a.type==='Masuk').length,telat:mine.filter(a=>a.status==='Telat').length,izin:rq.filter(r=>r.kind==='Izin'||r.kind==='Cuti').length,sakit:rq.filter(r=>r.kind==='Sakit').length,alpha:0,lembur:Math.round(mine.filter(a=>a.type==='Pulang').reduce((t,a)=>t+lemburDariClockOut(shifts.find(x=>x.name===e.shift),a.time),0)/60*10)/10}});
+   :emps.map(e=>{const mine=atts.filter(a=>a.empId===e.id);const rq=reqs.filter(r=>r.empId===e.id&&r.status==='Disetujui');return{e,hadir:mine.filter(a=>a.type==='Masuk').length,telat:mine.filter(a=>a.type==='Masuk'&&telatDariAwalShift(shifts.find(x=>x.name===e.shift),a.time)>toleransiTelatMenit(settings)).length,izin:rq.filter(r=>r.kind==='Izin'||r.kind==='Cuti').length,sakit:rq.filter(r=>r.kind==='Sakit').length,alpha:0,lembur:Math.round(mine.filter(a=>a.type==='Pulang').reduce((t,a)=>t+lemburDariClockOut(shifts.find(x=>x.name===e.shift),a.time),0)/60*10)/10}});
  const hitungStatus=(st:string)=>emps.filter(e=>e.status===st).length;
  const totalEmp=emps.length;
  const perempuan=emps.filter(e=>e.gender==='Perempuan').length;
@@ -1869,8 +1922,7 @@ export default function App(){
       const bpjs=hitungBpjsKaryawan(basicSalary+tunjanganTetap,info);
       const menitTelat=apiRow&&apiRow.telat_menit!=null?Number(apiRow.telat_menit)||0
         :atts.filter(a=>a.empId===e.id&&a.type==='Masuk'&&a.date.startsWith(gajiPeriod))
-          .reduce((t,a)=>{const sh=shifts.find(x=>x.name===e.shift);const m=telatDariAwalShift(sh,a.time);
-            return t+(m>(sh?.grace||0)?m:0)},0);
+          .reduce((t,a)=>t+menitPotonganTelat(shifts.find(x=>x.name===e.shift),a.time,toleransiTelatMenit(settings)),0);
       const potonganTelat=menitTelat*(Number(settings.potonganTelatPerMenit)||0);
       const deductions=[potonganTelat,0,bpjs.jp,bpjs.kes,bpjs.jht,Number(info.potonganPph)||(apiRow?Number(apiRow.pajak)||0:0)];
       const row:BarisGaji={employeeId:e.nik,name:e.name,position:e.position||e.level,
@@ -2134,7 +2186,7 @@ export default function App(){
   <aside className={'sidebar '+(drawer?'open':'')}>
     {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}</button>)}
     {!isKaryawan&&<>
-    <button className={['employees','addEmployee','transfer','resignation','prorate','ptkp'].includes(view)?'active':''} onClick={()=>setFlyOpen(flyOpen==='karyawan'?'':'karyawan')} aria-expanded={flyOpen==='karyawan'} aria-haspopup="menu"><span><Icon n="users" size={19}/></span>Karyawan<i><Icon n={flyOpen==='karyawan'?'chevD':'chevR'} size={15}/></i></button>
+    <button className={['employees','onboarding','offboarding','addEmployee','transfer','resignation','prorate','ptkp'].includes(view)?'active':''} onClick={()=>setFlyOpen(flyOpen==='karyawan'?'':'karyawan')} aria-expanded={flyOpen==='karyawan'} aria-haspopup="menu"><span><Icon n="users" size={19}/></span>Karyawan<i><Icon n={flyOpen==='karyawan'?'chevD':'chevR'} size={15}/></i></button>
     <button className={['timeoff','attendance','overtime','calendar','shift','recap','liveness','approval'].includes(view)?'active':''} onClick={()=>setFlyOpen(flyOpen==='waktu'?'':'waktu')} aria-expanded={flyOpen==='waktu'} aria-haspopup="menu"><span><Icon n="clock" size={19}/></span>Waktu<i><Icon n={flyOpen==='waktu'?'chevD':'chevR'} size={15}/></i></button>
     <button className={view==='payroll'?'active':''} onClick={()=>setFlyOpen(flyOpen==='penggajian'?'':'penggajian')} aria-expanded={flyOpen==='penggajian'} aria-haspopup="menu"><span><Icon n="pay" size={19}/></span>Penggajian<i><Icon n={flyOpen==='penggajian'?'chevD':'chevR'} size={15}/></i></button>
     <button className={view==='company'?'active':''} onClick={()=>go('company')}><span><Icon n="building" size={19}/></span>Perusahaan</button>
@@ -2144,8 +2196,8 @@ export default function App(){
   </aside>
     {flyOpen==='karyawan'&&<div className="menuFlyout" style={{'--flyTop':'158px'} as any} role="menu" aria-label="Menu Karyawan">
       <small>KARYAWAN</small>
-      {([['employees','Daftar karyawan'],['transfer','Pindah karyawan'],['resignation','Pengunduran diri massal'],['prorate','Impor/ekspor prorata'],['ptkp','Penyesuaian status PTKP']] as [View,string][]).map(([v,label])=>
-        <button key={v} role="menuitem" className={view===v?'on':''} onClick={()=>go(v)}>{label}</button>)}
+      {([['employees','Daftar karyawan'],['onboarding','Onboarding'],['offboarding','Offboarding'],['transfer','Pindah karyawan'],['resignation','Pengunduran diri massal'],['prorate','Impor/ekspor prorata'],['ptkp','Penyesuaian status PTKP']] as [View,string][]).map(([v,label])=>
+        <button key={v} role="menuitem" className={view===v?'on':''} onClick={()=>go(v)}>{label}{(v==='onboarding'||v==='offboarding')&&<em className="newTag">Baru</em>}</button>)}
       <small className="addons">TAMBAHAN</small>
       <button role="menuitem" className={view==='addEmployee'?'on':''} onClick={()=>go('addEmployee')}>Tambah karyawan</button>
     </div>}
@@ -2283,10 +2335,10 @@ export default function App(){
         if(ed.clockIn!==undefined)masuk=ed.clockIn?{...(masuk||{id:-e.id,empId:e.id,date:attDate,type:'Masuk' as const,note:'Diedit manual'}),time:ed.clockIn,status:'Tepat waktu'}:undefined;
         if(ed.clockOut!==undefined)pulang=ed.clockOut?{...(pulang||{id:-1000-e.id,empId:e.id,date:attDate,type:'Pulang' as const,note:'Diedit manual'}),time:ed.clockOut,status:'Tepat waktu'}:undefined;
       }
-      const telatManual=!!(masuk&&sh&&(keMenit(masuk.time)??0)>(keMenit(sh.start)??0)+(sh.grace||0));
-      if(masuk)masuk={...masuk,status:telatManual?'Telat':'Tepat waktu'};
+      const telatHitung=!!(masuk&&telatDariAwalShift(sh,masuk.time)>toleransiTelatMenit(settings));
+      if(masuk)masuk={...masuk,status:telatHitung?'Telat':'Tepat waktu'};
       const otMenit=lemburDariClockOut(sh,pulang?.time); // otomatis dari clock out user
-      const kode=ed?.hapus?'-':ed?.timeOff?kodeCuti(ed.timeOff):masuk?(telatManual?'LI':'H')+(pulang?'':'/NCO'):(attDate<today()?'A':attDate===today()?'NCI':'-');
+      const kode=ed?.hapus?'-':ed?.timeOff?kodeCuti(ed.timeOff):masuk?(telatHitung?'LI':'H')+(pulang?'':'/NCO'):(attDate<today()?'A':attDate===today()?'NCI':'-');
       return {e,masuk,pulang,sh,kode,ed,shiftNama,otMenit};
     }).filter(({e})=>(e.name+' '+e.nik+' '+e.dept+' '+e.shift).toLowerCase().includes(attQ.toLowerCase()));
     const hadir=baris.filter(b=>b.masuk).length;
@@ -2377,7 +2429,7 @@ export default function App(){
         <button onClick={()=>{setPayrollTab('laporan');setPayrollReport('absensi');go('payroll')}}>Laporan Absensi Penggajian</button></div>
       </section>}
       {attTab==='potongan'&&<section className="card reveal attCard"><h3>Potongan Keterlambatan</h3>
-        <p className="muted">Status Telat bila lewat toleransi, tetapi <b>menit potongan dihitung dari awal jam masuk shift</b>. Tarif simulasi Rp{(Number(settings.potonganTelatPerMenit)||0).toLocaleString('id-ID')}/menit{isAdmin?' — nominal tidak ditampilkan untuk Admin':''}. Lembur dihitung terpisah sesuai jam clock out user.</p>
+        <p className="muted">Toleransi keterlambatan <b>{toleransiTelatMenit(settings)} menit</b> (Pengaturan → Umum & GPS): masuk dalam toleransi = Tepat waktu tanpa potongan; lewat toleransi = Telat dan <b>menit potongan dihitung dari awal jam masuk shift</b>. Tarif simulasi Rp{(Number(settings.potonganTelatPerMenit)||0).toLocaleString('id-ID')}/menit{isAdmin?' — nominal tidak ditampilkan untuk Admin':''}. Lembur dihitung terpisah sesuai jam clock out user.</p>
         {isSuper&&<form className="row wrap" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);
           const baru={...settings,potonganTelatPerMenit:Math.max(0,Number(f.get('tarifTelat'))||0),tarifLemburPerJam:Math.max(0,Number(f.get('tarifLembur'))||0)};
           if(server){api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)}).then(()=>muatServer(token)).catch(gagal)}else setSettings(baru);
@@ -2389,7 +2441,7 @@ export default function App(){
         <tbody>{baris.filter(b=>b.masuk?.status==='Telat').map(({e,masuk,sh,otMenit})=>{
           const menit=telatDariAwalShift(sh,masuk?.time);
           const potongan=menit*(Number(settings.potonganTelatPerMenit)||0);
-          return <tr key={e.id}><td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td><td>{e.shift}</td><td>{sh?.start} <small className="cellSub">toleransi {sh?.grace||0} mnt</small></td><td>{masuk?.time}</td><td><b>{menit} menit</b></td><td>{isAdmin?<span className="tag">Terkunci Admin</span>:<b>Rp{potongan.toLocaleString('id-ID')}</b>}</td><td>{fmtDurasi(otMenit)}</td></tr>})}
+          return <tr key={e.id}><td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td><td>{e.shift}</td><td>{sh?.start} <small className="cellSub">toleransi {toleransiTelatMenit(settings)} mnt</small></td><td>{masuk?.time}</td><td><b>{menit} menit</b></td><td>{isAdmin?<span className="tag">Terkunci Admin</span>:<b>Rp{potongan.toLocaleString('id-ID')}</b>}</td><td>{fmtDurasi(otMenit)}</td></tr>})}
         {telat===0&&<tr><td colSpan={7}><p className="emptyNote">Tidak ada keterlambatan pada tanggal ini.</p></td></tr>}
         </tbody></table></div>
         {!isAdmin&&telat>0&&<p className="muted">Total potongan telat {attDate}: <b>Rp{baris.filter(b=>b.masuk?.status==='Telat').reduce((t,b)=>t+telatDariAwalShift(b.sh,b.masuk?.time)*(Number(settings.potonganTelatPerMenit)||0),0).toLocaleString('id-ID')}</b> (simulasi, masuk Rincian Gaji).</p>}
@@ -2399,6 +2451,7 @@ export default function App(){
         <div className="kv"><span>Radius GPS</span><b>{settings.radius} meter</b></div>
         <div className="kv"><span>Mode radius</span><b>{settings.radiusStrict===false?'Biasa':'Ketat (jarak + akurasi ≤ radius)'}</b></div>
         <div className="kv"><span>Batas akurasi GPS</span><b>±{settings.gpsAccuracyMax??50} meter</b></div>
+        <div className="kv"><span>Toleransi keterlambatan</span><b>{toleransiTelatMenit(settings)} menit</b></div>
         <div className="kv"><span>Swafoto opsional</span><b>{settings.selfie?'Ya':'Tidak'}</b></div>
         <div className="kv"><span>Wajib GPS</span><b>{settings.gps?'Ya':'Tidak'}</b></div>
         <p className="muted">Hanya <b>Super Admin</b> yang dapat mengubah titik dan radius, melalui menu Pengaturan atau Perusahaan. Admin dan Karyawan hanya melihat (read-only), termasuk di menu Absensi ini.</p>
@@ -2521,13 +2574,16 @@ export default function App(){
   {view==='prorate'&&!isKaryawan&&<ProrataKaryawan emps={emps} go={go} say={say} exportCsv={exportCsv} exportExcel={exportExcel}/>}
   {view==='ptkp'&&!isKaryawan&&<PenyesuaianPtkp emps={emps} go={go} say={say} exportExcel={exportExcel} isSuper={isSuper}/>}
 
+  {(['onboarding','offboarding'] as View[]).includes(view)&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Checklist Onboarding/Offboarding diatur Super Admin/Admin.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>}
+  {view==='onboarding'&&!isKaryawan&&<ChecklistKaryawan kind="onboarding" emps={emps} checks={lifecycleChecks} akunLogin={akunLogin} selectedId={lifecycleEmpId} setSelectedId={setLifecycleEmpId} onSave={simpanChecklist} go={go} goAkun={()=>{setSettingsTab('akun');go('settings')}} server={server} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
+  {view==='offboarding'&&!isKaryawan&&<ChecklistKaryawan kind="offboarding" emps={emps} checks={lifecycleChecks} akunLogin={akunLogin} selectedId={lifecycleEmpId} setSelectedId={setLifecycleEmpId} onSave={simpanChecklist} go={go} goAkun={()=>{setSettingsTab('akun');go('settings')}} server={server} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
   {view==='employees'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Data semua karyawan hanya untuk Super Admin/Admin. Sebagai User (Employee), data dirimu ada di Profil Saya (ESS).</p><button className="primary" onClick={()=>go('profile')}>Ke Profil Saya</button></section>}
-  {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} onResign={(e:Emp)=>setModal({type:'resign',emp:e})} onReactivate={aktifkanKembali} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
+  {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} onResign={(e:Emp)=>setModal({type:'resign',emp:e})} onReactivate={aktifkanKembali} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}} onLifecycle={(kind:JenisChecklist,id:number)=>{setLifecycleEmpId(id);go(kind)}}/>}
   {view==='shift'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Shift Saya</h1><p className="muted">{saya?`Shift ${saya.shift} · ${saya.dept} · ${saya.level}`:'Shift belum terhubung.'} Perubahan jadwal diajukan lewat pengajuan, diatur Admin/Super Admin.</p><button className="primary" onClick={()=>request('Izin')}>Ajukan perubahan</button></section>}
   {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}><Icon n="plus" size={17}/>Tambah shift</button></div>
-    <div className="grid4">{shifts.map(s=><div className="shiftCard" key={s.id}><b>{s.name}</b><span>{s.start} – {s.end}</span><small>Toleransi telat {s.grace} menit</small><button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button></div>)}</div>
+    <div className="grid4">{shifts.map(s=><div className="shiftCard" key={s.id}><b>{s.name}</b><span>{s.start} – {s.end}</span><small>Toleransi telat {toleransiTelatMenit(settings)} menit (Pengaturan Umum & GPS)</small><button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button></div>)}</div>
     <h3>Jadwal hari ini</h3><div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Departemen</th><th>Shift</th></tr></thead><tbody>
-    {emps.slice(0,24).map(e=><tr key={e.id}><td>{e.name}</td><td>{e.dept}</td><td><PilihCustom value={e.shift} onChange={ev=>ubahShiftKaryawan(e,ev.target.value)}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</PilihCustom></td></tr>)}
+    {emps.filter(e=>!sudahResign(e)).slice(0,24).map(e=><tr key={e.id}><td>{e.name}</td><td>{e.dept}</td><td><PilihCustom value={e.shift} onChange={ev=>ubahShiftKaryawan(e,ev.target.value)}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</PilihCustom></td></tr>)}
     </tbody></table></div></section>}
 
   {view==='approval'&&<section className="card reveal"><h1 className="pageTitle">{isKaryawan?'Pengajuan & Persetujuan Saya':'Persetujuan'}</h1>
@@ -3160,7 +3216,7 @@ export default function App(){
 
   {view==='settings'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan{settingsTab==='akun'?' · Akun Login & Aktivasi':settingsTab==='approval'?' · Jalur Approval':settingsTab==='akses'?' · 3 Akses Lockin':' · Umum & GPS'}</h1>
     {!isSuper&&<div className="banner warn">Pengaturan perusahaan & jalur approval hanya diubah Super Admin. {isAdmin?'Admin tetap bisa input karyawan, saldo cuti, absensi, dan jadwal.':''}</div>}
-    {settingsTab==='umum'&&<><form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on',potonganTelatPerMenit:Math.max(0,Number(f.get('potonganTelatPerMenit'))||0),tarifLemburPerJam:Math.max(0,Number(f.get('tarifLemburPerJam'))||0),cutiTahunanPerTahun:Math.max(0,Number(f.get('cutiTahunanPerTahun'))||0)};
+    {settingsTab==='umum'&&<><form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on',toleransiTelatMenit:Math.min(240,Math.max(0,Math.round(Number(f.get('toleransiTelatMenit'))||0))),potonganTelatPerMenit:Math.max(0,Number(f.get('potonganTelatPerMenit'))||0),tarifLemburPerJam:Math.max(0,Number(f.get('tarifLemburPerJam'))||0),cutiTahunanPerTahun:Math.max(0,Number(f.get('cutiTahunanPerTahun'))||0)};
       if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
       else setSettings(baru);
       say('Pengaturan tersimpan.')}}>
@@ -3173,6 +3229,7 @@ export default function App(){
       <label className="check"><input name="radiusStrict" type="checkbox" defaultChecked={settings.radiusStrict!==false}/> Radius ketat: jarak + akurasi GPS harus ≤ radius</label>
       <label className="check"><input name="selfie" type="checkbox" defaultChecked={settings.selfie}/> Tampilkan swafoto opsional</label>
       <label className="check"><input name="gps" type="checkbox" defaultChecked={settings.gps}/> Wajib GPS</label>
+      <label>Toleransi keterlambatan (menit)<input name="toleransiTelatMenit" type="number" min="0" max="240" step="1" defaultValue={settings.toleransiTelatMenit??5} required/><small className="muted">Default 5 menit, berlaku semua shift. Masuk dalam toleransi = Tepat waktu tanpa potongan. Lewat toleransi = Telat, potongan dihitung dari awal jam masuk shift.</small></label>
       <label>Potongan telat (Rp/menit, dari awal shift)<input name="potonganTelatPerMenit" type="number" min="0" defaultValue={settings.potonganTelatPerMenit??1000}/></label>
       <label>Tarif lembur (Rp/jam, dari clock out user)<input name="tarifLemburPerJam" type="number" min="0" defaultValue={settings.tarifLemburPerJam??25000}/></label>
       <label>Kuota cuti tahunan (hari/tahun)<input name="cutiTahunanPerTahun" type="number" min="0" max="365" defaultValue={settings.cutiTahunanPerTahun??12}/></label>
@@ -3294,11 +3351,11 @@ export default function App(){
       <label>Alasan resign<PilihCustom name="alasan" defaultValue="Pengunduran diri"><option>Pengunduran diri</option><option>Habis kontrak</option><option>Pensiun</option><option>Mutasi / pindah perusahaan</option><option>Lainnya</option></PilihCustom></label>
       <div className="row wrap modalActions"><button type="button" onClick={()=>setModal(null)}>Batal</button>
       <button className="primary">Proses resign</button></div></form>}
-    {modal.type==='shift'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);tambahShift({id:Date.now(),name:String(f.get('name')),start:String(f.get('start')),end:String(f.get('end')),grace:Number(f.get('grace'))})}}>
+    {modal.type==='shift'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);tambahShift({id:Date.now(),name:String(f.get('name')),start:String(f.get('start')),end:String(f.get('end')),grace:toleransiTelatMenit(settings)})}}>
       <h2>Tambah shift</h2><label>Nama shift<input name="name" required placeholder="cth. Shift 1"/></label>
       <label>Jam masuk<JamCustom name="start" defaultValue="07:00" required/></label>
       <label>Jam pulang<JamCustom name="end" defaultValue="15:00" required/></label>
-      <label>Toleransi telat (menit)<input name="grace" type="number" min="0" max="180" defaultValue="10" required/></label>
+      <p className="muted">Toleransi keterlambatan mengikuti Pengaturan → Umum & GPS: <b>{toleransiTelatMenit(settings)} menit</b> untuk semua shift.</p>
       <button className="primary big">Simpan shift</button></form>}
 
     {modal.type==='reqDetail'&&(()=>{const r=modal.req;return <div><h2>Detail Pengajuan {r.kind}</h2>
@@ -3415,7 +3472,83 @@ export default function App(){
  </div>;
 }
 
-function Employees({emps,onDelete,onResign,onReactivate,server,query,setQuery,say,setModal,go,isSuper,buatEkspor,imporKaryawan,hitungEkspor,bukaProfil}:any){
+// Onboarding (karyawan aktif) & Offboarding (khusus resign): satu komponen,
+// data langsung dari daftar karyawan yang sama. Checklist + catatan tersimpan
+// per karyawan (mode lokal: browser ini; server/VPS: PostgreSQL via API).
+function ChecklistKaryawan({kind,emps,checks,akunLogin,selectedId,setSelectedId,onSave,go,goAkun,server,bukaProfil}:any){
+ const onboarding=kind==='onboarding';
+ const [q,setQ]=useState(''); const [filter,setFilter]=useState('Semua');
+ const sumber=emps.filter((e:Emp)=>onboarding?!sudahResign(e):sudahResign(e))
+   .sort((a:Emp,b:Emp)=>String(onboarding?b.join:a.resignDate||'').localeCompare(String(onboarding?a.join:b.resignDate||''))||a.name.localeCompare(b.name));
+ const statusDari=(e:Emp)=>progresChecklist(checks,e.id,kind).status;
+ const rows=sumber.filter((e:Emp)=>(filter==='Semua'||statusDari(e)===filter)
+   &&(e.name+e.nik+e.dept+(e.position||'')+(e.email||'')+(e.resignReason||'')).toLowerCase().includes(q.toLowerCase()));
+ const terpilih=sumber.find((e:Emp)=>e.id===selectedId)||rows[0]||sumber[0]||null;
+ const entri=terpilih?checks[kunciChecklist(terpilih.id,kind)]:null;
+ const prog=terpilih?progresChecklist(checks,terpilih.id,kind):null;
+ const akunDari=(e:Emp)=>akunLogin.find((a:any)=>Number(a.employee_id)===e.id);
+ const labelAkun=(e:Emp)=>{const a=akunDari(e);return !a?'Belum ada akun':a.status==='Aktif'?'Akun aktif':'Menunggu aktivasi'};
+ const jumlah=(st:string)=>sumber.filter((e:Emp)=>statusDari(e)===st).length;
+ const fmt=(d?:string)=>d?new Date(d+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):'-';
+ const ubahItem=(key:string,checked:boolean)=>{
+   if(!terpilih)return;
+   onSave(terpilih,kind,{...(entri?.items||{}),[key]:checked},entri?.note||'');};
+ return <div className="lifecycleWrap">
+  <section className="card reveal">
+   <div className="headRow"><div>
+    <h1 className="pageTitle">{onboarding?'Onboarding':'Offboarding'}</h1>
+    <p className="muted">{onboarding
+      ?'Checklist karyawan aktif / baru masuk. Karyawan yang baru ditambahkan otomatis muncul di sini.'
+      :'Checklist khusus karyawan resign. Karyawan yang diproses Resign otomatis muncul di sini; data & riwayatnya tetap tersimpan.'}
+      {server?' Tersimpan di server.':' Mode lokal: tersimpan di browser ini.'}</p>
+   </div><div className="row wrap">
+    {onboarding
+      ?<button className="primary" onClick={()=>go('addEmployee')}><Icon n="plus" size={17}/>Tambah karyawan</button>
+      :<><button onClick={()=>go('employees')}>Data Resign</button>
+        <button className="primary" onClick={()=>go('resignation')}>Pengunduran diri massal</button></>}
+   </div></div>
+   <div className="row wrap empScopeChips" role="group" aria-label="Filter status checklist">
+    {[['Semua',sumber.length],['Belum mulai',jumlah('Belum mulai')],['Berlangsung',jumlah('Berlangsung')],['Selesai',jumlah('Selesai')]].map(([st,n]:any)=>
+     <button key={st} type="button" className={'chipBtn'+(filter===st?' on':'')} aria-pressed={filter===st} onClick={()=>setFilter(st)}>{st} ({n})</button>)}
+    <input placeholder="Cari nama / ID / departemen…" value={q} onChange={e=>setQ(e.target.value)} aria-label="Cari karyawan"/>
+   </div>
+   {sumber.length===0
+    ?<p className="emptyNote">{onboarding?'Belum ada karyawan aktif. Tambah karyawan dulu, lalu checklist Onboarding-nya muncul di sini.':'Belum ada karyawan resign. Proses lewat Karyawan → Aksi → Resign… atau Pengunduran diri massal, lalu checklist Offboarding-nya muncul di sini.'}</p>
+    :<div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>{onboarding?'Tanggal masuk':'Tanggal resign'}</th><th>Akun login</th><th>Progres checklist</th><th>Aksi</th></tr></thead><tbody>
+     {rows.map((e:Emp)=>{const pr=progresChecklist(checks,e.id,kind);return <tr key={e.id} className={terpilih?.id===e.id?'lifecycleRowOn':''}>
+      <td><button type="button" className="empNameBtn" onClick={()=>bukaProfil(e.id)} title={'Lihat profil '+e.name}><span className="avatar sm">{initials(e.name)}</span><span className="empNameText">{e.name}<small className="cellSub">{e.nik} · {e.dept}{e.position?' · '+e.position:''}</small></span></button></td>
+      <td>{fmt(onboarding?e.join:e.resignDate)}{!onboarding&&e.resignReason&&<small className="cellSub">{e.resignReason}</small>}</td>
+      <td><span className={'tag '+(akunDari(e)?.status==='Aktif'?(onboarding?'ok':'warnTag'):'')}>{labelAkun(e)}</span></td>
+      <td><span className="lifecycleBar" aria-label={'Progres '+pr.done+' dari '+pr.total}><i style={{width:pr.pct+'%'}}/></span><small className="cellSub">{pr.done}/{pr.total} · {pr.pct}% · {pr.status}</small></td>
+      <td><button className={terpilih?.id===e.id?'primary small':'small'} onClick={()=>setSelectedId(e.id)}>Checklist</button></td></tr>})}
+     {rows.length===0&&<tr><td colSpan={5}><p className="emptyNote">Tidak ada karyawan pada filter/pencarian ini.</p></td></tr>}
+    </tbody></table></div>}
+  </section>
+  {terpilih&&prog&&<aside className="card reveal lifecycleDetail" aria-label={'Checklist '+terpilih.name}>
+   <div className="headRow"><div><h3>{onboarding?'Onboarding':'Offboarding'} — {terpilih.name}</h3>
+    <p className="muted">{terpilih.nik} · {terpilih.dept} · {terpilih.level} · Shift {terpilih.shift}<br/>
+    {onboarding?('Masuk '+fmt(terpilih.join)+' · Status '+terpilih.status):('Resign '+fmt(terpilih.resignDate)+(terpilih.resignReason?' · '+terpilih.resignReason:''))} · {labelAkun(terpilih)}</p></div>
+    <span className={'tag '+(prog.status==='Selesai'?'ok':prog.status==='Berlangsung'?'warnTag':'')}>{prog.done}/{prog.total} selesai</span></div>
+   <span className="lifecycleBar big" aria-hidden="true"><i style={{width:prog.pct+'%'}}/></span>
+   <div className="lifecycleItems">
+    {CHECKLIST_KARYAWAN[kind as JenisChecklist].map(item=>
+     <label key={item.key} className={'check lifecycleItem'+(entri?.items?.[item.key]?' done':'')}>
+      <input type="checkbox" checked={!!entri?.items?.[item.key]} onChange={e=>ubahItem(item.key,e.target.checked)}/>
+      <span><b>{item.label}</b><small>{item.desc}</small></span></label>)}
+   </div>
+   <label>Catatan<textarea key={terpilih.id+kind} defaultValue={entri?.note||''} placeholder={onboarding?'Catatan onboarding…':'Catatan offboarding…'}
+     onBlur={e=>{if(e.target.value!==(entri?.note||''))onSave(terpilih,kind,entri?.items||{},e.target.value)}}/></label>
+   {entri?.updatedAt&&<p className="muted">Terakhir diubah {new Date(entri.updatedAt).toLocaleString('id-ID')}{entri.updatedBy?' oleh '+entri.updatedBy:''}.</p>}
+   <div className="row wrap">
+    <button onClick={()=>bukaProfil(terpilih.id)}>Lihat profil</button>
+    {onboarding&&akunDari(terpilih)?.status!=='Aktif'&&<button onClick={goAkun}>Akun Login & Aktivasi</button>}
+    {!onboarding&&<button onClick={()=>go('employees')}>Kelola Data Resign</button>}
+   </div>
+  </aside>}
+ </div>;
+}
+
+function Employees({emps,onDelete,onResign,onReactivate,server,query,setQuery,say,setModal,go,isSuper,buatEkspor,imporKaryawan,hitungEkspor,bukaProfil,onLifecycle}:any){
  const [empAksi,setEmpAksi]=useState(0);
  const [dept,setDept]=useState('Semua');
  const [cakupan,setCakupan]=useState('aktif'); // aktif | semua | resign
@@ -3530,6 +3663,9 @@ function Employees({emps,onDelete,onResign,onReactivate,server,query,setQuery,sa
     {empAksi===e.id&&<div className="aksiMenu" role="menu">
       <button onClick={()=>{setEmpAksi(0);bukaProfil(e.id)}}>Lihat profil</button>
       <button onClick={()=>{setEmpAksi(0);setModal({type:'emp',emp:e})}}>Ubah data</button>
+      {!resign(e)
+        ?<button onClick={()=>{setEmpAksi(0);onLifecycle('onboarding',e.id)}}>Checklist Onboarding<small className="cellSub">Karyawan aktif / baru masuk</small></button>
+        :<button onClick={()=>{setEmpAksi(0);onLifecycle('offboarding',e.id)}}>Checklist Offboarding<small className="cellSub">Khusus karyawan resign</small></button>}
       {!resign(e)
         ?<button onClick={()=>{setEmpAksi(0);onResign(e)}}>Resign…<small className="cellSub">Data & riwayat tetap tersimpan</small></button>
         :<button onClick={()=>{setEmpAksi(0);if(confirm('Aktifkan kembali '+e.name+'? Status kembali Tetap dan tanggal resign dikosongkan.'))onReactivate(e)}}>Aktifkan kembali</button>}

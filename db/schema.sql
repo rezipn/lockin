@@ -168,3 +168,18 @@ ALTER TABLE employees ADD COLUMN IF NOT EXISTS resign_reason TEXT;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS policy TEXT;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS end_date DATE;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS days INT NOT NULL DEFAULT 1;
+
+-- Checklist Onboarding (karyawan aktif) & Offboarding (khusus resign),
+-- terhubung ke baris karyawan yang sama. Hapus karyawan (active=false)
+-- menyembunyikan checklist-nya; hapus baris karyawan menghapus checklist.
+CREATE TABLE IF NOT EXISTS employee_checklists (
+  employee_id INT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('onboarding','offboarding')),
+  items JSONB NOT NULL DEFAULT '{}'::jsonb,
+  note TEXT NOT NULL DEFAULT '',
+  updated_by INT REFERENCES users(id),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (employee_id, kind)
+);
+CREATE INDEX IF NOT EXISTS idx_employee_checklists_kind
+  ON employee_checklists(kind, updated_at DESC);

@@ -109,9 +109,10 @@ const demo = {
   attendance: [],
   requests: [],
   approvalRoutes: { ...RUTE_DEFAULT },
-  settings: { company: 'PT Jumpwin Sports Indonesia', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true, quota: 'unlimited' },
+  settings: { company: 'PT Jumpwin Sports Indonesia', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true, quota: 'unlimited', toleransiTelatMenit: 5 },
   accountTokens: [],
   users: [],
+  checklists: {}, // kunci `${employee_id}:${kind}` -> entri checklist
   nextEmployeeCode: 0,
 };
 
@@ -152,7 +153,7 @@ async function simpanNomorIdBerikutnya(client, nomor) {
 const SETTINGS_AWAL = {
   company: 'PT Jumpwin Sports Indonesia', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true,
   industry: 'Manufaktur garmen', company_email: '', company_phone: '',
-  address: '', npwp: '', signature: '', quota: 'unlimited',
+  address: '', npwp: '', signature: '', quota: 'unlimited', toleransiTelatMenit: 5,
 };
 async function ambilSettings() {
   if (!pool) return { ...SETTINGS_AWAL, ...demo.settings };
@@ -696,7 +697,10 @@ app.post('/api/auth/change-password', auth, bungkus(async (req, res) => {
 }));
 
 // ---------- aturan telat / lembur otomatis / BPJS (simulasi) ----------
-// Telat: menit potongan dari AWAL jam masuk shift. Lembur: otomatis dari
+// Toleransi keterlambatan perusahaan (Pengaturan Umum & GPS, default 5
+// menit, semua shift): masuk <= toleransi = Tepat waktu tanpa potongan;
+// lewat toleransi = Telat, menit potongan dari AWAL jam masuk shift.
+// Lembur: otomatis dari
 // clock out user setelah jam pulang shift; Admin tidak input durasi manual.
 const menitJam = (t) => { const [a, b] = String(t || '').split(':').map(Number);
   return Number.isFinite(a) && Number.isFinite(b) ? a * 60 + b : null; };
@@ -705,6 +709,11 @@ const telatDariAwalShift = (shift, clockIn) => {
   if (masuk == null || awal == null) return 0;
   let d = masuk - awal; if (d < -720) d += 1440; if (d > 720) d -= 1440;
   return Math.max(0, d);
+};
+const toleransiTelatMenit = (settings) => {
+  if (settings?.toleransiTelatMenit == null) return 5;
+  const n = Number(settings.toleransiTelatMenit);
+  return Number.isFinite(n) ? Math.min(240, Math.max(0, Math.round(n))) : 5;
 };
 const lemburDariClockOut = (shift, clockOut) => {
   const pulang = menitJam(clockOut), awal = menitJam(shift?.start_time ?? shift?.start),
@@ -955,6 +964,60 @@ app.delete('/api/employees/:id', auth, hanya('super_admin', 'admin'), bungkus(as
   res.json({ ok: true });
 }));
 
+// ---------- checklist Onboarding / Offboarding ----------
+// Onboarding hanya karyawan aktif; Offboarding hanya karyawan resign.
+// Checklist terhubung ke baris karyawan yang sama (bukan daftar terpisah):
+// karyawan baru otomatis tampil di Onboarding, yang diproses Resign otomatis
+// tampil di Offboarding. Hanya Super Admin/Admin.
+const CHECKLIST_ITEMS = {
+  onboarding: ['data', 'akun', 'shift', 'atasan', 'orientasi', 'aset', 'bpjs'],
+  offboarding: ['resign', 'serah', 'aset', 'akun', 'gaji', 'dokumen', 'arsip'],
+};
+const sudahResignServer = (e) => !!e?.resign_date || e?.status === 'Resign';
+app.get('/api/employee-checklists', auth, hanya('super_admin', 'admin'), bungkus(async (_req, res) => {
+  if (!pool) {
+    const aktif = new Set(demo.employees.filter((e) => e.active).map((e) => e.id));
+    return res.json({ checklists: Object.values(demo.checklists).filter((c) => aktif.has(c.employee_id)) });
+  }
+  const { rows } = await pool.query(
+    `SELECT c.employee_id, c.kind, c.items, c.note, c.updated_at, u.name AS updated_by_name
+     FROM employee_checklists c
+     JOIN employees e ON e.id = c.employee_id AND e.active
+     LEFT JOIN users u ON u.id = c.updated_by
+     ORDER BY c.updated_at DESC`);
+  res.json({ checklists: rows });
+}));
+app.put('/api/employee-checklists/:employeeId/:kind', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {
+  const kind = teks(req.params.kind, 20);
+  const kunciItem = CHECKLIST_ITEMS[kind];
+  if (!kunciItem) return res.status(400).json({ error: 'Jenis checklist harus onboarding atau offboarding.' });
+  const emp = await ambilKaryawan(req.params.employeeId);
+  if (!emp) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
+  if (kind === 'onboarding' && sudahResignServer(emp))
+    return res.status(400).json({ error: 'Karyawan sudah resign: gunakan checklist Offboarding.' });
+  if (kind === 'offboarding' && !sudahResignServer(emp))
+    return res.status(400).json({ error: 'Offboarding khusus karyawan resign. Proses Resign dulu dari menu Aksi karyawan.' });
+  const masuk = (req.body?.items && typeof req.body.items === 'object') ? req.body.items : {};
+  const items = {};
+  kunciItem.forEach((k) => { items[k] = masuk[k] === true; });
+  const note = teks(req.body?.note, 500);
+  if (!pool) {
+    const entri = { employee_id: emp.id, kind, items, note,
+      updated_by_name: req.user.name || '', updated_at: new Date().toISOString() };
+    demo.checklists[emp.id + ':' + kind] = entri;
+    return res.json({ checklist: entri });
+  }
+  const { rows } = await pool.query(
+    `INSERT INTO employee_checklists(employee_id, kind, items, note, updated_by, updated_at)
+     VALUES($1,$2,$3::jsonb,$4,$5,now())
+     ON CONFLICT(employee_id, kind) DO UPDATE
+       SET items=EXCLUDED.items, note=EXCLUDED.note,
+           updated_by=EXCLUDED.updated_by, updated_at=now()
+     RETURNING employee_id, kind, items, note, updated_at`,
+    [emp.id, kind, JSON.stringify(items), note, req.user.id || null]);
+  res.json({ checklist: { ...rows[0], updated_by_name: req.user.name || '' } });
+}));
+
 // ---------- shift ----------
 app.get('/api/shifts', auth, bungkus(async (_req, res) => {
   if (!pool) return res.json(demo.shifts);
@@ -1049,7 +1112,7 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
       const keMenit = (s) => Number(String(s).slice(0, 2)) * 60 + Number(String(s).slice(3, 5));
       let selisih = keMenit(jam) - keMenit(shift.start_time);
       if (selisih < -720) selisih += 1440; // shift malam lewat tengah malam
-      if (selisih > Number(shift.grace_minutes ?? 10)) status = 'Telat';
+      if (selisih > toleransiTelatMenit(settings)) status = 'Telat';
     }
   }
 
@@ -1265,6 +1328,7 @@ app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) =>
     tarifLemburPerJam: req.body?.tarifLemburPerJam == null ? (lama.tarifLemburPerJam ?? 25000) : Math.max(0, Number(req.body.tarifLemburPerJam) || 0),
     potonganTelatPerMenit: req.body?.potonganTelatPerMenit == null ? (lama.potonganTelatPerMenit ?? 1000) : Math.max(0, Number(req.body.potonganTelatPerMenit) || 0),
     cutiTahunanPerTahun: req.body?.cutiTahunanPerTahun == null ? (lama.cutiTahunanPerTahun ?? 12) : Math.max(0, Math.min(365, Number(req.body.cutiTahunanPerTahun) || 0)),
+    toleransiTelatMenit: req.body?.toleransiTelatMenit == null ? (lama.toleransiTelatMenit ?? 5) : Number(req.body.toleransiTelatMenit),
   };
   if (typeof req.body?.signature === 'string') {
     const sig = req.body.signature;
@@ -1280,6 +1344,8 @@ app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) =>
   if (!Number.isFinite(s.gpsAccuracyMax) || s.gpsAccuracyMax < 10 || s.gpsAccuracyMax > 200)
     return res.status(400).json({ error: 'Batas akurasi GPS harus 10–200 meter.' });
   s.gpsAccuracyMax = Math.round(s.gpsAccuracyMax);
+  if (!Number.isInteger(s.toleransiTelatMenit) || s.toleransiTelatMenit < 0 || s.toleransiTelatMenit > 240)
+    return res.status(400).json({ error: 'Toleransi keterlambatan harus bilangan bulat 0–240 menit.' });
   if (!pool) demo.settings = s;
   else await pool.query(
     "INSERT INTO settings(key,value) VALUES('office',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=$1::jsonb",
@@ -1340,7 +1406,7 @@ app.get('/api/payroll', auth, bungkus(async (req, res) => {
       .reduce((t, a) => t + lemburDariClockOut(sh, jamDari(a)), 0);
     const telatMenit = mine.filter((a) => a.type === 'Masuk')
       .reduce((t, a) => { const m = telatDariAwalShift(sh, jamDari(a));
-        return t + (m > (sh?.grace_minutes ?? sh?.grace ?? 0) ? m : 0); }, 0);
+        return t + (m > toleransiTelatMenit(st) ? m : 0); }, 0);
     const lembur = Math.round(lemburMenit / 60 * tarifLembur);
     const potonganTelat = telatMenit * tarifTelat;
     const bpjs = hitungBpjsKaryawan(pokok);
@@ -1366,7 +1432,7 @@ app.get('/api/recap', auth, bungkus(async (req, res) => {
       return {
         employee_id: e.id, nik: e.nik, name: e.name, department: e.department,
         hadir: att.filter((a) => a.type === 'Masuk').length,
-        telat: att.filter((a) => a.status === 'Telat').length,
+        telat: att.filter((a) => a.type === 'Masuk' && telatDariAwalShift(demo.shifts.find((x) => x.name === e.shift_name), new Date(a.clock_time).toTimeString().slice(0, 5)) > toleransiTelatMenit(demo.settings)).length,
         izin: req.filter((r) => ['Izin', 'Cuti'].includes(r.kind)).length,
         sakit: req.filter((r) => r.kind === 'Sakit').length,
         alpha: 0,
@@ -1390,6 +1456,23 @@ app.get('/api/recap', auth, bungkus(async (req, res) => {
        FROM employees e
        LEFT JOIN attendance a ON a.employee_id=e.id AND to_char(a.work_date,'YYYY-MM')=$1
        WHERE e.active GROUP BY e.id ORDER BY e.name`, [month])).rows;
+  }
+  if (pool) {
+    // Telat dihitung ulang dari jam masuk + toleransi pengaturan saat ini,
+    // bukan status lama yang tersimpan saat clock in.
+    const st = await ambilSettings();
+    const shifts = (await pool.query('SELECT * FROM shifts')).rows;
+    const emps = (await pool.query('SELECT id, shift_name FROM employees WHERE active')).rows;
+    const atts = (await pool.query(
+      "SELECT employee_id, clock_time FROM attendance WHERE type='Masuk' AND to_char(work_date,'YYYY-MM')=$1", [month])).rows;
+    const shiftDari = new Map(emps.map((e) => [e.id, shifts.find((x) => x.name === e.shift_name)]));
+    const hitung = new Map();
+    atts.forEach((a) => {
+      const jam = new Date(a.clock_time).toTimeString().slice(0, 5);
+      if (telatDariAwalShift(shiftDari.get(a.employee_id), jam) > toleransiTelatMenit(st))
+        hitung.set(a.employee_id, (hitung.get(a.employee_id) || 0) + 1);
+    });
+    rows = rows.map((r) => ({ ...r, telat: hitung.get(r.employee_id) || 0 }));
   }
   if (req.user.role === 'karyawan') rows = rows.filter((r) => r.employee_id === req.user.employee_id);
   res.json(rows.map((r) => ({

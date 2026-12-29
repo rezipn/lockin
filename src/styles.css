@@ -2312,3 +2312,32 @@ td .customField{margin:0;min-width:150px}
 .chipBtn.on{background:#2e6ff2;border-color:#2e6ff2;color:#fff}
 .aksiMenu button small{display:block;font-weight:400;color:#667085}
 .aksiMenu .dangerMenu{color:#b42318}
+
+/* Onboarding (aktif) & Offboarding (resign): daftar + checklist per karyawan */
+.lifecycleWrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,.95fr);gap:18px;align-items:start;width:100%}
+.lifecycleWrap>*{min-width:0}
+.lifecycleDetail{position:sticky;top:84px}
+.lifecycleDetail h3{margin:0 0 6px}
+.lifecycleRowOn td{background:#f4f8ff}
+.lifecycleBar{display:block;width:120px;max-width:100%;height:8px;border-radius:99px;background:#e6ebf2;overflow:hidden}
+.lifecycleBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2e6ff2,#12a150);transition:width .45s ease}
+.lifecycleBar.big{width:100%;height:10px;margin:12px 0 16px}
+.lifecycleItems{display:grid;gap:10px;margin-bottom:16px}
+.lifecycleItem{align-items:flex-start;gap:11px;padding:12px 14px;border:1px solid #e3e8ef;border-radius:12px;background:#fbfcfe;cursor:pointer}
+.lifecycleItem:hover{border-color:#bcd2f5;background:#f4f8ff}
+.lifecycleItem input{flex:0 0 auto;margin-top:1px}
+.lifecycleItem span{display:grid;gap:2px;min-width:0}
+.lifecycleItem b{font-weight:650}
+.lifecycleItem small{color:#667085;line-height:1.45}
+.lifecycleItem.done{background:#effaf2;border-color:#bfe6cc}
+.lifecycleItem.done b{color:#067647}
+.lifecycleDetail textarea{width:100%;min-height:76px;resize:vertical}
+@media(max-width:1100px){.lifecycleWrap{grid-template-columns:minmax(0,1fr)}.lifecycleDetail{position:static}}
+@media(prefers-reduced-motion:reduce){.lifecycleBar i{transition:none}}
+.lifecycleWrap .tableWrap table{min-width:600px}
+.lifecycleWrap .tableWrap th,.lifecycleWrap .tableWrap td{padding:10px 8px}
+.lifecycleWrap .lifecycleBar{width:78px}
+.lifecycleDetail .lifecycleBar.big i{min-width:0}
+.lifecycleWrap .tableWrap table{min-width:540px}
+.lifecycleWrap .empNameText small{white-space:normal}
+.lifecycleWrap .lifecycleDetail .lifecycleBar.big{width:100%}
