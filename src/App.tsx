@@ -666,7 +666,7 @@ export default function App(){
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',seedReq));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [flyOpen,setFlyOpen]=useState(''); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [inboxDummyStatus,setInboxDummyStatus]=useState<any>({}); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
+ const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [inboxDummyStatus,setInboxDummyStatus]=useState<any>({}); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
  const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
@@ -1879,7 +1879,7 @@ export default function App(){
     <button className={view==='payroll'?'active':''} onClick={()=>setFlyOpen(flyOpen==='penggajian'?'':'penggajian')} aria-expanded={flyOpen==='penggajian'} aria-haspopup="menu"><span><Icon n="pay" size={19}/></span>Penggajian<i><Icon n={flyOpen==='penggajian'?'chevD':'chevR'} size={15}/></i></button>
     <button className={view==='company'?'active':''} onClick={()=>go('company')}><span><Icon n="building" size={19}/></span>Perusahaan</button>
     <div className="sideSep"/>
-    <button className={view==='settings'?'active':''} onClick={()=>go('settings')}><span><Icon n="gear" size={19}/></span>Pengaturan</button></>}
+    <button className={view==='settings'?'active':''} onClick={()=>setFlyOpen(flyOpen==='pengaturan'?'':'pengaturan')} aria-expanded={flyOpen==='pengaturan'} aria-haspopup="menu"><span><Icon n="gear" size={19}/></span>Pengaturan<i><Icon n={flyOpen==='pengaturan'?'chevD':'chevR'} size={15}/></i></button></>}
     <div className="sideFoot"><b>{user.role}</b><br/>{isSuper?'Approval default + gaji/pajak':isAdmin?'Input data · tanpa gaji/pajak':'ESS · data sendiri'}{server?' · '+modeLabel:<> · DEMO LOKAL</>}</div>
   </aside>
     {flyOpen==='karyawan'&&<div className="menuFlyout" style={{'--flyTop':'158px'} as any} role="menu" aria-label="Menu Karyawan">
@@ -1903,6 +1903,14 @@ export default function App(){
       <small className="addons">LAPORAN</small>
       {([['absensi','Laporan Absensi'],['lembur','Laporan Lembur'],['gaji','Rincian Gaji']] as [string,string][]).map(([r,label])=>
         <button key={r} role="menuitem" className={view==='payroll'&&payrollTab==='laporan'&&payrollReport===r?'on':''} onClick={()=>{setPayrollReport(r);setPayrollTab('laporan');go('payroll')}}>{label}{r==='gaji'&&<em className="newTag">{isAdmin?'Terkunci':'Baru'}</em>}</button>)}
+    </div>}
+    {flyOpen==='pengaturan'&&<div className="menuFlyout" style={{'--flyTop':'346px'} as any} role="menu" aria-label="Menu Pengaturan">
+      <small>PENGATURAN</small>
+      {([['umum','Umum & GPS'],['akun','Akun Login & Aktivasi'],['approval','Jalur Approval'],['akses','3 Akses Lockin']] as [string,string][]).map(([t,label])=>
+        <button key={t} role="menuitem" className={view==='settings'&&settingsTab===t?'on':''} onClick={()=>{setSettingsTab(t);go('settings')}}>{label}{t==='akun'&&<em className="newTag">Baru</em>}</button>)}
+      <small className="addons">LAINNYA</small>
+      <button role="menuitem" className={view==='account'?'on':''} onClick={()=>go('account')}>Pengaturan Akun Saya</button>
+      <button role="menuitem" className={view==='company'?'on':''} onClick={()=>go('company')}>Info Perusahaan</button>
     </div>}
   {drawer&&<div className="scrim" onClick={()=>{setDrawer(false);setFlyOpen('')}}/>}
 
@@ -2848,9 +2856,9 @@ export default function App(){
     </div>
   </section>}
 
-  {view==='settings'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan</h1>
+  {view==='settings'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan{settingsTab==='akun'?' · Akun Login & Aktivasi':settingsTab==='approval'?' · Jalur Approval':settingsTab==='akses'?' · 3 Akses Lockin':' · Umum & GPS'}</h1>
     {!isSuper&&<div className="banner warn">Pengaturan perusahaan & jalur approval hanya diubah Super Admin. {isAdmin?'Admin tetap bisa input karyawan, saldo cuti, absensi, dan jadwal.':''}</div>}
-    <form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on'};
+    {settingsTab==='umum'&&<><form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on'};
       if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
       else setSettings(baru);
       say('Pengaturan tersimpan.')}}>
@@ -2873,7 +2881,8 @@ export default function App(){
       editable={isSuper} onPick={(la,ln)=>simpanInfoPerusahaan({...settings,lat:la,lng:ln})}/>
     <p className="muted">Lingkaran hijau = radius {settings.radius} m. Mode ketat: jarak + akurasi GPS harus ≤ radius; akurasi wajib ≤ ±{settings.gpsAccuracyMax??50} m dan lokasi tidak boleh basi. Di luar radius tetap tercatat dan masuk persetujuan.</p>
 
-    {bisaInput&&<><h3 className="appsTitle">Akun Login & Undangan Aktivasi</h3>
+    </>}
+    {settingsTab==='akun'&&bisaInput&&<><h3 className="appsTitle">Akun Login & Undangan Aktivasi</h3>
     <p className="muted">Hanya <b>Super Admin</b> dan <b>Admin</b> yang bisa membuat akun. Admin hanya membuat akun Karyawan; akun Admin/Super Admin hanya oleh Super Admin. User menerima tautan email sekali pakai, membuat kata sandi sendiri di HP, lalu langsung masuk.</p>
     {(!server||akunEmailSiap===false)&&<div className="banner warn"><Icon n="warn" size={17}/><span>{server?'SMTP belum dikonfigurasi di VPS, jadi email aktivasi belum benar-benar terkirim. Akun tetap pending; atur SMTP lalu kirim ulang undangan.':'Demo lokal/GitHub Pages belum punya VPS/SMTP, jadi email tidak dikirim. Tautan aktivasi demo ditampilkan di bawah hanya untuk menguji alur.'}</span></div>}
     {akunEmailSiap===true&&<div className="banner info"><Icon n="check" size={17}/><span>SMTP server terkonfigurasi. Undangan aktivasi dikirim ke email user dan berlaku 72 jam.</span></div>}
@@ -2902,7 +2911,7 @@ export default function App(){
         <td>{a.status!=='Aktif'&&(isSuper||a.role==='karyawan')?<button className="small" onClick={()=>kirimUlangUndangan(a)}>Kirim ulang</button>:'-'}</td></tr>)}
     </tbody></table>{akunLogin.length===0&&<p className="emptyNote">Belum ada akun login yang ditampilkan.</p>}</div>
     </>}
-    <h3 className="appsTitle">Jalur Approval Berdasarkan Job Position</h3>
+    {settingsTab==='approval'&&<><h3 className="appsTitle">Jalur Approval Berdasarkan Job Position</h3>
     <p className="muted">Secara default semua request karyawan diteruskan ke <b>Super Admin</b>. Bila jabatan pemohon punya jalur di bawah, request diteruskan ke jabatan tersebut (Super Admin tetap bisa memutuskan).</p>
     <form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah jalur approval.');const f=new FormData(e.currentTarget);const baru:any={};
       JABATAN.forEach(j=>{const v=String(f.get('rute-'+j)||'');if(v)baru[j]=v});
@@ -2918,12 +2927,13 @@ export default function App(){
       </fieldset>
       {isSuper&&<button className="primary">Simpan jalur approval</button>}
     </form>
-    <h3 className="appsTitle">3 Akses Lockin</h3>
+    </>}
+    {settingsTab==='akses'&&<><h3 className="appsTitle">3 Akses Lockin</h3>
     <div className="grid3">
       <div className="stat roleCard"><b>Super Admin</b><span>Wewenang tertinggi. Approval default, gaji & pajak, pengaturan, jalur approval.</span></div>
       <div className="stat roleCard"><b>Admin</b><span>Input karyawan baru, saldo cuti, absensi, jadwal. Tanpa gaji & pajak.</span></div>
       <div className="stat roleCard"><b>User (Employee)</b><span>ESS: absensi, pengajuan, rekap, profil & slip gaji sendiri.</span></div>
-    </div>
+    </div></>}
   </section>}
   </main>
 
