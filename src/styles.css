@@ -2014,27 +2014,27 @@ td .customField{margin:0;min-width:150px}
 @media(max-width:760px){
  .homeShell .topbar{display:none}
  .homeShell .main{padding-top:18px}
- .mobileHome{display:grid;gap:18px;margin-bottom:20px;animation:clockIn .6s var(--easeSoft)}
+ .mobileHome{display:grid;gap:14px;margin-bottom:18px;animation:clockIn .6s var(--easeSoft)}
  .homeShell .main>.banner,.homeShell .heroCard{display:none!important}
- .mobileGreet{display:flex;align-items:center;gap:13px;padding:4px 2px}
- .mobileGreet .avatar{width:48px;height:48px;background:#e4e7ec;color:#667085}
- .mobileGreet div{display:grid;gap:1px}.mobileGreet span{color:#475467}.mobileGreet b{font-size:19px}.mobileGreet small{color:#98a2b3;font-size:11px;letter-spacing:.04em}
+ .mobileGreet{display:flex;align-items:center;gap:10px;padding:2px 2px 0;min-height:42px}
+ .mobileGreet .avatar{width:38px;height:38px;flex:0 0 38px;background:#e4e7ec;color:#667085;font-size:13px}
+ .mobileGreet div{display:grid;gap:0;min-width:0}.mobileGreet span{color:#475467;font-size:13px;line-height:1.25}.mobileGreet b{font-size:15.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mobileGreet small{color:#98a2b3;font-size:10px;line-height:1.3;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .mobileShiftCard{overflow:hidden;border:1px solid #f0b8c1;border-radius:18px;background:#fff1f3;box-shadow:0 14px 34px rgba(200,16,46,.12)}
- .mobileShiftHead{padding:15px 16px;background:#d92d20;color:#fff;text-align:center;font-weight:800;font-size:17px}
- .mobileShiftBody{padding:22px 18px 20px;text-align:center;display:grid;justify-items:center;gap:7px}
- .mobileShiftBody>b{font-size:24px}.mobileShiftBody>span{font-size:20px}
- .mobileClockBtns{width:100%;display:grid;grid-template-columns:1fr 1fr;margin-top:16px;background:#fff;border:1px solid #d0d5dd;border-radius:15px;overflow:hidden}
- .mobileClockBtns button{min-height:64px;border:0;border-radius:0;background:#fff;color:#101828;font-size:19px;font-weight:750;box-shadow:none}
+ .mobileShiftHead{padding:11px 14px;background:#d92d20;color:#fff;text-align:center;font-weight:750;font-size:14px;line-height:1.35}
+ .mobileShiftBody{padding:16px 16px 15px;text-align:center;display:grid;justify-items:center;gap:4px}
+ .mobileShiftBody>b{font-size:19px;line-height:1.25}.mobileShiftBody>span{font-size:16px;line-height:1.35}
+ .mobileClockBtns{width:100%;display:grid;grid-template-columns:1fr 1fr;margin-top:12px;background:#fff;border:1px solid #d0d5dd;border-radius:15px;overflow:hidden}
+ .mobileClockBtns button{min-height:52px;border:0;border-radius:0;background:#fff;color:#101828;font-size:16px;font-weight:750;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:8px}
  .mobileClockBtns button+button{border-left:1px solid #eaecf0}.mobileClockBtns button:first-child .ic{color:#175cd3}.mobileClockBtns button:last-child .ic{color:#d92d20}
- .mobileShiftBody p{margin:12px 0 0;font-size:16px;color:#344054}
- .mobileShortcuts{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border:1px solid #eaecf0;border-radius:18px;overflow:hidden}
- .mobileShortcuts button{min-height:104px;border:0;border-radius:0;background:#fff;color:#101828;display:grid;place-items:center;align-content:center;gap:9px;padding:13px 4px;font-size:13.5px;line-height:1.25;box-shadow:none}
+ .mobileShiftBody p{margin:9px 0 0;font-size:13.5px;line-height:1.4;color:#344054}
+ .mobileShortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:92px;background:#fff;border:1px solid #eaecf0;border-radius:16px;overflow:hidden}
+ .mobileShortcuts button{height:92px;min-height:92px;border:0;border-radius:0;background:#fff;color:#101828;display:grid;justify-items:center;align-content:start;gap:7px;padding:12px 3px 8px;font-size:11.5px;line-height:1.25;letter-spacing:-.01em;box-shadow:none}.mobileShortcuts button>span:last-child{display:block;height:30px;max-width:100%}
  .mobileShortcuts button:nth-child(-n+4){border-bottom:1px solid #eaecf0}
- .mobileShortcutIcon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:#fff;background:#12a5b4}
+ .mobileShortcutIcon{width:40px;height:40px;flex:0 0 40px;border-radius:13px;display:grid;place-items:center;color:#fff;background:#12a5b4}.mobileShortcutIcon .ic{width:22px;height:22px}
  .mobileShortcutIcon.c1{background:#6941c6}.mobileShortcutIcon.c2{background:#f04438}.mobileShortcutIcon.c3{background:#dd2590}
- .mobileAnnounce{background:#fff;border:1px solid #eaecf0;border-radius:18px;padding:20px;text-align:center;display:grid;justify-items:center;gap:8px}
- .mobileAnnounce>div{width:100%;display:flex;align-items:center;justify-content:space-between}.mobileAnnounce h2{margin:0;font-size:25px}
- .mobileAnnounceIcon{margin-top:18px;color:#175cd3}.mobileAnnounce>b{font-size:21px}.mobileAnnounce p{margin:0;color:#475467;font-size:16px}
+ .mobileAnnounce{background:#fff;border:1px solid #eaecf0;border-radius:16px;padding:16px;text-align:center;display:grid;justify-items:center;gap:6px}
+ .mobileAnnounce>div{width:100%;display:flex;align-items:center;justify-content:space-between}.mobileAnnounce h2{margin:0;font-size:19px}.mobileAnnounce .link{font-size:13px}
+ .mobileAnnounceIcon{margin-top:12px;color:#175cd3}.mobileAnnounceIcon .ic{width:34px;height:34px}.mobileAnnounce>b{font-size:16px}.mobileAnnounce p{margin:0;color:#475467;font-size:13.5px;line-height:1.45}
  .clockHead{min-height:72px;padding:10px 12px}.clockHead h1{font-size:24px}
  .clockShiftChip{margin-top:14px}.clockMap .petaLeaflet{height:390px!important}
  .clockSheet{padding:20px 18px 30px}

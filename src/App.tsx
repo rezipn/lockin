@@ -1653,7 +1653,7 @@ export default function App(){
        ['pay','Slip Gaji',()=>go('payroll')],
        ['calendar','Kalender',()=>go('calendar')],
        ['apps','Semua Aplikasi',()=>setDrawer(true)],
-     ].map(([ic,label,aksi]:any,i)=><button key={label} onClick={aksi}><span className={'mobileShortcutIcon c'+(i%4)}><Icon n={ic} size={25}/></span>{label}</button>)}
+     ].map(([ic,label,aksi]:any,i)=><button key={label} onClick={aksi}><span className={'mobileShortcutIcon c'+(i%4)}><Icon n={ic} size={25}/></span><span>{label}</span></button>)}
    </div>
    <div className="mobileAnnounce">
      <div><h2>Pengumuman</h2><button className="link" onClick={()=>go('inbox')}>Lihat semua</button></div>
