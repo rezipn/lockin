@@ -695,6 +695,35 @@ app.post('/api/auth/change-password', auth, bungkus(async (req, res) => {
   res.json({ ok: true, password_changed_at: upd.rows[0].password_changed_at });
 }));
 
+// ---------- aturan telat / lembur otomatis / BPJS (simulasi) ----------
+// Telat: menit potongan dari AWAL jam masuk shift. Lembur: otomatis dari
+// clock out user setelah jam pulang shift; Admin tidak input durasi manual.
+const menitJam = (t) => { const [a, b] = String(t || '').split(':').map(Number);
+  return Number.isFinite(a) && Number.isFinite(b) ? a * 60 + b : null; };
+const telatDariAwalShift = (shift, clockIn) => {
+  const masuk = menitJam(clockIn), awal = menitJam(shift?.start_time ?? shift?.start);
+  if (masuk == null || awal == null) return 0;
+  let d = masuk - awal; if (d < -720) d += 1440; if (d > 720) d -= 1440;
+  return Math.max(0, d);
+};
+const lemburDariClockOut = (shift, clockOut) => {
+  const pulang = menitJam(clockOut), awal = menitJam(shift?.start_time ?? shift?.start),
+    akhir = menitJam(shift?.end_time ?? shift?.end);
+  if (pulang == null || awal == null || akhir == null) return 0;
+  const akhirAbs = akhir <= awal ? akhir + 1440 : akhir;
+  let pulangAbs = pulang; if (pulangAbs < awal) pulangAbs += 1440;
+  const m = pulangAbs - akhirAbs;
+  return m > 0 && m <= 720 ? m : 0;
+};
+// Iuran karyawan simulasi: Kesehatan 1% plafon Rp12 jt, JHT 2%, JP 1% plafon Rp10.547.400.
+const hitungBpjsKaryawan = (upah) => {
+  const dasar = Math.max(0, Number(upah) || 0);
+  const kes = Math.round(Math.min(dasar, 12000000) * 0.01);
+  const jht = Math.round(dasar * 0.02);
+  const jp = Math.round(Math.min(dasar, 10547400) * 0.01);
+  return { bpjs_kes: kes, jht, jaminan_pensiun: jp, bpjs_total: kes + jht + jp };
+};
+
 // ---------- karyawan ----------
 // Ekspor/impor Excel 54 kolom: kolom tambahan disimpan apa adanya.
 // Kolom sensitif (NPWP/NIK KTP/bank/BPJS/pajak) hanya Super Admin:
@@ -702,7 +731,7 @@ app.post('/api/auth/change-password', auth, bungkus(async (req, res) => {
 const KOLOM_SENSITIF = ['nik_ktp','npwp','ptkp','tax_status','tax_config','bank_name',
   'bank_account','bank_holder','bpjs_tk','bpjs_kes','passport','passport_exp'];
 const KOLOM_EMP = ['nik','name','department','level','status','gender','shift_name','join_date',
-  'leave_balance','position','level_raw','status_raw','resign_date','end_date','sign_date',
+  'leave_balance','position','level_raw','status_raw','resign_date','resign_reason','end_date','sign_date',
   'email','phone','phone_alt','birth_place','birth_date','marital','religion','blood',
   'address_ktp','address_domisili','barcode','branch','approval_line','manager','grade','kelas','source_employee_id',
   ...KOLOM_SENSITIF];
@@ -734,7 +763,7 @@ function validasiKaryawan(body) {
     join_date: tgl(body?.join_date ?? body?.join),
     leave_balance: body?.leave_balance == null || body?.leave_balance === '' ? 12 : Number(body.leave_balance),
     position: teks(body?.position, 80), level_raw: teks(body?.level_raw, 40),
-    status_raw: teks(body?.status_raw, 40), resign_date: tgl(body?.resign_date),
+    status_raw: teks(body?.status_raw, 40), resign_date: tgl(body?.resign_date), resign_reason: teks(body?.resign_reason, 80),
     end_date: tgl(body?.end_date), sign_date: tgl(body?.sign_date),
     email: teks(body?.email, 120), phone: teks(body?.phone, 30), phone_alt: teks(body?.phone_alt, 30),
     birth_place: teks(body?.birth_place, 60), birth_date: tgl(body?.birth_date),
@@ -1148,16 +1177,24 @@ app.post('/api/requests', auth, bungkus(async (req, res) => {
   const pemohon = employeeId ? await ambilKaryawan(employeeId) : null;
   if (!pemohon) return res.status(400).json({ error: 'Pilih karyawan yang mengajukan.' });
   employeeId = Number(employeeId);
+  const policy = teks(req.body?.policy, 80) || (kind === 'Cuti' ? 'Cuti Tahunan' : '');
+  const endDate = /^\d{4}-\d{2}-\d{2}$/.test(teks(req.body?.end_date, 10)) ? teks(req.body?.end_date, 10) : date;
+  const days = Math.max(1, Math.min(365, Number(req.body?.days) ||
+    Math.round((new Date(endDate) - new Date(date)) / 86400000) + 1));
+  if (kind === 'Lembur' && (req.user.role === 'admin' || employeeId !== Number(req.user.employee_id)))
+    return res.status(403).json({ error: 'Lembur tidak diinput Admin/orang lain. Durasi lembur otomatis dari clock out user sendiri setelah jam pulang shift.' });
+  if (policy === 'Cuti Tahunan' && days > (pemohon.leave_balance ?? 12))
+    return res.status(400).json({ error: `Saldo cuti tahunan tinggal ${pemohon.leave_balance ?? 12} hari, pengajuan ${days} hari melebihi saldo.` });
   // Default ke Super Admin, kecuali jalur approval berdasarkan job position pemohon.
   const rute = ruteUntuk(pemohon.level, await ambilRute());
   if (!pool) {
-    const r = { id: ++demo.seq, employee_id: employeeId, kind, request_date: date, reason, status: 'Menunggu', ...rute, created_at: new Date().toISOString() };
+    const r = { id: ++demo.seq, employee_id: employeeId, kind, request_date: date, end_date: endDate, days, policy, reason, status: 'Menunggu', ...rute, created_at: new Date().toISOString() };
     demo.requests.unshift(r);
     return res.status(201).json(r);
   }
   const { rows } = await pool.query(
-    "INSERT INTO requests(employee_id,kind,request_date,reason,status,approver_type,approver_position) VALUES($1,$2,$3,$4,'Menunggu',$5,$6) RETURNING *",
-    [employeeId, kind, date, reason, rute.approver_type, rute.approver_position]);
+    "INSERT INTO requests(employee_id,kind,request_date,end_date,days,policy,reason,status,approver_type,approver_position) VALUES($1,$2,$3,$4,$5,$6,$7,'Menunggu',$8,$9) RETURNING *",
+    [employeeId, kind, date, endDate, days, policy, reason, rute.approver_type, rute.approver_position]);
   res.status(201).json(rows[0]);
 }));
 
@@ -1173,11 +1210,36 @@ app.post('/api/requests/:id/decide', auth, bungkus(async (req, res) => {
     return res.status(403).json({ error: r.approver_type === 'job_position'
       ? `Pengajuan ini diteruskan ke jabatan ${r.approver_position} (atau Super Admin). Akun Anda tidak bisa memutuskannya.`
       : 'Pengajuan ini diteruskan ke Super Admin. Akun Anda tidak bisa memutuskannya.' });
-  if (!pool) { r.status = decision; return res.json(r); }
-  const { rows } = await pool.query(
-    'UPDATE requests SET status=$1, decided_by=$2, decided_at=now() WHERE id=$3 RETURNING *',
-    [decision, req.user.id || null, req.params.id]);
-  res.json(rows[0]);
+  const kebijakan = r.policy || (r.kind === 'Cuti' ? 'Cuti Tahunan' : '');
+  const hari = Number(r.days) || 1;
+  const potongSaldo = decision === 'Disetujui' && kebijakan === 'Cuti Tahunan' && r.status !== 'Disetujui';
+  if (potongSaldo) {
+    const pemohon = await ambilKaryawan(r.employee_id);
+    if (pemohon && hari > (pemohon.leave_balance ?? 12))
+      return res.status(400).json({ error: `Saldo cuti tahunan tinggal ${pemohon.leave_balance ?? 12} hari, tidak cukup untuk ${hari} hari.` });
+  }
+  if (!pool) {
+    r.status = decision;
+    if (potongSaldo) {
+      const emp = demo.employees.find((e) => e.id === r.employee_id);
+      if (emp) emp.leave_balance = Math.max(0, (emp.leave_balance ?? 12) - hari);
+    }
+    return res.json(r);
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'UPDATE requests SET status=$1, decided_by=$2, decided_at=now() WHERE id=$3 RETURNING *',
+      [decision, req.user.id || null, req.params.id]);
+    if (potongSaldo)
+      await client.query(
+        'UPDATE employees SET leave_balance=GREATEST(0,leave_balance-$1) WHERE id=$2',
+        [hari, r.employee_id]);
+    await client.query('COMMIT');
+    res.json(rows[0]);
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; }
+  finally { client.release(); }
 }));
 
 // ---------- pengaturan ----------
@@ -1200,6 +1262,9 @@ app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) =>
     address: teks(req.body?.address, 300) || lama.address,
     npwp: teks(req.body?.npwp, 40) || lama.npwp,
     quota: 'unlimited',
+    tarifLemburPerJam: req.body?.tarifLemburPerJam == null ? (lama.tarifLemburPerJam ?? 25000) : Math.max(0, Number(req.body.tarifLemburPerJam) || 0),
+    potonganTelatPerMenit: req.body?.potonganTelatPerMenit == null ? (lama.potonganTelatPerMenit ?? 1000) : Math.max(0, Number(req.body.potonganTelatPerMenit) || 0),
+    cutiTahunanPerTahun: req.body?.cutiTahunanPerTahun == null ? (lama.cutiTahunanPerTahun ?? 12) : Math.max(0, Math.min(365, Number(req.body.cutiTahunanPerTahun) || 0)),
   };
   if (typeof req.body?.signature === 'string') {
     const sig = req.body.signature;
@@ -1253,12 +1318,38 @@ app.get('/api/payroll', auth, bungkus(async (req, res) => {
   if (!pool) emps = demo.employees.filter((e) => e.active);
   else emps = (await pool.query('SELECT * FROM employees WHERE active ORDER BY name')).rows;
   if (req.user.role === 'karyawan') emps = emps.filter((e) => e.id === req.user.employee_id);
-  const rows = emps.map((e, i) => {
-    const pokok = 4500000, lembur = (i % 4) * 2 * 25000, potongan = (i % 11 === 0 ? 150000 : 0);
+  const st = await ambilSettings();
+  const tarifLembur = Number(st.tarifLemburPerJam) || 25000;
+  const tarifTelat = Number(st.potonganTelatPerMenit) || 0;
+  const month = hariIni().slice(0, 7);
+  let shifts, atts;
+  if (!pool) { shifts = demo.shifts; atts = demo.attendance; }
+  else {
+    shifts = (await pool.query('SELECT * FROM shifts')).rows;
+    atts = (await pool.query(
+      "SELECT * FROM attendance WHERE to_char(work_date,'YYYY-MM')=$1", [month])).rows;
+  }
+  const jamDari = (a) => a.clock_time
+    ? new Date(a.clock_time).toTimeString().slice(0, 5) : (a.time || '');
+  const rows = emps.map((e) => {
+    const pokok = 4500000; // simulasi dummy sampai komponen gaji per karyawan di database
+    const sh = shifts.find((x) => x.name === e.shift_name) || shifts[0];
+    const mine = atts.filter((a) => a.employee_id === e.id &&
+      String(a.work_date).startsWith(month));
+    const lemburMenit = mine.filter((a) => a.type === 'Pulang')
+      .reduce((t, a) => t + lemburDariClockOut(sh, jamDari(a)), 0);
+    const telatMenit = mine.filter((a) => a.type === 'Masuk')
+      .reduce((t, a) => { const m = telatDariAwalShift(sh, jamDari(a));
+        return t + (m > (sh?.grace_minutes ?? sh?.grace ?? 0) ? m : 0); }, 0);
+    const lembur = Math.round(lemburMenit / 60 * tarifLembur);
+    const potonganTelat = telatMenit * tarifTelat;
+    const bpjs = hitungBpjsKaryawan(pokok);
+    const potongan = potonganTelat + bpjs.bpjs_total;
     const bruto = pokok + lembur - potongan;
-    const pajak = Math.round(bruto * 0.05); // PPh 21 simulasi dummy, bukan hitungan resmi
+    const pajak = Math.round(Math.max(0, bruto) * 0.05); // PPh 21 simulasi dummy
     return { employee_id: e.id, nik: e.nik, name: e.name, department: e.department,
-      gaji_pokok: pokok, lembur, potongan, pajak, gaji_bersih: bruto - pajak };
+      gaji_pokok: pokok, lembur, lembur_menit: lemburMenit, telat_menit: telatMenit,
+      potongan_telat: potonganTelat, ...bpjs, potongan, pajak, gaji_bersih: bruto - pajak };
   });
   res.json({ simulasi: true, rows });
 }));
@@ -1278,7 +1369,10 @@ app.get('/api/recap', auth, bungkus(async (req, res) => {
         telat: att.filter((a) => a.status === 'Telat').length,
         izin: req.filter((r) => ['Izin', 'Cuti'].includes(r.kind)).length,
         sakit: req.filter((r) => r.kind === 'Sakit').length,
-        alpha: 0, lembur: req.filter((r) => r.kind === 'Lembur').length,
+        alpha: 0,
+        lembur: Math.round(att.filter((a) => a.type === 'Pulang').reduce((t, a) =>
+          t + lemburDariClockOut(demo.shifts.find((x) => x.name === e.shift_name),
+            new Date(a.clock_time).toTimeString().slice(0, 5)), 0) / 60 * 10) / 10,
       };
     });
   } else {

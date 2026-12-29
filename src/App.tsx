@@ -60,7 +60,7 @@ const fieldSudahBenar=(el:FieldValidasi)=>{
 type View = 'home'|'profile'|'employees'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'payroll'|'company'|'settings'|'inbox'|'account';
 type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number; email?:string; phone?:string; birthPlace?:string; birthDate?:string; marital?:string; religion?:string; blood?:string; address?:string;
   // hasil impor/ekspor Excel 54 kolom (opsional; sensitif hanya Super Admin)
-  position?:string; levelRaw?:string; statusRaw?:string; resignDate?:string; endDate?:string; signDate?:string;
+  position?:string; levelRaw?:string; statusRaw?:string; resignDate?:string; resignReason?:string; endDate?:string; signDate?:string;
   phoneAlt?:string; addressKtp?:string; addressDomisili?:string; barcode?:string; branch?:string;
   approvalLine?:string; manager?:string; grade?:string; kelas?:string; photo?:string;
   nikKtp?:string; npwp?:string; ptkp?:string; taxStatus?:string; taxConfig?:string;
@@ -86,7 +86,7 @@ async function api(path:string,token:string,opts:any={}){
   return j;
 }
 const mapEmp=(e:any):Emp=>({id:e.id,nik:e.nik,name:e.name,dept:e.department,level:e.level,status:e.status,gender:e.gender||'',shift:e.shift_name||'Pagi',join:String(e.join_date||'').slice(0,10),leaveBalance:e.leave_balance??12,
-  position:e.position||'',levelRaw:e.level_raw||'',statusRaw:e.status_raw||'',resignDate:String(e.resign_date||'').slice(0,10),endDate:String(e.end_date||'').slice(0,10),signDate:String(e.sign_date||'').slice(0,10),
+  position:e.position||'',levelRaw:e.level_raw||'',statusRaw:e.status_raw||'',resignDate:String(e.resign_date||'').slice(0,10),resignReason:e.resign_reason||'',endDate:String(e.end_date||'').slice(0,10),signDate:String(e.sign_date||'').slice(0,10),
   email:e.email||'',phone:e.phone||'',phoneAlt:e.phone_alt||'',birthPlace:e.birth_place||'',birthDate:String(e.birth_date||'').slice(0,10),
   marital:e.marital||'',religion:e.religion||'',blood:e.blood||'',addressKtp:e.address_ktp||'',addressDomisili:e.address_domisili||'',
   barcode:e.barcode||'',branch:e.branch||'',approvalLine:e.approval_line||'',manager:e.manager||'',grade:e.grade||'',kelas:e.kelas||'',
@@ -95,7 +95,39 @@ const mapEmp=(e:any):Emp=>({id:e.id,nik:e.nik,name:e.name,dept:e.department,leve
   passport:e.passport||'',passportExp:String(e.passport_exp||'').slice(0,10),sourceId:e.source_employee_id||''});
 const mapShift=(x:any):Shift=>({id:x.id,name:x.name,start:String(x.start_time).slice(0,5),end:String(x.end_time).slice(0,5),grace:x.grace_minutes});
 const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Date(a.clock_time).toTimeString().slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,acc:a.accuracy_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||''});
-const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null});
+const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),endDate:r.end_date?String(r.end_date).slice(0,10):undefined,days:r.days?Number(r.days):undefined,policy:r.policy||undefined,reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null});
+// ---------- aturan telat, lembur otomatis, BPJS (simulasi payroll) ----------
+// Telat: status Telat bila lewat toleransi, tetapi menit potongan dihitung
+// dari AWAL jam masuk shift (bukan dari akhir toleransi).
+// Lembur: otomatis dari clock out user sendiri setelah jam pulang shift.
+// Admin/Super Admin tidak menginput durasi lembur manual.
+const menitDariJam=(t?:string)=>{if(!t)return null;const[a,b]=String(t).split(':').map(Number);return isFinite(a)&&isFinite(b)?a*60+b:null};
+const telatDariAwalShift=(sh:any,clockIn?:string)=>{
+  const masuk=menitDariJam(clockIn),awal=menitDariJam(sh?.start);
+  if(masuk==null||awal==null)return 0;
+  let selisih=masuk-awal; if(selisih<-720)selisih+=1440; if(selisih>720)selisih-=1440;
+  return Math.max(0,selisih);
+};
+const lemburDariClockOut=(sh:any,clockOut?:string)=>{
+  const pulang=menitDariJam(clockOut),awal=menitDariJam(sh?.start),akhir=menitDariJam(sh?.end);
+  if(pulang==null||awal==null||akhir==null)return 0;
+  const akhirAbs=akhir<=awal?akhir+1440:akhir; // shift malam lewat tengah malam
+  let pulangAbs=pulang; if(pulangAbs<awal)pulangAbs+=1440;
+  const menit=pulangAbs-akhirAbs;
+  return menit>0&&menit<=720?menit:0; // batas wajar 12 jam, di atas itu cek koreksi absensi
+};
+const formatDurasiMenit=(m:number)=>m>0?Math.floor(m/60)+'j '+String(m%60).padStart(2,'0')+'m':'-';
+// Iuran karyawan (simulasi, bukan hitungan resmi): BPJS Kesehatan 1% (plafon
+// upah Rp12 jt), JHT 2%, Jaminan Pensiun 1% (plafon Rp10.547.400).
+// Komponen yang ditanggung perusahaan tidak memotong gaji karyawan.
+const hitungBpjsKaryawan=(upah:number,opsi:any={})=>{
+  const dasar=Math.max(0,Number(upah)||0);
+  const kes=opsi.biayaBpjsKes==='Ditanggung perusahaan'?0:Math.round(Math.min(dasar,12000000)*0.01);
+  const jht=opsi.biayaJht==='Ditanggung perusahaan'?0:Math.round(dasar*0.02);
+  const jp=opsi.biayaPensiun==='Ditanggung perusahaan'?0:Math.round(Math.min(dasar,10547400)*0.01);
+  return {kes,jht,jp,total:kes+jht+jp};
+};
+const sudahResign=(e:Emp)=>!!e.resignDate||e.status==='Resign';
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
 const SHIFT_AWAL:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
@@ -651,11 +683,9 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
       if(!d.reason.trim())return gagal(form,'reason','Alasan ganti shift wajib diisi.');
       payload={...base,kind:'Ganti Shift',detail:{shiftBaru:d.shift,shiftLama:ownEmp?.shift}};
     }else if(kind==='Lembur'){
-      if(!keMenit(d.otBefore)&&!keMenit(d.otAfter))return gagal(form,'otAfter','Isi durasi lembur sebelum atau setelah shift.');
-      if(keMenit(d.otBeforeBreak)>keMenit(d.otBefore))return gagal(form,'otBeforeBreak','Istirahat tidak boleh lebih lama dari durasi lembur sebelum shift.');
-      if(keMenit(d.otAfterBreak)>keMenit(d.otAfter))return gagal(form,'otAfterBreak','Istirahat tidak boleh lebih lama dari durasi lembur setelah shift.');
+      // Durasi TIDAK diinput: otomatis dari clock out user setelah jam pulang.
       if(!d.reason.trim())return gagal(form,'reason','Alasan lembur wajib diisi.');
-      payload={...base,kind:'Lembur',detail:{shift:d.shift,otBefore:d.otBefore,otBeforeBreak:d.otBeforeBreak,otAfter:d.otAfter,otAfterBreak:d.otAfterBreak,compensation:d.compensation,files:files.map((f:any)=>f.name)}};
+      payload={...base,kind:'Lembur',detail:{shift:d.shift,compensation:d.compensation,otomatisDariClockOut:true,files:files.map((f:any)=>f.name)}};
     }else if(kind==='Perubahan data'){
       if(!d.newValue.trim())return gagal(form,'newValue','Data baru wajib diisi.');
       if(!d.reason.trim())return gagal(form,'reason','Alasan perubahan data wajib diisi.');
@@ -706,6 +736,7 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
         <div className="reqIconLine top"><Icon n="form" size={24}/>{alasan('Alasan')}</div>
         <div className="reqIconLine"><Icon n="user" size={24}/><label className="reqLine"><span>Delegasi ke (opsional)</span><PilihCustom name="delegate" value={d.delegate} onChange={(e:any)=>set('delegate',e.target.value)}><option value="">Pilih rekan kerja</option>{emps.filter((e:any)=>e.id!==ownEmp?.id).map((e:any)=><option key={e.id} value={e.name}>{e.name} — {e.dept}</option>)}</PilihCustom><small>Delegasikan persetujuan kepada rekan kerja Anda</small></label></div>
         <div className="reqIconLine top"><Icon n="report" size={24}/><LampiranMobile files={files} setFiles={setFiles} max={5} say={say}/></div>
+        {d.policy==='Cuti Tahunan'&&<p className="muted">Saldo cuti tahunanmu: <b>{ownEmp?.leaveBalance??0} hari</b>. Saldo berkurang otomatis setelah pengajuan disetujui.</p>}
         <button className="reqSubmit cutiSubmit">Kirim pengajuan</button>
       </section>}
       {kind==='Absensi'&&<section className="reqCard">
@@ -722,17 +753,10 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
         {tombol('Kirim')}
       </section>}
       {kind==='Lembur'&&<>
-        <section className="reqCard"><h2>Jadwal lembur</h2>
+        <section className="reqCard"><h2>Izin lembur</h2>
+          <p className="muted">Durasi lembur <b>tidak diinput manual</b>. Setelah kamu clock out melewati jam pulang shift, durasinya terhitung otomatis sesuai jam clock out kamu. Admin juga tidak bisa menginput durasi lemburmu.</p>
           <label className="reqLine"><span>Tanggal lembur<em>*</em></span><TanggalCustom name="date" value={d.date} onChange={(e:any)=>set('date',e.target.value)} required/></label>
           <label className="reqLine"><span>Shift</span><PilihCustom name="shift" value={d.shift} onChange={(e:any)=>set('shift',e.target.value)}>{shifts.map((x:any)=><option key={x.id} value={x.name}>{x.name} ({x.start} – {x.end})</option>)}</PilihCustom></label>
-          <h3>Lembur sebelum shift</h3><div className="reqOtBox">
-            <label className="reqLine"><span>Durasi lembur</span><JamCustom name="otBefore" value={d.otBefore} onChange={(e:any)=>set('otBefore',e.target.value)}/></label>
-            <label className="reqLine"><span>Durasi istirahat lembur</span><JamCustom name="otBeforeBreak" value={d.otBeforeBreak} onChange={(e:any)=>set('otBeforeBreak',e.target.value)}/><small>Opsional</small></label>
-          </div>
-          <h3>Lembur setelah shift</h3><div className="reqOtBox">
-            <label className="reqLine"><span>Durasi lembur</span><JamCustom name="otAfter" value={d.otAfter} onChange={(e:any)=>set('otAfter',e.target.value)}/></label>
-            <label className="reqLine"><span>Durasi istirahat lembur</span><JamCustom name="otAfterBreak" value={d.otAfterBreak} onChange={(e:any)=>set('otAfterBreak',e.target.value)}/><small>Opsional</small></label>
-          </div>
         </section>
         <section className="reqCard"><h2>Informasi tambahan</h2>
           <label className="reqLine"><span>Kompensasi</span><PilihCustom name="compensation" value={d.compensation} onChange={(e:any)=>set('compensation',e.target.value)}><option>Uang lembur</option><option>Cuti pengganti</option></PilihCustom></label>
@@ -769,8 +793,8 @@ function EditAbsensiForm({modal,shifts,onSave,onClose,say}:any){
     const baru={...d,hapus:false};
     if(!baru.timeOff&&!baru.clockIn&&!baru.clockOut){tandaiSalahForm(ev.currentTarget,'clockIn','Isi Clock In, atau pilih kebijakan cuti/izin.');return say('Isi Clock In atau pilih cuti/izin dulu.');}
     if(baru.clockIn&&baru.clockOut&&!baru.kemarin&&keM(baru.clockOut)<=keM(baru.clockIn)){tandaiSalahForm(ev.currentTarget,'clockOut','Clock Out harus setelah Clock In (atau centang clock in kemarin / shift malam).');return say('Clock Out harus setelah Clock In.');}
-    if(keM(baru.otBeforeBreak)>keM(baru.otBefore)){tandaiSalahForm(ev.currentTarget,'otBeforeBreak','Istirahat lembur tidak boleh lebih lama dari durasi lemburnya.');return say('Istirahat lembur sebelum shift melebihi durasi lembur.');}
-    if(keM(baru.otAfterBreak)>keM(baru.otAfter)){tandaiSalahForm(ev.currentTarget,'otAfterBreak','Istirahat lembur tidak boleh lebih lama dari durasi lemburnya.');return say('Istirahat lembur sesudah shift melebihi durasi lembur.');}
+    // Durasi lembur tidak disimpan dari form ini: otomatis dari Clock Out.
+    baru.otBefore='00:00';baru.otBeforeBreak='00:00';baru.otAfter='00:00';baru.otAfterBreak='00:00';
     onSave(baru,awal);
   };
   return <form className="attEditForm" onSubmit={simpan}>
@@ -786,13 +810,9 @@ function EditAbsensiForm({modal,shifts,onSave,onClose,say}:any){
     <div className="attEditSection"><div className="attEditHead"><b>Cuti / Izin</b><button type="button" className="link dangerLink" onClick={()=>set('timeOff','')}>Bersihkan</button></div>
       <label>Kebijakan cuti / izin<PilihCustom name="timeOff" value={d.timeOff} onChange={(ev:any)=>set('timeOff',ev.target.value)}><option value="">— Tidak cuti —</option><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option><option>Izin Khusus</option></PilihCustom></label>
     </div>
-    <div className="attEditSection"><div className="attEditHead"><b>Lembur</b><button type="button" className="link dangerLink" onClick={()=>setD((s:any)=>({...s,otBefore:'00:00',otBeforeBreak:'00:00',otAfter:'00:00',otAfterBreak:'00:00'}))}>Bersihkan</button></div>
-      <p className="attEditSub">Sebelum shift mulai</p>
-      <div className="grid2 mini"><label>Durasi lembur<JamCustom name="otBefore" value={d.otBefore} onChange={(ev:any)=>set('otBefore',ev.target.value)}/></label>
-      <label>Istirahat saat lembur<JamCustom name="otBeforeBreak" value={d.otBeforeBreak} onChange={(ev:any)=>set('otBeforeBreak',ev.target.value)}/></label></div>
-      <p className="attEditSub">Sesudah shift selesai</p>
-      <div className="grid2 mini"><label>Durasi lembur<JamCustom name="otAfter" value={d.otAfter} onChange={(ev:any)=>set('otAfter',ev.target.value)}/></label>
-      <label>Istirahat saat lembur<JamCustom name="otAfterBreak" value={d.otAfterBreak} onChange={(ev:any)=>set('otAfterBreak',ev.target.value)}/></label></div>
+    <div className="attEditSection"><div className="attEditHead"><b>Lembur (otomatis)</b></div>
+      <p className="muted">Durasi lembur <b>tidak diinput Admin/Super Admin</b>. Lembur terhitung otomatis dari <b>Clock Out user</b> setelah jam pulang shift{(()=>{const sh=shifts.find((x:any)=>x.name===d.shift);const m=lemburDariClockOut(sh,d.clockOut);
+        return sh?<> ({sh.name} pulang {sh.end}){d.clockOut?<> — Clock Out {d.clockOut} = lembur <b>{formatDurasiMenit(m)}</b></>:' — isi Clock Out untuk melihat hitungannya'}</>:''})()}.</p>
     </div>
     <div className="row attEditActions drawerFoot"><button type="button" onClick={onClose}>Batal</button><button className="primary">Simpan perubahan</button></div>
   </form>;
@@ -811,8 +831,8 @@ export default function App(){
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',[]));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
- const [settings,setSettings]=useState(()=>({company:'PT Jumpwin Sports Indonesia',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',...load('settings',{})}));
+ const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attStatFilter,setAttStatFilter]=useState(''); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
+ const [settings,setSettings]=useState(()=>({company:'PT Jumpwin Sports Indonesia',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',tarifLemburPerJam:25000,potonganTelatPerMenit:1000,cutiTahunanPerTahun:12,...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('lokal')||new URLSearchParams(location.search).has('demo');
  const [mode,setMode]=useState<Mode>(forceLocal?'lokal':'memeriksa');
@@ -1277,24 +1297,44 @@ export default function App(){
 
  const request=(kind:string)=>setModal({type:'request',kind});
  const submitRequest=async(e:any)=>{e.preventDefault();const f=new FormData(e.currentTarget);
-   const payload={empId:Number(f.get('empId')),kind:String(f.get('kind')),date:String(f.get('date')),reason:String(f.get('reason'))};
-   if(server){ try{await api('/api/requests',token,{method:'POST',body:JSON.stringify({employee_id:payload.empId,kind:payload.kind,request_date:payload.date,reason:payload.reason})});await muatServer(token)}catch(err){return gagal(err)} }
+   const kind=String(f.get('kind'));const date=String(f.get('date'));
+   const endDate=String(f.get('endDate')||date);const policy=String(f.get('policy')||(kind==='Cuti'?'Cuti Tahunan':''));
+   const days=Math.max(1,Math.round((new Date(endDate).getTime()-new Date(date).getTime())/86400000)+1);
+   const payload={empId:Number(f.get('empId')),kind,date,endDate,days,policy,reason:String(f.get('reason'))};
+   if(kind==='Lembur'&&(isAdmin||payload.empId!==user.employeeId))
+     return say('Lembur tidak diinput Admin/orang lain. Durasi lembur otomatis dari clock out user sendiri setelah jam pulang shift.');
+   const pemohon=emps.find(x=>x.id===payload.empId);
+   if(policy==='Cuti Tahunan'&&pemohon&&days>(pemohon.leaveBalance||0))
+     return say('Saldo cuti tahunan '+pemohon.name+' tinggal '+(pemohon.leaveBalance||0)+' hari, pengajuan '+days+' hari melebihi saldo.');
+   if(server){ try{await api('/api/requests',token,{method:'POST',body:JSON.stringify({employee_id:payload.empId,kind:payload.kind,request_date:payload.date,end_date:endDate,days,policy,reason:payload.reason})});await muatServer(token)}catch(err){return gagal(err)} }
    else setReqs([{id:Date.now(),...payload,status:'Menunggu',...ruteUntuk(emps.find(e=>e.id===payload.empId)?.level||'',rute)},...reqs]);
    setModal(null);say('Pengajuan terkirim — diteruskan ke '+(ruteUntuk(emps.find(e=>e.id===payload.empId)?.level||'',rute).approverType==='job_position'?('jabatan '+ruteUntuk(emps.find(e=>e.id===payload.empId)?.level||'',rute).approverPosition):'Super Admin (default)')+'.')};
 
  const buatPengajuanMobile=async(payload:any)=>{
    const emp=emps.find(e=>e.id===payload.empId);
    const ruteReq=ruteUntuk(emp?.level||'',rute);
-   if(server){try{await api('/api/requests',token,{method:'POST',body:JSON.stringify({employee_id:payload.empId,kind:payload.kind,request_date:payload.date,reason:payload.reason})});await muatServer(token)}catch(err){gagal(err);return false}}
+   if(payload.kind==='Lembur'&&(isAdmin||payload.empId!==user.employeeId)){say('Lembur tidak diinput Admin/orang lain. Durasi lembur otomatis dari clock out kamu sendiri.');return false}
+   if(payload.policy==='Cuti Tahunan'&&emp&&(payload.days||1)>(emp.leaveBalance||0)){say('Saldo cuti tahunanmu tinggal '+(emp.leaveBalance||0)+' hari, pengajuan '+(payload.days||1)+' hari melebihi saldo.');return false}
+   if(server){try{await api('/api/requests',token,{method:'POST',body:JSON.stringify({employee_id:payload.empId,kind:payload.kind,request_date:payload.date,end_date:payload.endDate||payload.date,days:payload.days||1,policy:payload.policy||'',reason:payload.reason,detail:payload.detail||{}})});await muatServer(token)}catch(err){gagal(err);return false}}
    else setReqs((prev:Req[])=>[{id:Date.now(),...payload,status:'Menunggu',...ruteReq},...prev]);
    say('Pengajuan '+payload.kind+' terkirim — diteruskan ke '+(ruteReq.approverType==='job_position'?('jabatan '+ruteReq.approverPosition):'Super Admin (default)')+'.');
    return true;
  };
  const putuskan=async(r:Req,keputusan:'Disetujui'|'Ditolak')=>{
    if(!server&&!bisaMemutuskan(r))return say('Pengajuan ini diteruskan ke '+labelApprover(r)+'. Akunmu tidak bisa memutuskannya.');
+   const kebijakan=r.policy||(r.kind==='Cuti'?'Cuti Tahunan':'');
+   const hari=r.days||1;const pemohon=emps.find(x=>x.id===r.empId);
+   if(keputusan==='Disetujui'&&kebijakan==='Cuti Tahunan'&&r.status!=='Disetujui'&&pemohon&&hari>(pemohon.leaveBalance||0))
+     return say('Saldo cuti tahunan '+pemohon.name+' tinggal '+(pemohon.leaveBalance||0)+' hari, tidak cukup untuk '+hari+' hari. Sesuaikan saldo dulu.');
    if(server){ try{await api(`/api/requests/${r.id}/decide`,token,{method:'POST',body:JSON.stringify({decision:keputusan})});await muatServer(token)}catch(err){return gagal(err)} }
-   else setReqs(reqs.map(x=>x.id===r.id?{...x,status:keputusan}:x));
-   say(keputusan==='Disetujui'?'Pengajuan disetujui.':'Pengajuan ditolak.')};
+   else{
+     setReqs(reqs.map(x=>x.id===r.id?{...x,status:keputusan}:x));
+     if(keputusan==='Disetujui'&&kebijakan==='Cuti Tahunan'&&r.status!=='Disetujui'&&pemohon){
+       setEmps(emps.map(x=>x.id===pemohon.id?{...x,leaveBalance:Math.max(0,(x.leaveBalance||0)-hari)}:x));
+       setLeaveTx([{id:Date.now(),empId:pemohon.id,policy:'Cuti Tahunan',type:'Pemakaian',amount:-hari,start:r.date,end:r.endDate||r.date,note:'Pengajuan cuti tahunan disetujui',created:today()},...leaveTx]);
+     }
+   }
+   say(keputusan==='Disetujui'?'Pengajuan disetujui.'+(kebijakan==='Cuti Tahunan'?' Saldo cuti tahunan berkurang '+hari+' hari.':''):'Pengajuan ditolak.')};
  const catatTx=async(tx:any)=>{
    setLeaveTx([tx,...leaveTx]);
    const emp=emps.find(e=>e.id===tx.empId);
@@ -1320,15 +1360,28 @@ export default function App(){
      simpanNomorIdBerikutnya(nomor+1);setEmps([tersimpan,...emps]);
      setModal(null);if(!diam)say('Data karyawan tersimpan dengan ID '+tersimpan.nik+'.');return tersimpan;
    }};
+ // Hapus != Resign. Resign: status berubah, data + riwayat tetap ada di
+ // daftar Resign. Hapus: karyawan hilang dari daftar (server menonaktifkan
+ // barisnya agar riwayat absensi lama tetap bisa diaudit, tidak tampil lagi).
  const hapusKaryawan=async(emp:Emp)=>{
    if(server){ try{await api(`/api/employees/${emp.id}`,token,{method:'DELETE'});await muatServer(token)}catch(err){return gagal(err)} }
-   else setEmps(emps.filter(x=>x.id!==emp.id));
-   say('Karyawan dihapus.')};
- const prosesResignMassal=async(ids:number[])=>{
+   else{setEmps(emps.filter(x=>x.id!==emp.id));setAkunLogin(akunLogin.filter((a:any)=>a.employee_id!==emp.id));}
+   say(emp.name+' dihapus dari daftar karyawan. Ini bukan resign.')};
+ const prosesResign=async(emp:Emp,tanggal:string,alasan:string)=>{
+   const baru={...emp,status:'Resign',resignDate:tanggal,resignReason:alasan};
+   if(server){ try{await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify(empKeBody(baru))});await muatServer(token)}catch(err){return gagal(err)} }
+   else setEmps(emps.map(x=>x.id===emp.id?baru:x));
+   say(emp.name+' berstatus Resign efektif '+tanggal+'. Data tetap tersimpan di daftar Resign.'); return true};
+ const aktifkanKembali=async(emp:Emp)=>{
+   const baru={...emp,status:'Tetap',resignDate:'',resignReason:''};
+   if(server){ try{await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify(empKeBody(baru))});await muatServer(token)}catch(err){return gagal(err)} }
+   else setEmps(emps.map(x=>x.id===emp.id?baru:x));
+   say(emp.name+' diaktifkan kembali.'); return true};
+ const prosesResignMassal=async(ids:number[],tanggal=today(),alasan='Pengunduran diri')=>{
    const target=emps.filter(x=>ids.includes(x.id));
-   if(server){ try{ for(const emp of target){ await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify({nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:'Resign',gender:emp.gender,shift_name:emp.shift,join_date:emp.join||null,leave_balance:emp.leaveBalance})}); } await muatServer(token); }catch(err){return gagal(err)} }
-   else setEmps(emps.map(x=>ids.includes(x.id)?{...x,status:'Resign',resignDate:today()}:x));
-   say(target.length+' karyawan diproses pengunduran dirinya.'); return true};
+   if(server){ try{ for(const emp of target){ await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify(empKeBody({...emp,status:'Resign',resignDate:tanggal,resignReason:alasan}))}); } await muatServer(token); }catch(err){return gagal(err)} }
+   else setEmps(emps.map(x=>ids.includes(x.id)?{...x,status:'Resign',resignDate:tanggal,resignReason:alasan}:x));
+   say(target.length+' karyawan diproses pengunduran dirinya efektif '+tanggal+'.'); return true};
  const ubahShiftKaryawan=async(emp:Emp,shiftBaru:string)=>{
    if(server){ try{
      await api(`/api/employees/${emp.id}`,token,{method:'PUT',body:JSON.stringify({nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:shiftBaru,join_date:emp.join||null,leave_balance:emp.leaveBalance})});
@@ -1395,20 +1448,20 @@ export default function App(){
       try{
         const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:ownEmpId,type,lat:gps?.lat,lng:gps?.lng,accuracy:gps?.acc,gps_timestamp:gps?.timestamp,selfie,note:catatan.trim()})});
         await muatServer(token); setSelfie('');
-        return {type,time,status:j.status||status,outside:j.status==='Di luar radius',telat:(j.status||status)==='Telat',dist:j.distance??gps?.dist};
+        return {type,time,status:j.status||status,outside:j.status==='Di luar radius',telat:(j.status||status)==='Telat',dist:j.distance??gps?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0};
       }catch(err){gagal(err);return null}
     }
     const rec:Att={id:Date.now(),empId:ownEmpId,date:today(),type,time,lat:gps?.lat,lng:gps?.lng,dist:gps?.dist,acc:gps?.acc,status,selfie,note};
     setAtts([rec,...atts]);
     if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius ketat (${gps.dist} m, akurasi ±${gps.acc} m, radius ${settings.radius} m)`,status:'Menunggu',...ruteUntuk(ownEmp?.level||'',rute)},...reqs]);
     setSelfie('');
-    return {type,time,status,outside,telat,dist:gps?.dist};
+    return {type,time,status,outside,telat,dist:gps?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0};
   };
  const openClock=(type:'Masuk'|'Pulang')=>{setClockNote('');setClockFlow({type,step:'map'});if(settings.gps)getGps(true)};
  const submitClock=async()=>{if(!clockFlow||clockBusy)return;setClockBusy(true);const hasil=await clock(clockFlow.type,clockNote);setClockBusy(false);if(hasil)setClockFlow({type:clockFlow.type,step:'success',hasil})};
 
  const empKeBody=(emp:Emp)=>({nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:emp.shift,join_date:emp.join||null,leave_balance:emp.leaveBalance,
-   position:emp.position||'',level_raw:emp.levelRaw||'',status_raw:emp.statusRaw||'',resign_date:emp.resignDate||null,end_date:emp.endDate||null,sign_date:emp.signDate||null,
+   position:emp.position||'',level_raw:emp.levelRaw||'',status_raw:emp.statusRaw||'',resign_date:emp.resignDate||null,resign_reason:emp.resignReason||'',end_date:emp.endDate||null,sign_date:emp.signDate||null,
    email:emp.email||'',phone:emp.phone||'',phone_alt:emp.phoneAlt||'',birth_place:emp.birthPlace||'',birth_date:emp.birthDate||null,
    marital:emp.marital||'',religion:emp.religion||'',blood:emp.blood||'',address_ktp:emp.addressKtp||'',address_domisili:emp.addressDomisili||'',
    barcode:emp.barcode||'',branch:emp.branch||'',approval_line:emp.approvalLine||'',manager:emp.manager||'',grade:emp.grade||'',kelas:emp.kelas||'',
@@ -1570,7 +1623,7 @@ export default function App(){
     say('Template laporan absensi 60 kolom terunduh (data contoh).');
   };
  const recapRows=server&&recapApi?recapApi.map((r:any)=>({e:{id:r.employee_id,nik:r.nik,name:r.name,dept:r.department} as Emp,hadir:r.hadir,telat:r.telat,izin:r.izin,sakit:r.sakit,alpha:r.alpha,lembur:r.lembur}))
-   :emps.map(e=>{const mine=atts.filter(a=>a.empId===e.id);const rq=reqs.filter(r=>r.empId===e.id&&r.status==='Disetujui');return{e,hadir:mine.filter(a=>a.type==='Masuk').length,telat:mine.filter(a=>a.status==='Telat').length,izin:rq.filter(r=>r.kind==='Izin'||r.kind==='Cuti').length,sakit:rq.filter(r=>r.kind==='Sakit').length,alpha:0,lembur:rq.filter(r=>r.kind==='Lembur').length*2}});
+   :emps.map(e=>{const mine=atts.filter(a=>a.empId===e.id);const rq=reqs.filter(r=>r.empId===e.id&&r.status==='Disetujui');return{e,hadir:mine.filter(a=>a.type==='Masuk').length,telat:mine.filter(a=>a.status==='Telat').length,izin:rq.filter(r=>r.kind==='Izin'||r.kind==='Cuti').length,sakit:rq.filter(r=>r.kind==='Sakit').length,alpha:0,lembur:Math.round(mine.filter(a=>a.type==='Pulang').reduce((t,a)=>t+lemburDariClockOut(shifts.find(x=>x.name===e.shift),a.time),0)/60*10)/10}});
  const hitungStatus=(st:string)=>emps.filter(e=>e.status===st).length;
  const totalEmp=emps.length;
  const perempuan=emps.filter(e=>e.gender==='Perempuan').length;
@@ -1663,7 +1716,7 @@ export default function App(){
   // Lokasi: Penggajian -> Proses Penggajian -> Laporan -> Lembur.
   // Nominal Total Payment adalah data gaji: Admin hanya melihat jam lembur.
   const cutoffLembur=lemburPeriod<today().slice(0,7)?`${lemburPeriod}-${String(hariDalamBulan(lemburPeriod)).padStart(2,'0')}`:lemburPeriod>today().slice(0,7)?`${lemburPeriod}-00`:today();
-  const tarifLemburSimulasi=25000;
+  const tarifLemburSimulasi=Number(settings.tarifLemburPerJam)||25000;
   const buatBarisLembur=():BarisLembur[]=>{
     if(snapshotLembur?.period===lemburPeriod){
       return (snapshotLembur.rows as BarisLembur[])
@@ -1679,9 +1732,14 @@ export default function App(){
         const day=i+1;if(day>hariDalamBulan(lemburPeriod))return 0;
         const date=`${lemburPeriod}-${String(day).padStart(2,'0')}`;
         if(date>cutoffLembur||(e.join&&date<e.join)||(e.resignDate&&date>e.resignDate))return 0;
-        const keM=(v:any)=>{const[a,b]=String(v||'').split(':').map(Number);return isFinite(a)&&isFinite(b)?a*60+b:0};
-        return reqs.filter(r=>r.empId===e.id&&r.kind==='Lembur'&&r.status==='Disetujui'&&r.date===date)
-          .reduce((tot,r)=>tot+Math.max(0,keM(r.detail?.otBefore)-keM(r.detail?.otBeforeBreak))+Math.max(0,keM(r.detail?.otAfter)-keM(r.detail?.otAfterBreak)),0);
+        // Lembur otomatis: clock out user sendiri setelah jam pulang shift
+        // (termasuk koreksi Clock Out di Edit Absensi). Admin tidak input manual.
+        const ed=attEdits[e.id+'|'+date];
+        if(ed?.hapus)return 0;
+        const shiftNama=ed?.shift||e.shift;
+        const sh=shifts.find(x=>x.name===shiftNama)||shifts[0];
+        const pulang=ed?.clockOut!==undefined?ed.clockOut:atts.find(a=>a.empId===e.id&&a.date===date&&a.type==='Pulang')?.time;
+        return lemburDariClockOut(sh,pulang);
       });
       const totalMinutes=minutes.reduce((a,b)=>a+b,0);
       return {employeeId:e.nik,name:e.name,branch:e.branch||settings.company,position:e.position||e.level,
@@ -1801,10 +1859,20 @@ export default function App(){
     const lemburMap=new Map(barisLembur.map(r=>[r.employeeId,r.totalPayment]));
     return sumber.map(e=>{
       const apiRow=server&&payrollApi?payrollApi.find((r:any)=>r.employee_id===e.id):null;
-      const basicSalary=apiRow?Number(apiRow.gaji_pokok)||0:0; // belum diisi Super Admin = 0, tidak dikarang
-      const overtime=gajiPeriod===lemburPeriod?(lemburMap.get(e.nik)||0):0;
-      const allowances=[0,0,overtime,0];
-      const deductions=[0,0,0,0,0,apiRow?Number(apiRow.pajak)||0:0];
+      const info=load<any>('payrollinfo-'+e.id,{});
+      const basicSalary=apiRow?Number(apiRow.gaji_pokok)||0:Number(info.gajiPokok)||0; // belum diisi Super Admin = 0, tidak dikarang
+      const overtime=gajiPeriod===lemburPeriod?(lemburMap.get(e.nik)||0):(apiRow?Number(apiRow.lembur)||0:0);
+      const tunjanganTetap=(Number(info.tunjanganProfesi)||0)+(Number(info.tunjanganPosisi)||0);
+      const allowances=[Number(info.tunjanganProfesi)||0,Number(info.tunjanganPosisi)||0,overtime,0];
+      // BPJS otomatis dari upah (gaji pokok + tunjangan tetap); potongan
+      // telat dari menit telat dihitung dari awal shift x tarif per menit.
+      const bpjs=hitungBpjsKaryawan(basicSalary+tunjanganTetap,info);
+      const menitTelat=apiRow&&apiRow.telat_menit!=null?Number(apiRow.telat_menit)||0
+        :atts.filter(a=>a.empId===e.id&&a.type==='Masuk'&&a.date.startsWith(gajiPeriod))
+          .reduce((t,a)=>{const sh=shifts.find(x=>x.name===e.shift);const m=telatDariAwalShift(sh,a.time);
+            return t+(m>(sh?.grace||0)?m:0)},0);
+      const potonganTelat=menitTelat*(Number(settings.potonganTelatPerMenit)||0);
+      const deductions=[potonganTelat,0,bpjs.jp,bpjs.kes,bpjs.jht,Number(info.potonganPph)||(apiRow?Number(apiRow.pajak)||0:0)];
       const row:BarisGaji={employeeId:e.nik,name:e.name,position:e.position||e.level,
         organization:e.dept,level:e.levelRaw||e.level,basicSalary,allowances,totalAllowance:0,
         deductions,totalDeduction:0,takeHomePay:0,
@@ -1997,6 +2065,7 @@ export default function App(){
        <p>Jadwal: {tanggalJadwal}<br/><b>{ownShiftName}</b><br/>{ownShift.start}-{ownShift.end}</p>
        <strong className={clockFlow.hasil.telat||clockFlow.hasil.outside?'late':''}>{clockFlow.hasil.time}</strong>
        <span className={'clockSuccessStatus '+(clockFlow.hasil.telat||clockFlow.hasil.outside?'late':'ok')}>{clockFlow.hasil.outside?'Di luar radius · menunggu persetujuan':clockFlow.hasil.telat?'Terlambat hadir':clockFlow.type==='Masuk'?'Tepat waktu':'Clock out tercatat'}</span>
+       {clockFlow.type==='Pulang'&&clockFlow.hasil.lemburMenit>0&&<span className="clockSuccessStatus ok">Lembur otomatis {formatDurasiMenit(clockFlow.hasil.lemburMenit)} dari clock out kamu</span>}
        <p>Presensi Anda berhasil terkirim. Data akan muncul di log dalam beberapa saat.</p>
        <button className="clockSubmit" onClick={()=>{setClockFlow(null);go('home')}}>Kembali ke beranda</button>
        <button className="clockListLink" onClick={()=>{setClockFlow(null);go('attendance')}}><Icon n="form" size={21}/><span>Lihat daftar absensi</span><Icon n="chevR" size={20}/></button>
@@ -2199,7 +2268,7 @@ export default function App(){
   </>}
 
   {view==='attendance'&&(()=>{
-    const daftarEmp=isKaryawan?emps.filter(e=>e.id===user.employeeId):emps;
+    const daftarEmp=(isKaryawan?emps.filter(e=>e.id===user.employeeId):emps).filter(e=>!(e.resignDate&&e.resignDate<attDate)&&!(e.status==='Resign'&&!e.resignDate));
     const keMenit=(t?:string)=>{if(!t)return null;const[a,b]=t.split(':').map(Number);return a*60+b};
     const fmtDurasi=(m:number)=>m>0?Math.floor(m/60)+'j '+String(m%60).padStart(2,'0')+'m':'-';
     const kodeCuti=(pol?:string)=>!pol?'-':pol.includes('Surat Dokter')?'SD':pol.startsWith('Sakit')?'S':pol.includes('Melahirkan')?'CM':'CT';
@@ -2216,13 +2285,17 @@ export default function App(){
       }
       const telatManual=!!(masuk&&sh&&(keMenit(masuk.time)??0)>(keMenit(sh.start)??0)+(sh.grace||0));
       if(masuk)masuk={...masuk,status:telatManual?'Telat':'Tepat waktu'};
-      const otMenit=ed?Math.max(0,(keMenit(ed.otBefore)||0)-(keMenit(ed.otBeforeBreak)||0))+Math.max(0,(keMenit(ed.otAfter)||0)-(keMenit(ed.otAfterBreak)||0)):0;
+      const otMenit=lemburDariClockOut(sh,pulang?.time); // otomatis dari clock out user
       const kode=ed?.hapus?'-':ed?.timeOff?kodeCuti(ed.timeOff):masuk?(telatManual?'LI':'H')+(pulang?'':'/NCO'):(attDate<today()?'A':attDate===today()?'NCI':'-');
       return {e,masuk,pulang,sh,kode,ed,shiftNama,otMenit};
     }).filter(({e})=>(e.name+' '+e.nik+' '+e.dept+' '+e.shift).toLowerCase().includes(attQ.toLowerCase()));
     const hadir=baris.filter(b=>b.masuk).length;
     const telat=baris.filter(b=>b.masuk?.status==='Telat'&&!b.ed?.timeOff).length;
     const belum=baris.filter(b=>!b.masuk).length;
+    const barisTampil=attStatFilter==='hadir'?baris.filter(b=>b.masuk)
+      :attStatFilter==='telat'?baris.filter(b=>b.masuk?.status==='Telat'&&!b.ed?.timeOff)
+      :attStatFilter==='belum'?baris.filter(b=>!b.masuk):baris;
+    const labelFilterAtt:any={hadir:'Hadir',telat:'Telat',belum:'Belum absen / belum clock in'};
     const menuAtt=[['aktivitas','Data Aktivitas','clock'],['laporan','Laporan','report'],['potongan','Potongan','wallet'],['pengaturan','Pengaturan','gear']];
     return <>
     <div className="headRow"><div><h1 className="pageTitle">Absensi</h1><p className="muted">Data aktivitas absensi karyawan yang tercatat.</p></div>
@@ -2242,16 +2315,17 @@ export default function App(){
             {!isKaryawan&&<button className={attLock?'primary':''} onClick={()=>{setAttLock(!attLock);say(attLock?'Data absensi dibuka kuncinya.':'Data absensi dikunci — impor dan aksi dinonaktifkan.')}}><Icon n={attLock?'check':'warn'} size={17}/>{attLock?'Buka kunci':'Kunci data'}</button>}
           </div>
           {attLock&&<div className="banner warn"><Icon n="warn" size={17}/><span>Data tanggal ini terkunci. Impor dan aksi tabel dinonaktifkan sampai dibuka kuncinya.</span></div>}
-          <div className="grid4 attStats">
-            <div className="stat"><b>{hadir}</b><span>Hadir</span></div>
-            <div className="stat"><b>{telat}</b><span>Telat (LI)</span></div>
-            <div className="stat"><b>{belum}</b><span>Belum clock in (NCI/A)</span></div>
-            <div className="stat"><b>{pending}</b><span>Menunggu persetujuan</span></div>
+          <div className="grid4 attStats" role="group" aria-label="Filter statistik absensi">
+            <button type="button" className={'stat statBtn'+(attStatFilter==='hadir'?' on':'')} aria-pressed={attStatFilter==='hadir'} onClick={()=>setAttStatFilter(attStatFilter==='hadir'?'':'hadir')}><b>{hadir}</b><span>Hadir · klik untuk daftar</span></button>
+            <button type="button" className={'stat statBtn'+(attStatFilter==='telat'?' on':'')} aria-pressed={attStatFilter==='telat'} onClick={()=>setAttStatFilter(attStatFilter==='telat'?'':'telat')}><b>{telat}</b><span>Telat (LI) · klik untuk daftar</span></button>
+            <button type="button" className={'stat statBtn'+(attStatFilter==='belum'?' on':'')} aria-pressed={attStatFilter==='belum'} onClick={()=>setAttStatFilter(attStatFilter==='belum'?'':'belum')}><b>{belum}</b><span>Belum clock in (NCI/A) · klik untuk daftar</span></button>
+            <button type="button" className="stat statBtn" onClick={()=>go('approval')}><b>{pending}</b><span>Menunggu persetujuan · klik untuk buka</span></button>
           </div>
+          {attStatFilter&&<div className="banner info"><Icon n="info" size={17}/><span>Menampilkan <b>{barisTampil.length} karyawan {labelFilterAtt[attStatFilter]}</b> pada {attDate}{attStatFilter==='belum'?' — semua user yang belum absen tampil di tabel bawah':''}.</span><button className="link" onClick={()=>setAttStatFilter('')}>Tampilkan semua</button></div>}
           <div className="tableWrap"><table className="attTable"><thead><tr>
             {!isKaryawan&&<th><input type="checkbox" aria-label="Pilih semua karyawan tampil" checked={baris.length>0&&attSel.length===baris.length} onChange={e=>setAttSel(e.target.checked?baris.map(b=>b.e.id):[])}/></th>}
             <th>Karyawan</th><th>Shift</th><th>Jadwal</th><th>Clock In</th><th>Clock Out</th><th>Kode</th><th>Kode Cuti</th><th>Total Lembur</th><th>Status</th><th>Aksi</th></tr></thead>
-            <tbody>{baris.map(({e,masuk,pulang,sh,kode,ed,shiftNama,otMenit})=><tr key={e.id} className={attAksi===e.id?'attRowOpen':''}>
+            <tbody>{barisTampil.map(({e,masuk,pulang,sh,kode,ed,shiftNama,otMenit})=><tr key={e.id} className={attAksi===e.id?'attRowOpen':''}>
               {!isKaryawan&&<td><input type="checkbox" aria-label={'Pilih '+e.name} checked={attSel.includes(e.id)} onChange={ev=>setAttSel(ev.target.checked?[...attSel,e.id]:attSel.filter(x=>x!==e.id))}/></td>}
               <td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td>
               <td>{shiftNama}{ed&&!ed.hapus&&<small className="cellSub">diedit manual</small>}</td><td>{sh?sh.start+' – '+sh.end:'-'}</td>
@@ -2270,9 +2344,9 @@ export default function App(){
                   <button disabled={attLock||ed?.hapus} onClick={()=>{setAttAksi(0);if(confirm('Hapus data absensi '+e.name+' tanggal '+attDate+'? Tindakan ini tercatat di riwayat.')){setAttEdits({...attEdits,[e.id+'|'+attDate]:{...(ed||{}),hapus:true}});catatAttLog(e.id,attDate,'Hapus','Data absensi dihapus manual.');say('Absensi '+e.name+' dihapus dan tercatat di riwayat.')}}}>Hapus</button>
                 </div>}</>}</td>
             </tr>)}
-            {baris.length===0&&<tr><td colSpan={11}><p className="emptyNote">Tidak ada karyawan cocok dengan pencarian.</p></td></tr>}
+            {barisTampil.length===0&&<tr><td colSpan={11}><p className="emptyNote">{attStatFilter?'Tidak ada karyawan pada filter '+labelFilterAtt[attStatFilter]+' tanggal ini.':'Tidak ada karyawan cocok dengan pencarian.'}</p></td></tr>}
             </tbody></table></div>
-          <p className="muted attFoot">{baris.length} karyawan tampil{attSel.length?` · ${attSel.length} dipilih`:''} · Kode H hadir, LI telat, NCI belum clock in, NCO belum clock out, A tidak hadir.{!isKaryawan&&' Super Admin & Admin dapat Edit / Lihat riwayat / Hapus lewat tombol Aksi; setiap perubahan tercatat di riwayat.'}</p>
+          <p className="muted attFoot">{barisTampil.length} dari {baris.length} karyawan tampil{attSel.length?` · ${attSel.length} dipilih`:''} · Kode H hadir, LI telat, NCI belum clock in, NCO belum clock out, A tidak hadir.{!isKaryawan&&' Super Admin & Admin dapat Edit / Lihat riwayat / Hapus lewat tombol Aksi; setiap perubahan tercatat di riwayat.'}</p>
         </section>
         <div className="grid2">
           <section className="card reveal"><h3>Absen Masuk / Pulang — {user.name}</h3>
@@ -2294,19 +2368,31 @@ export default function App(){
       </>}
       {attTab==='laporan'&&<section className="card reveal attCard"><h3>Laporan Absensi</h3>
         <p className="muted">Rekap harian dan laporan format payroll (60 kolom) dari absensi tercatat. Tanggal masa depan dikosongkan, bukan dihitung tidak hadir.</p>
-        <div className="grid4 attStats"><div className="stat"><b>{hadir}</b><span>Hadir {attDate}</span></div><div className="stat"><b>{telat}</b><span>Telat</span></div><div className="stat"><b>{belum}</b><span>Belum clock in</span></div><div className="stat"><b>{baris.length}</b><span>Total tampil</span></div></div>
+        <div className="grid4 attStats">
+          <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('hadir');setAttTab('aktivitas')}}><b>{hadir}</b><span>Hadir {attDate} · klik daftar</span></button>
+          <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('telat');setAttTab('aktivitas')}}><b>{telat}</b><span>Telat · klik daftar</span></button>
+          <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('belum');setAttTab('aktivitas')}}><b>{belum}</b><span>Belum clock in · klik daftar</span></button>
+          <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('');setAttTab('aktivitas')}}><b>{baris.length}</b><span>Total tampil · klik semua</span></button></div>
         <div className="row wrap"><button className="primary" onClick={()=>go('recap')}>Buka Laporan Waktu</button>
         <button onClick={()=>{setPayrollTab('laporan');setPayrollReport('absensi');go('payroll')}}>Laporan Absensi Penggajian</button></div>
       </section>}
       {attTab==='potongan'&&<section className="card reveal attCard"><h3>Potongan Keterlambatan</h3>
-        <p className="muted">Simulasi dari menit telat terhadap jadwal shift. Nominal potongan resmi mengikuti aturan payroll perusahaan{isAdmin?' dan tidak ditampilkan untuk Admin':''}.</p>
-        <div className="tableWrap"><table className="attTable"><thead><tr><th>Karyawan</th><th>Shift</th><th>Jadwal masuk</th><th>Clock In</th><th>Telat</th><th>Status</th></tr></thead>
-        <tbody>{baris.filter(b=>b.masuk?.status==='Telat').map(({e,masuk,sh})=>{
-          const [jh,jm]=(sh?.start||'07:00').split(':').map(Number);const [ch,cm]=(masuk?.time||'07:00').split(':').map(Number);
-          const menit=Math.max(0,(ch*60+cm)-(jh*60+jm)-(sh?.grace||0));
-          return <tr key={e.id}><td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td><td>{e.shift}</td><td>{sh?.start}</td><td>{masuk?.time}</td><td>{menit} menit</td><td><span className="tag warnTag">Simulasi</span></td></tr>})}
-        {telat===0&&<tr><td colSpan={6}><p className="emptyNote">Tidak ada keterlambatan pada tanggal ini.</p></td></tr>}
+        <p className="muted">Status Telat bila lewat toleransi, tetapi <b>menit potongan dihitung dari awal jam masuk shift</b>. Tarif simulasi Rp{(Number(settings.potonganTelatPerMenit)||0).toLocaleString('id-ID')}/menit{isAdmin?' — nominal tidak ditampilkan untuk Admin':''}. Lembur dihitung terpisah sesuai jam clock out user.</p>
+        {isSuper&&<form className="row wrap" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);
+          const baru={...settings,potonganTelatPerMenit:Math.max(0,Number(f.get('tarifTelat'))||0),tarifLemburPerJam:Math.max(0,Number(f.get('tarifLembur'))||0)};
+          if(server){api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)}).then(()=>muatServer(token)).catch(gagal)}else setSettings(baru);
+          say('Tarif potongan telat & lembur tersimpan.')}}>
+          <label>Potongan telat (Rp/menit)<input name="tarifTelat" type="number" min="0" defaultValue={settings.potonganTelatPerMenit??1000}/></label>
+          <label>Tarif lembur (Rp/jam)<input name="tarifLembur" type="number" min="0" defaultValue={settings.tarifLemburPerJam??25000}/></label>
+          <button className="primary">Simpan tarif</button></form>}
+        <div className="tableWrap"><table className="attTable"><thead><tr><th>Karyawan</th><th>Shift</th><th>Jadwal masuk</th><th>Clock In</th><th>Telat dari awal shift</th><th>Potongan</th><th>Lembur hari ini</th></tr></thead>
+        <tbody>{baris.filter(b=>b.masuk?.status==='Telat').map(({e,masuk,sh,otMenit})=>{
+          const menit=telatDariAwalShift(sh,masuk?.time);
+          const potongan=menit*(Number(settings.potonganTelatPerMenit)||0);
+          return <tr key={e.id}><td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td><td>{e.shift}</td><td>{sh?.start} <small className="cellSub">toleransi {sh?.grace||0} mnt</small></td><td>{masuk?.time}</td><td><b>{menit} menit</b></td><td>{isAdmin?<span className="tag">Terkunci Admin</span>:<b>Rp{potongan.toLocaleString('id-ID')}</b>}</td><td>{fmtDurasi(otMenit)}</td></tr>})}
+        {telat===0&&<tr><td colSpan={7}><p className="emptyNote">Tidak ada keterlambatan pada tanggal ini.</p></td></tr>}
         </tbody></table></div>
+        {!isAdmin&&telat>0&&<p className="muted">Total potongan telat {attDate}: <b>Rp{baris.filter(b=>b.masuk?.status==='Telat').reduce((t,b)=>t+telatDariAwalShift(b.sh,b.masuk?.time)*(Number(settings.potonganTelatPerMenit)||0),0).toLocaleString('id-ID')}</b> (simulasi, masuk Rincian Gaji).</p>}
       </section>}
       {attTab==='pengaturan'&&<section className="card reveal attCard"><h3>Pengaturan Absensi</h3>
         <div className="kv"><span>Titik kantor</span><b>{settings.lat.toFixed(5)}, {settings.lng.toFixed(5)}</b></div>
@@ -2436,7 +2522,7 @@ export default function App(){
   {view==='ptkp'&&!isKaryawan&&<PenyesuaianPtkp emps={emps} go={go} say={say} exportExcel={exportExcel} isSuper={isSuper}/>}
 
   {view==='employees'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Data semua karyawan hanya untuk Super Admin/Admin. Sebagai User (Employee), data dirimu ada di Profil Saya (ESS).</p><button className="primary" onClick={()=>go('profile')}>Ke Profil Saya</button></section>}
-  {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
+  {view==='employees'&&!isKaryawan&&<Employees emps={emps} onDelete={hapusKaryawan} onResign={(e:Emp)=>setModal({type:'resign',emp:e})} onReactivate={aktifkanKembali} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
   {view==='shift'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Shift Saya</h1><p className="muted">{saya?`Shift ${saya.shift} · ${saya.dept} · ${saya.level}`:'Shift belum terhubung.'} Perubahan jadwal diajukan lewat pengajuan, diatur Admin/Super Admin.</p><button className="primary" onClick={()=>request('Izin')}>Ajukan perubahan</button></section>}
   {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}><Icon n="plus" size={17}/>Tambah shift</button></div>
     <div className="grid4">{shifts.map(s=><div className="shiftCard" key={s.id}><b>{s.name}</b><span>{s.start} – {s.end}</span><small>Toleransi telat {s.grace} menit</small><button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button></div>)}</div>
@@ -2539,15 +2625,16 @@ export default function App(){
         <button key={k} className={saldoTab===k?'on':''} onClick={()=>setSaldoTab(k)}>{l}{k==='blokir'&&diblokir>0&&<em className="badge">{diblokir}</em>}</button>)}</div>
       {saldoTab==='ringkasan'&&<>
         <div className="grid4 saldoCards">
-          <div className="stat"><span>Total sisa saldo</span><b>{emps.reduce((a,e)=>a+(e.leaveBalance||0),0)} hari</b></div>
+          <div className="stat"><span>Kuota cuti tahunan</span><b>{settings.cutiTahunanPerTahun??12} hari/tahun</b></div>
+          <div className="stat"><span>Total sisa saldo</span><b>{emps.filter(e=>!sudahResign(e)).reduce((a,e)=>a+(e.leaveBalance||0),0)} hari</b></div>
           <div className="stat"><span>Cuti terpakai (disetujui)</span><b>{emps.reduce((a,e)=>a+terpakai(e.id),0)} hari</b></div>
           <div className="stat"><span>Blokir cuti aktif</span><b>{diblokir} periode</b></div>
           <div className="stat"><span>Karyawan</span><b>{isKaryawan?1:emps.length} orang</b></div>
         </div>
         <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Nama karyawan</th><th>Kebijakan</th><th>Penyesuaian</th><th>Terpakai</th><th>Sisa saldo</th><th>Tanggal akhir saldo</th></tr></thead><tbody>
-        {(isKaryawan?emps.filter(e=>e.id===user.employeeId):emps).map(e=>{const tx=leaveTx.filter(t=>t.empId===e.id).sort((a,b)=>String(b.end).localeCompare(String(a.end)))[0];return <tr key={e.id}>
+        {(isKaryawan?emps.filter(e=>e.id===user.employeeId):emps.filter(e=>!sudahResign(e))).map(e=>{const tx=leaveTx.filter(t=>t.empId===e.id).sort((a,b)=>String(b.end).localeCompare(String(a.end)))[0];return <tr key={e.id}>
           <td><span className="empCell"><span className="avatar sm grey">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} | {e.dept.toUpperCase()}</small></span></span></td>
-          <td>Cuti Tahunan<small className="cellSub">CT</small></td>
+          <td>Cuti Tahunan<small className="cellSub">CT · kuota {settings.cutiTahunanPerTahun??12} hari/tahun</small></td>
           <td>{disesuaikan(e.id)>0?'+':''}{disesuaikan(e.id)} hari</td><td>{terpakai(e.id)} hari</td>
           <td><b>{e.leaveBalance} hari</b></td><td>{tx?fmt(tx.end):'31 Des 2026'}</td></tr>})}
         </tbody></table></div></>}
@@ -2587,15 +2674,48 @@ export default function App(){
       {!isKaryawan&&<button className="primary" onClick={()=>say('Kebijakan cuti tersimpan (demo).')}>Simpan pengaturan</button>}</>}
     </section></div>})()}
 
-  {view==='overtime'&&(()=>{const rows=reqs.filter(r=>r.kind==='Lembur'&&(isKaryawan?r.empId===user.employeeId:true));
-    return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Lembur</h1><p className="muted">Pengajuan lembur · diteruskan ke Super Admin kecuali jalur approval jabatan</p></div>
-    <div className="row wrap"><button onClick={()=>say('Bantuan lembur: ajukan sebelum lembur, persetujuan mengikuti jalur jabatan.')}>Bantuan</button>
-    <button className="primary" onClick={()=>request('Lembur')}>Ajukan Lembur</button></div></div>
+  {view==='overtime'&&(()=>{
+    // Lembur OTOMATIS dari clock out user sendiri setelah jam pulang shift.
+    // Admin tidak menginput durasi lembur; tampilan user mengikuti clock
+    // out yang ia input sendiri.
+    const sumber=isKaryawan?emps.filter(e=>e.id===user.employeeId):emps;
+    const otomatis=sumber.flatMap(e=>{
+      const sh=shifts.find(x=>x.name===e.shift)||shifts[0];
+      const tanggal=[...new Set(atts.filter(a=>a.empId===e.id&&a.type==='Pulang').map(a=>a.date))];
+      return tanggal.map(date=>{
+        const ed=attEdits[e.id+'|'+date];
+        if(ed?.hapus)return null;
+        const shiftNama=ed?.shift||e.shift;
+        const shx=shifts.find(x=>x.name===shiftNama)||sh;
+        const pulang=ed?.clockOut!==undefined?ed.clockOut:atts.find(a=>a.empId===e.id&&a.date===date&&a.type==='Pulang')?.time;
+        const menit=lemburDariClockOut(shx,pulang);
+        return menit>0?{key:e.id+'-'+date,e,date,shiftNama,sh:shx,pulang,menit}:null;
+      }).filter(Boolean);
+    }).sort((a:any,b:any)=>b.date.localeCompare(a.date));
+    const rows=reqs.filter(r=>r.kind==='Lembur'&&(isKaryawan?r.empId===user.employeeId:true));
+    const tarif=Number(settings.tarifLemburPerJam)||25000;
+    return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Lembur Saya':'Lembur'}</h1>
+    <p className="muted">Durasi lembur <b>otomatis dari clock out user</b> setelah jam pulang shift — sesuai jam yang user input sendiri. <b>Admin tidak menginput lembur manual.</b> Tarif simulasi Rp{tarif.toLocaleString('id-ID')}/jam{isAdmin?' (nominal terkunci untuk Admin)':''}.</p></div>
+    <div className="row wrap"><button onClick={()=>say('Lembur terhitung otomatis saat user clock out melewati jam pulang shift. Pengajuan lembur hanya izin/kompensasi, durasi final dari clock out.')}>Bantuan</button>
+    {isKaryawan&&<button className="primary" onClick={()=>request('Lembur')}>Ajukan Izin Lembur</button>}</div></div>
+    {isAdmin&&<div className="banner info"><Icon n="info" size={17}/><span>Akses Admin: pantau jam lembur dari clock out karyawan. Input durasi lembur manual dinonaktifkan.</span></div>}
+    <div className="grid3">
+      <div className="stat"><span>Catatan lembur otomatis</span><b>{otomatis.length}</b></div>
+      <div className="stat"><span>Total durasi</span><b>{formatDurasiMenit(otomatis.reduce((t:any,r:any)=>t+r.menit,0))}</b></div>
+      <div className="stat"><span>{isAdmin?'Nominal lembur':'Perkiraan bayar lembur'}</span><b>{isAdmin?'Terkunci':'Rp'+Math.round(otomatis.reduce((t:any,r:any)=>t+r.menit,0)/60*tarif).toLocaleString('id-ID')}</b></div>
+    </div>
+    <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Nama karyawan</th><th>Tanggal</th><th>Shift / jam pulang</th><th>Clock out user</th><th>Durasi lembur</th>{!isAdmin&&<th>Perkiraan bayar</th>}<th>Sumber</th></tr></thead><tbody>
+    {otomatis.map((r:any)=><tr key={r.key}><td><b>{r.e.name}</b><small className="cellSub">{r.e.nik} · {r.e.dept}</small></td><td>{r.date}</td>
+      <td>{r.shiftNama}<small className="cellSub">pulang {r.sh?.end}</small></td><td><b>{r.pulang}</b></td>
+      <td><b>{formatDurasiMenit(r.menit)}</b></td>{!isAdmin&&<td>Rp{Math.round(r.menit/60*tarif).toLocaleString('id-ID')}</td>}
+      <td><span className="tag ok">Otomatis clock out</span></td></tr>)}
+    </tbody></table></div>{otomatis.length===0&&<p className="emptyNote">Belum ada lembur otomatis. Lembur muncul setelah user clock out melewati jam pulang shift-nya.</p>}
+    <h3 className="appsTitle">Pengajuan izin lembur</h3>
     <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Nama karyawan</th><th>Tanggal lembur</th><th>Alasan</th><th>Diteruskan ke</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
     {rows.map(r=><tr key={r.id}><td><b>{empName(r.empId)}</b></td><td>{r.date}</td><td>{r.reason}</td><td>{labelApprover(r)}</td>
       <td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td>
       <td>{r.status==='Menunggu'&&bisaMemutuskan(r)?<span className="row"><button className="primary small" onClick={()=>putuskan(r,'Disetujui')}>Setujui</button><button className="small" onClick={()=>putuskan(r,'Ditolak')}>Tolak</button></span>:'-'}</td></tr>)}
-    </tbody></table></div>{rows.length===0&&<p className="emptyNote">Belum ada pengajuan lembur.</p>}</section>})()}
+    </tbody></table></div>{rows.length===0&&<p className="emptyNote">Belum ada pengajuan izin lembur.</p>}</section>})()}
 
   {view==='calendar'&&(()=>{const y=Math.floor(calMonth/12),m=calMonth%12;const first=new Date(y,m,1);const startDay=(first.getDay()+6)%7;const days=new Date(y,m+1,0).getDate();
     const namaBulan=first.toLocaleDateString('id-ID',{month:'long',year:'numeric'});
@@ -2648,6 +2768,9 @@ export default function App(){
     const attTotalPages=Math.max(1,Math.ceil(attRows.length/profAttRows));
     const attPageRows=attRows.slice((Math.min(profAttPage,attTotalPages)-1)*profAttRows,Math.min(profAttPage,attTotalPages)*profAttRows);
     const lemburRows=lemburReq.filter(r=>r.date.startsWith(profOtMonth)&&(profOtStatus==='Semua status'||r.status===profOtStatus));
+    const lemburOtomatis=attOrang.filter(a=>a.type==='Pulang'&&a.date.startsWith(profOtMonth))
+      .map(a=>({a,menit:lemburDariClockOut(shiftOrang,a.time)})).filter(x=>x.menit>0)
+      .sort((x,y)=>y.a.date.localeCompare(x.a.date));
     const shiftRows=reqOrang.filter(r=>r.kind==='Ganti Shift'&&r.date.startsWith(profShiftMonth)&&(profShiftStatus==='Semua status'||r.status===profShiftStatus));
     const berkasPerusahaan:any[]=[];
     const berkasRows=(profFileTab==='perusahaan'?berkasPerusahaan:profFiles.filter((f:any)=>f.empId===orang?.id))
@@ -2840,17 +2963,21 @@ export default function App(){
       {waktuTab==='lembur'&&<div className="profPage">
         <div className="profHead"><h2 className="waktuTitle">Pengajuan lembur</h2><div className="row wrap">
           <button onClick={()=>say('Bantuan lembur: ajukan sebelum lembur, diteruskan sesuai jalur approval jabatan.')}>Bantuan</button>
-          <button className="primary" onClick={()=>request('Lembur')}>Ajukan lembur</button></div></div>
+          <button className="primary" onClick={()=>request('Lembur')}>Ajukan izin lembur</button></div></div>
+        <p className="muted">Durasi lembur otomatis dari clock out yang kamu input sendiri setelah jam pulang shift ({shiftOrang?.end||'-'}). Admin tidak menginput durasi lembur.</p>
         <div className="profCard">
         <div className="profToolbar">
           <label className="profMonth"><BulanCustom value={profOtMonth} onChange={e=>setProfOtMonth(e.target.value)} aria-label="Bulan lembur"/><Icon n="calendar" size={17}/></label>
           <PilihCustom className="profSelect" value={profOtStatus} onChange={e=>setProfOtStatus(e.target.value)} aria-label="Status lembur"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></PilihCustom>
-          <button className="iconBtn profExport" aria-label="Ekspor lembur" onClick={()=>exportExcel('lembur-profil.xlsx',[['Tanggal pengajuan','Tanggal lembur','Durasi','Kompensasi','Status','Alasan'],...lemburRows.map(r=>[r.date,r.date,'2 jam','Upah lembur (simulasi)',r.status,r.reason])])}><Icon n="external" size={18}/></button>
+          <button className="iconBtn profExport" aria-label="Ekspor lembur" onClick={()=>exportExcel('lembur-profil.xlsx',[['Tanggal','Clock out','Durasi lembur','Sumber'],...lemburOtomatis.map(x=>[x.a.date,x.a.time,formatDurasiMenit(x.menit),'Otomatis clock out'])])}><Icon n="external" size={18}/></button>
         </div>
-        <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th><input type="checkbox" aria-label="Pilih semua lembur"/></th><th>Tanggal pengajuan <span>↕</span></th><th>Tanggal lembur <span>↕</span></th><th>Durasi <span>↕</span></th><th>Kompensasi <span>↕</span></th><th>Status <span>↕</span></th></tr></thead><tbody>
-        {lemburRows.map(r=><tr key={r.id}><td><input type="checkbox" aria-label="Pilih baris lembur"/></td><td>{fmtTgl(r.date)}</td><td>{fmtTgl(r.date)}<br/><small className="muted">{r.reason}</small></td><td>2 jam</td><td>Upah lembur (simulasi)</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status}</span></td></tr>)}
+        <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Tanggal lembur</th><th>Jam pulang shift</th><th>Clock out kamu</th><th>Durasi lembur</th><th>Sumber</th></tr></thead><tbody>
+        {lemburOtomatis.map(x=><tr key={x.a.id}><td>{fmtTgl(x.a.date)}</td><td>{shiftOrang?.end||'-'}</td><td><b>{x.a.time}</b></td><td><b>{formatDurasiMenit(x.menit)}</b></td><td><span className="tag ok">Otomatis clock out</span></td></tr>)}
         </tbody></table></div>
-        {lemburRows.length===0&&folderKosong('Pengajuan lembur','Pengajuan lembur kamu akan tampil di sini.')}
+        {lemburOtomatis.length===0&&folderKosong('Belum ada lembur','Lembur muncul otomatis setelah kamu clock out melewati jam pulang shift.')}
+        {lemburRows.length>0&&<><h3>Pengajuan izin lembur</h3><div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Tanggal</th><th>Alasan</th><th>Status</th></tr></thead><tbody>
+        {lemburRows.map(r=><tr key={r.id}><td>{fmtTgl(r.date)}</td><td>{r.reason}</td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status}</span></td></tr>)}
+        </tbody></table></div></>}
         </div>
       </div>}
       {waktuTab==='shift'&&<div className="profPage">
@@ -2926,12 +3053,15 @@ export default function App(){
       <h1 className="pageTitle">Gaji & Pajak Khusus Super Admin</h1>
       <p className="muted">Akses Admin sama seperti Super Admin untuk input data — karyawan baru, saldo cuti, absensi, jadwal — <b>kecuali informasi gaji dan pajak</b>. Nominal, potongan, dan PPh tidak ditampilkan untuk akun Admin.</p>
       <div className="row wrap"><button className="primary" onClick={()=>{setPayrollReport('absensi');setPayrollTab('laporan')}}>Buka Laporan Absensi</button><button onClick={()=>{setPayrollReport('lembur');setPayrollTab('laporan')}}>Buka Laporan Lembur</button><button onClick={()=>{setPayrollReport('gaji');setPayrollTab('laporan')}}>Rincian Gaji (terkunci)</button><button onClick={()=>go('employees')}>Input data karyawan</button></div></section>}
-    {payrollTab==='proses'&&!isAdmin&&(()=>{const rows=server&&payrollApi?payrollApi.map((r:any)=>({id:r.employee_id,name:r.name,hadir:'-',lembur:r.lembur,potongan:r.potongan,pajak:r.pajak,bersih:r.gaji_bersih}))
-        :recapRows.filter(r=>!isKaryawan||r.e.id===user.employeeId).slice(0,15).map(r=>{const bruto=r.lembur*25000;const pajak=0;return{id:r.e.id,name:r.e.name,hadir:r.hadir,lembur:r.lembur*25000,potongan:r.alpha*150000,pajak,bersih:bruto-pajak}});
-      return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Simulasi — nominal & PPh 21 bukan hitungan resmi.</p></div>
-      <button className="primary" onClick={()=>exportExcel('penggajian-lockin.xlsx',[['Nama','Lembur','Potongan','Pajak (PPh 21 simulasi)','Gaji bersih'],...rows.map((r:any)=>[r.name,String(r.lembur),String(r.potongan),String(r.pajak),String(r.bersih)])])}>Ekspor Excel</button></div>
-      <div className="tableWrap"><table><thead><tr><th>Nama</th><th>Hadir</th><th>Lembur</th><th>Potongan</th><th>Pajak (simulasi)</th><th>Gaji bersih</th></tr></thead><tbody>
-      {rows.map((r:any)=><tr key={r.id}><td>{r.name}</td><td>{r.hadir}</td><td>Rp{Number(r.lembur).toLocaleString('id-ID')}</td><td>Rp{Number(r.potongan).toLocaleString('id-ID')}</td><td>Rp{Number(r.pajak).toLocaleString('id-ID')}</td><td><b>Rp{Number(r.bersih).toLocaleString('id-ID')}</b></td></tr>)}
+    {payrollTab==='proses'&&!isAdmin&&(()=>{const rows=barisGaji.map(r=>({id:r.employeeId,name:r.name,pokok:r.basicSalary,
+        tunjangan:r.totalAllowance,lembur:r.allowances[2]||0,potonganTelat:r.deductions[0]||0,
+        bpjs:(r.deductions[2]||0)+(r.deductions[3]||0)+(r.deductions[4]||0),pajak:r.deductions[5]||0,
+        potongan:r.totalDeduction,bersih:r.takeHomePay}));
+      return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Potongan telat dihitung dari awal shift, lembur dari clock out user, dan <b>BPJS (Kesehatan/JHT/Pensiun) terhitung otomatis</b> dari upah. Simulasi — bukan hitungan resmi. Isi gaji pokok & tunjangan di Profil Karyawan → Penggajian → Info penggajian.</p></div>
+      <button className="primary" onClick={()=>exportExcel('penggajian-lockin.xlsx',[['Nama','Gaji pokok','Tunjangan+lembur','Potongan telat','BPJS otomatis','PPh 21','Total potongan','Gaji bersih'],...rows.map((r:any)=>[r.name,String(r.pokok),String(r.tunjangan),String(r.potonganTelat),String(r.bpjs),String(r.pajak),String(r.potongan),String(r.bersih)])])}>Ekspor Excel</button></div>
+      <div className="tableWrap"><table><thead><tr><th>Nama</th><th>Gaji pokok</th><th>Tunjangan + lembur</th><th>Potongan telat</th><th>BPJS otomatis</th><th>PPh 21</th><th>Total potongan</th><th>Gaji bersih</th></tr></thead><tbody>
+      {rows.map((r:any)=><tr key={r.id}><td><b>{r.name}</b><small className="cellSub">{r.id}</small></td><td>Rp{Number(r.pokok).toLocaleString('id-ID')}</td><td>Rp{Number(r.tunjangan).toLocaleString('id-ID')}<small className="cellSub">lembur Rp{Number(r.lembur).toLocaleString('id-ID')}</small></td><td>Rp{Number(r.potonganTelat).toLocaleString('id-ID')}</td><td>Rp{Number(r.bpjs).toLocaleString('id-ID')}</td><td>Rp{Number(r.pajak).toLocaleString('id-ID')}</td><td>Rp{Number(r.potongan).toLocaleString('id-ID')}</td><td><b>Rp{Number(r.bersih).toLocaleString('id-ID')}</b></td></tr>)}
+      {rows.length===0&&<tr><td colSpan={8}><p className="emptyNote">Belum ada data penggajian periode ini.</p></td></tr>}
       </tbody></table></div></section>})()}
   </div>}
 
@@ -3030,7 +3160,7 @@ export default function App(){
 
   {view==='settings'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan{settingsTab==='akun'?' · Akun Login & Aktivasi':settingsTab==='approval'?' · Jalur Approval':settingsTab==='akses'?' · 3 Akses Lockin':' · Umum & GPS'}</h1>
     {!isSuper&&<div className="banner warn">Pengaturan perusahaan & jalur approval hanya diubah Super Admin. {isAdmin?'Admin tetap bisa input karyawan, saldo cuti, absensi, dan jadwal.':''}</div>}
-    {settingsTab==='umum'&&<><form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on'};
+    {settingsTab==='umum'&&<><form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on',potonganTelatPerMenit:Math.max(0,Number(f.get('potonganTelatPerMenit'))||0),tarifLemburPerJam:Math.max(0,Number(f.get('tarifLemburPerJam'))||0),cutiTahunanPerTahun:Math.max(0,Number(f.get('cutiTahunanPerTahun'))||0)};
       if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
       else setSettings(baru);
       say('Pengaturan tersimpan.')}}>
@@ -3043,6 +3173,9 @@ export default function App(){
       <label className="check"><input name="radiusStrict" type="checkbox" defaultChecked={settings.radiusStrict!==false}/> Radius ketat: jarak + akurasi GPS harus ≤ radius</label>
       <label className="check"><input name="selfie" type="checkbox" defaultChecked={settings.selfie}/> Tampilkan swafoto opsional</label>
       <label className="check"><input name="gps" type="checkbox" defaultChecked={settings.gps}/> Wajib GPS</label>
+      <label>Potongan telat (Rp/menit, dari awal shift)<input name="potonganTelatPerMenit" type="number" min="0" defaultValue={settings.potonganTelatPerMenit??1000}/></label>
+      <label>Tarif lembur (Rp/jam, dari clock out user)<input name="tarifLemburPerJam" type="number" min="0" defaultValue={settings.tarifLemburPerJam??25000}/></label>
+      <label>Kuota cuti tahunan (hari/tahun)<input name="cutiTahunanPerTahun" type="number" min="0" max="365" defaultValue={settings.cutiTahunanPerTahun??12}/></label>
       </fieldset>
       <div className="row wrap">{isSuper&&<button className="primary">Simpan</button>}
       <button type="button" onClick={async()=>{try{const r=await fetch('/api/health');const j=await r.json();say('Backend: '+j.status+' · DB: '+j.database+' · mode: '+modeLabel)}catch{say('Backend belum terhubung — mode lokal. Deploy VPS untuk API + PostgreSQL.')}}}>Cek backend</button>
@@ -3127,10 +3260,15 @@ export default function App(){
   {modal&&<div className="modalScrim drawerScrim" onClick={()=>setModal(null)}><div role="dialog" aria-modal="true" className={'modal drawerPanel'+(['attEdit','attHistory'].includes(modal.type)?' modalWide':'')} onClick={e=>e.stopPropagation()}>
     <button className="modalX" aria-label="Tutup" onClick={()=>setModal(null)}><Icon n="x" size={19}/></button>
     {modal.type==='request'&&<form onSubmit={submitRequest}><h2>Pengajuan {modal.kind}</h2>
+      {modal.kind==='Lembur'&&<div className="banner info"><Icon n="info" size={17}/><span>Ini pengajuan <b>izin lembur</b>. Durasi lembur final <b>otomatis dari clock out kamu</b> setelah jam pulang shift — Admin tidak menginput durasi lembur.</span></div>}
       {isKaryawan?<><input type="hidden" name="empId" value={user.employeeId}/><p className="muted">Pengajuan untuk dirimu sendiri ({user.name}). Diteruskan ke {labelApprover({approverType:ruteUntuk(saya?.level||'',rute).approverType,approverPosition:ruteUntuk(saya?.level||'',rute).approverPosition} as Req)}.</p></>
-      :<label>Karyawan<PilihCustom name="empId">{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level}</option>)}</PilihCustom></label>}
+      :modal.kind==='Lembur'?<><input type="hidden" name="empId" value={user.employeeId}/><p className="muted">Pengajuan izin lembur hanya untuk dirimu sendiri ({user.name}); lembur karyawan lain terhitung dari clock out mereka sendiri.</p></>
+      :<label>Karyawan<PilihCustom name="empId">{emps.filter(e=>!sudahResign(e)).map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level} · saldo cuti {e.leaveBalance} hari</option>)}</PilihCustom></label>}
       <label>Jenis<PilihCustom name="kind" defaultValue={modal.kind}><option>Cuti</option><option>Lembur</option><option>Sakit</option><option>Koreksi Absensi</option><option>Izin</option><option>Ganti Shift</option></PilihCustom></label>
-      <label>Tanggal<TanggalCustom name="date" defaultValue={today()} required/></label>
+      <label>Kebijakan cuti / izin<PilihCustom name="policy" defaultValue={modal.kind==='Sakit'?'Sakit Dengan Surat Dokter':'Cuti Tahunan'}><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option><option>Izin Khusus</option></PilihCustom>
+      <small className="muted">Cuti Tahunan: kuota {settings.cutiTahunanPerTahun??12} hari/tahun, saldo berkurang otomatis saat disetujui.{isKaryawan?' Saldomu sekarang '+(saya?.leaveBalance??0)+' hari.':''}</small></label>
+      <div className="grid2 mini"><label>Tanggal mulai<TanggalCustom name="date" defaultValue={today()} required/></label>
+      <label>Tanggal selesai<TanggalCustom name="endDate" defaultValue={today()} required/></label></div>
       <label>Alasan<textarea name="reason" required placeholder="Tulis alasan…"/></label>
       <button className="primary big">Kirim pengajuan</button></form>}
     {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={...(modal.emp||{}),id:modal.emp?.id||Date.now(),nik:modal.emp?.nik||formatIdKaryawan(nomorIdBerikutnya(emps,bacaNomorIdBerikutnya())),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today(),leaveBalance:Number(f.get('leaveBalance')||12)};simpanKaryawan(emp,modal.emp?.id)}}>
@@ -3144,6 +3282,18 @@ export default function App(){
       <label>Shift<PilihCustom name="shift" defaultValue={modal.emp?.shift}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</PilihCustom></label>
       <label>Saldo cuti (hari)<input name="leaveBalance" type="number" min="0" max="365" defaultValue={modal.emp?.leaveBalance??12}/></label>
       <button className="primary big">Simpan</button></form>}
+    {modal.type==='resign'&&<form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
+      const tanggal=String(f.get('tanggal'));const alasan=String(f.get('alasan'));
+      if(!tanggal)return say('Tanggal efektif resign wajib diisi.');
+      if(await prosesResign(modal.emp,tanggal,alasan))setModal(null);}}>
+      <h2>Resign — {modal.emp.name}</h2>
+      <p className="muted">Status berubah menjadi <b>Resign</b>. Data karyawan, absensi, dan riwayat <b>tetap tersimpan</b> dan bisa dilihat di <b>Karyawan → Data Resign</b>. Ini berbeda dari Hapus yang menghilangkan karyawan dari daftar.</p>
+      <div className="kv"><span>ID karyawan</span><b>{modal.emp.nik}</b></div>
+      <div className="kv"><span>Departemen · jabatan</span><b>{modal.emp.dept} · {modal.emp.level}</b></div>
+      <label>Tanggal efektif resign<TanggalCustom name="tanggal" defaultValue={today()} required/></label>
+      <label>Alasan resign<PilihCustom name="alasan" defaultValue="Pengunduran diri"><option>Pengunduran diri</option><option>Habis kontrak</option><option>Pensiun</option><option>Mutasi / pindah perusahaan</option><option>Lainnya</option></PilihCustom></label>
+      <div className="row wrap modalActions"><button type="button" onClick={()=>setModal(null)}>Batal</button>
+      <button className="primary">Proses resign</button></div></form>}
     {modal.type==='shift'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);tambahShift({id:Date.now(),name:String(f.get('name')),start:String(f.get('start')),end:String(f.get('end')),grace:Number(f.get('grace'))})}}>
       <h2>Tambah shift</h2><label>Nama shift<input name="name" required placeholder="cth. Shift 1"/></label>
       <label>Jam masuk<JamCustom name="start" defaultValue="07:00" required/></label>
@@ -3239,7 +3389,7 @@ export default function App(){
 
     {modal.type==='attEdit'&&<EditAbsensiForm modal={modal} shifts={shifts} say={say} onClose={()=>setModal(null)}
       onSave={(baru:any,awal:any)=>{const e=modal.emp;
-        const ringkas=(x:any)=>'Shift '+(x.shift||'-')+', Clock In '+(x.clockIn||'-')+', Clock Out '+(x.clockOut||'-')+(x.timeOff?', '+x.timeOff:'')+', lembur sebelum '+(x.otBefore||'00:00')+', lembur sesudah '+(x.otAfter||'00:00');
+        const ringkas=(x:any)=>'Shift '+(x.shift||'-')+', Clock In '+(x.clockIn||'-')+', Clock Out '+(x.clockOut||'-')+(x.timeOff?', '+x.timeOff:'')+' (lembur otomatis dari Clock Out)';
         setAttEdits({...attEdits,[e.id+'|'+modal.tanggal]:baru});
         catatAttLog(e.id,modal.tanggal,'Edit','Dari ['+ringkas(awal)+'] menjadi ['+ringkas(baru)+'].');
         setModal(null);say('Absensi '+e.name+' diperbarui dan tercatat di riwayat.');}}/>}
@@ -3265,7 +3415,8 @@ export default function App(){
  </div>;
 }
 
-function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,buatEkspor,imporKaryawan,hitungEkspor,bukaProfil}:any){
+function Employees({emps,onDelete,onResign,onReactivate,server,query,setQuery,say,setModal,go,isSuper,buatEkspor,imporKaryawan,hitungEkspor,bukaProfil}:any){
+ const [empAksi,setEmpAksi]=useState(0);
  const [dept,setDept]=useState('Semua');
  const [cakupan,setCakupan]=useState('aktif'); // aktif | semua | resign
  const [halaman,setHalaman]=useState(1);
@@ -3300,7 +3451,13 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,
    say('Template impor .xlsx terunduh (54 kolom, 1 baris contoh). Employee ID boleh dikosongkan; Lockin memberi ID JWN urut otomatis.');};
  return <div className="wizardWrap"><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Karyawan</h1>
-   <p className="muted">{rows.length} karyawan ditampilkan · {jumlah.aktif} aktif · {jumlah.resign} resign{server?' · dari server':' · mode lokal'}</p></div>
+   <p className="muted">{rows.length} karyawan ditampilkan · {jumlah.aktif} aktif · {jumlah.resign} resign{server?' · dari server':' · mode lokal'}<br/>
+   <b>Resign</b> = status berubah, data & riwayat tetap tersimpan. <b>Hapus</b> = karyawan hilang dari daftar. Keduanya dibedakan di menu Aksi.</p>
+   <div className="row wrap empScopeChips" role="group" aria-label="Filter aktif resign">
+     <button type="button" className={'chipBtn'+(cakupan==='aktif'?' on':'')} aria-pressed={cakupan==='aktif'} onClick={()=>{setCakupan('aktif');setHalaman(1)}}>Aktif ({jumlah.aktif})</button>
+     <button type="button" className={'chipBtn'+(cakupan==='resign'?' on':'')} aria-pressed={cakupan==='resign'} onClick={()=>{setCakupan('resign');setHalaman(1)}}>Data Resign ({jumlah.resign})</button>
+     <button type="button" className={'chipBtn'+(cakupan==='semua'?' on':'')} aria-pressed={cakupan==='semua'} onClick={()=>{setCakupan('semua');setHalaman(1)}}>Semua ({jumlah.semua})</button>
+   </div></div>
   <div className="row wrap"><input placeholder="Cari nama / ID / posisi…" value={query} onChange={e=>{setQuery(e.target.value);setHalaman(1)}}/>
   <PilihCustom value={cakupan} onChange={e=>{setCakupan(e.target.value);setHalaman(1)}} aria-label="Filter status karyawan">
     <option value="aktif">Aktif saja ({jumlah.aktif})</option>
@@ -3364,12 +3521,22 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,
     </div>}
   </div>}
 
-  <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Employee ID</th><th>Organisasi</th><th>Level</th><th>Status</th><th>Shift</th><th>Saldo cuti</th><th>Aksi</th></tr></thead><tbody>
-  {tampil.map((e:Emp)=><tr key={e.id}><td><button type="button" className="empNameBtn" onClick={()=>bukaProfil(e.id)} title={'Lihat profil '+e.name} aria-label={'Lihat profil '+e.name}><span className="avatar sm">{initials(e.name)}</span><span className="empNameText">{e.name}{e.position&&<small className="cellSub">{e.position}</small>}</span></button></td><td>{e.nik}</td><td>{e.dept}</td><td>{e.levelRaw||e.level}</td>
-  <td><span className={'tag '+(resign(e)?'badTag':'ok')}>{resign(e)?'Resign':e.status}</span>{resign(e)&&e.resignDate&&<small className="cellSub">{e.resignDate}</small>}</td><td>{e.shift}</td><td>{e.leaveBalance} hari</td>
-  <td><span className="row"><button className="small" onClick={()=>setModal({type:'emp',emp:e})}>Ubah</button>
-  <button className="small danger" onClick={()=>{if(confirm('Hapus '+e.name+'?'))onDelete(e)}}>Hapus</button></span></td></tr>)}
-  {tampil.length===0&&<tr><td colSpan={8}><p className="emptyNote">Tidak ada karyawan pada filter ini.</p></td></tr>}
+  <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Employee ID</th><th>Organisasi</th><th>Level</th><th>Status</th>{cakupan!=='aktif'&&<><th>Tanggal resign</th><th>Alasan resign</th></>}<th>Shift</th><th>Saldo cuti tahunan</th><th>Aksi</th></tr></thead><tbody>
+  {tampil.map((e:Emp)=><tr key={e.id} className={empAksi===e.id?'attRowOpen':''}><td><button type="button" className="empNameBtn" onClick={()=>bukaProfil(e.id)} title={'Lihat profil '+e.name} aria-label={'Lihat profil '+e.name}><span className="avatar sm">{initials(e.name)}</span><span className="empNameText">{e.name}{e.position&&<small className="cellSub">{e.position}</small>}</span></button></td><td>{e.nik}</td><td>{e.dept}</td><td>{e.levelRaw||e.level}</td>
+  <td><span className={'tag '+(resign(e)?'badTag':'ok')}>{resign(e)?'Resign':e.status}</span></td>
+  {cakupan!=='aktif'&&<><td>{resign(e)?(e.resignDate||'-'):'-'}</td><td>{resign(e)?(e.resignReason||'-'):'-'}</td></>}
+  <td>{e.shift}</td><td>{e.leaveBalance} hari</td>
+  <td className="aksiCell"><button className="aksiBtn" aria-haspopup="menu" aria-expanded={empAksi===e.id} onClick={()=>setEmpAksi(empAksi===e.id?0:e.id)}>Aksi <Icon n="chevD" size={14}/></button>
+    {empAksi===e.id&&<div className="aksiMenu" role="menu">
+      <button onClick={()=>{setEmpAksi(0);bukaProfil(e.id)}}>Lihat profil</button>
+      <button onClick={()=>{setEmpAksi(0);setModal({type:'emp',emp:e})}}>Ubah data</button>
+      {!resign(e)
+        ?<button onClick={()=>{setEmpAksi(0);onResign(e)}}>Resign…<small className="cellSub">Data & riwayat tetap tersimpan</small></button>
+        :<button onClick={()=>{setEmpAksi(0);if(confirm('Aktifkan kembali '+e.name+'? Status kembali Tetap dan tanggal resign dikosongkan.'))onReactivate(e)}}>Aktifkan kembali</button>}
+      <button className="dangerMenu" onClick={()=>{setEmpAksi(0);
+        if(confirm('HAPUS '+e.name+' ('+e.nik+') dari daftar karyawan?\n\nIni BUKAN resign: karyawan hilang dari daftar dan tidak bisa dipulihkan dari menu ini.\nKalau karyawan berhenti bekerja, pakai menu Resign agar data & riwayatnya tetap tersimpan.'))onDelete(e)}}>Hapus karyawan…<small className="cellSub">Hilang dari daftar, bukan resign</small></button>
+    </div>}</td></tr>)}
+  {tampil.length===0&&<tr><td colSpan={cakupan==='aktif'?8:10}><p className="emptyNote">{cakupan==='resign'?'Belum ada data karyawan resign.':'Tidak ada karyawan pada filter ini.'}</p></td></tr>}
   </tbody></table></div>
   <div className="inboxPager">
     <button disabled={hal<=1} onClick={()=>setHalaman(hal-1)}>‹ Sebelumnya</button>
@@ -3689,6 +3856,16 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
       ?<div className="detailRow"><span>Potongan Keterlambatan (Rp)</span><NominalRupiah value={d.potonganTelat} onChangeValue={(v:number)=>set('potonganTelat',v)}/></div>
       :<div className="detailRow"><span>Potongan Keterlambatan</span><b>{rp(d.potonganTelat)} <span className="tag">Formula</span></b></div>}
     {teks('komponen','Potongan PPh 21','potonganPph','number')}
+    {(()=>{const upah=(Number(d.gajiPokok)||0)+(Number(d.tunjanganProfesi)||0)+(Number(d.tunjanganPosisi)||0);
+      const bpjs=hitungBpjsKaryawan(upah,d);
+      return <>
+        <div className="payrollDefault">POTONGAN OTOMATIS BPJS (dari upah {rp(upah)})</div>
+        <BarisDetail label="BPJS Kesehatan karyawan (1%, plafon Rp12 jt)" value={rp(bpjs.kes)}/>
+        <BarisDetail label="JHT karyawan (2%)" value={rp(bpjs.jht)}/>
+        <BarisDetail label="Jaminan Pensiun karyawan (1%, plafon Rp10.547.400)" value={rp(bpjs.jp)}/>
+        <BarisDetail label="Total potongan BPJS otomatis" value={rp(bpjs.total)}/>
+        <p className="muted">Terhitung otomatis saat Super Admin mengisi gaji pokok & tunjangan. Komponen yang ditanggung perusahaan tidak memotong gaji. Simulasi — hitungan resmi mengikuti aturan payroll perusahaan.</p>
+      </>})()}
     <BarisDetail label="Total tunjangan komponen" value={rp(Number(d.tunjanganProfesi)+Number(d.tunjanganPosisi))}/>
    </div></div>
   <div className="row wrap payrollBottom"><button className="primary" onClick={()=>go('payroll')}>{isKaryawan?'Lihat slip gaji saya':'Lihat penggajian & pajak'}</button>
@@ -3699,7 +3876,7 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
 function PengunduranMassal({emps,go,say,onProcess}:any){
  const [sel,setSel]=useState<number[]>([]); const [q,setQ]=useState(''); const [tanggal,setTanggal]=useState(today()); const [alasan,setAlasan]=useState('Pengunduran diri');
  const aktif=emps.filter((e:Emp)=>e.status!=='Resign'&&(e.name+e.nik+e.dept).toLowerCase().includes(q.toLowerCase()));
- const riwayat=emps.filter((e:Emp)=>e.status==='Resign');
+ const riwayat=emps.filter((e:Emp)=>e.status==='Resign'||!!e.resignDate);
  const toggle=(id:number)=>setSel(sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]);
  return <div className="wizardWrap"><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Pengunduran diri massal</h1><p className="muted">Pilih beberapa karyawan, tentukan tanggal efektif, lalu proses sekaligus. Status berubah menjadi Resign.</p></div>
@@ -3717,12 +3894,13 @@ function PengunduranMassal({emps,go,say,onProcess}:any){
   <div className="row wrap"><button className="primary" onClick={async()=>{
    if(!tanggal){tandaiSalah('[data-validasi="tanggal-resign"]','Tanggal efektif wajib diisi.');return say('Tanggal efektif wajib diisi.');}
    if(!sel.length){tandaiSalah('[data-validasi="pilih-resign"]','Pilih minimal satu karyawan dulu.');return say('Pilih minimal satu karyawan dulu.');}
-   if(confirm(`Proses pengunduran diri ${sel.length} karyawan efektif ${tanggal} (${alasan})?`)){if(await onProcess(sel))setSel([])}}}>Proses {sel.length||''} pengunduran diri</button>
+   if(confirm(`Proses pengunduran diri ${sel.length} karyawan efektif ${tanggal} (${alasan})? Data mereka tetap tersimpan sebagai Resign, bukan dihapus.`)){if(await onProcess(sel,tanggal,alasan))setSel([])}}}>Proses {sel.length||''} pengunduran diri</button>
   <button onClick={()=>go('employees')}>Kembali ke Daftar karyawan</button></div>
-  <h3>Sudah resign ({riwayat.length})</h3>
+  <h3>Data karyawan resign ({riwayat.length})</h3>
+  <p className="muted">Resign bukan hapus: data di bawah tetap tersimpan lengkap dengan tanggal dan alasannya.</p>
   {riwayat.length===0?<p className="emptyNote">Belum ada karyawan berstatus Resign.</p>
-  :<div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Departemen</th><th>Jabatan</th><th>Status</th></tr></thead><tbody>
-   {riwayat.map((e:Emp)=><tr key={e.id}><td>{e.name}</td><td>{e.dept}</td><td>{e.level}</td><td><span className="tag bad">Resign</span></td></tr>)}
+  :<div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Employee ID</th><th>Departemen</th><th>Jabatan</th><th>Tanggal resign</th><th>Alasan</th><th>Status</th></tr></thead><tbody>
+   {riwayat.map((e:Emp)=><tr key={e.id}><td><b>{e.name}</b></td><td>{e.nik}</td><td>{e.dept}</td><td>{e.level}</td><td>{e.resignDate||'-'}</td><td>{e.resignReason||'-'}</td><td><span className="tag bad">Resign</span></td></tr>)}
    </tbody></table></div>}
  </section></div>;
 }

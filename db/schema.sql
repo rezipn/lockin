@@ -162,3 +162,9 @@ FROM employees WHERE nik ~ '^JWN[0-9]+$'
 ON CONFLICT(key) DO UPDATE
 SET value = to_jsonb(GREATEST((settings.value #>> '{}')::bigint,
                               (EXCLUDED.value #>> '{}')::bigint));
+
+-- Revisi: data resign (alasan) + cuti tahunan/lembur otomatis.
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS resign_reason TEXT;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS policy TEXT;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS end_date DATE;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS days INT NOT NULL DEFAULT 1;

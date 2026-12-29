@@ -266,8 +266,31 @@ Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Rincian Gaji**.
   uji `db:migrate` + login + absensi sekali di VPS/staging sebelum pilot.
 - Belum ada UI pembuatan akun login karyawan/Admin (massal maupun satu-satu).
   Ganti kata sandi sendiri sudah ada di Pengaturan akun.
-- Penggajian masih simulasi nominal dummy; rekap alpha belum dihitung dari jadwal
-  (lembur dihitung dari pengajuan lembur yang disetujui, bukan jam).
+- Penggajian masih simulasi nominal dummy; rekap alpha belum dihitung dari jadwal.
+  Lembur dihitung otomatis dari clock out user setelah jam pulang shift (Admin
+  tidak input durasi manual); potongan telat dihitung dari awal jam masuk shift.
 - Belum ada audit wajah otomatis — selfie diaudit manual oleh Super Admin/Admin.
 - Roster per tanggal (jadwal bergilir mingguan) belum ada; yang ada shift tetap per karyawan
   yang bisa diubah admin di hari yang sama.
+
+## Revisi karyawan/resign, absensi, lembur, cuti, BPJS
+- **Karyawan** punya menu **Aksi** per baris: Lihat profil, Ubah data,
+  **Resign…** (status berubah, tanggal + alasan tersimpan, data & riwayat
+  tetap ada di chip **Data Resign**, bisa Aktifkan kembali), dan
+  **Hapus karyawan…** (hilang dari daftar, bukan resign). Pengunduran diri
+  massal juga menyimpan tanggal efektif + alasan.
+- **Absensi:** kartu statistik Hadir/Telat/**Belum clock in** bisa diklik;
+  klik Belum clock in menampilkan semua user yang belum absen pada tanggal itu.
+- **Telat:** status telat setelah toleransi, tetapi menit potongan dihitung
+  dari awal jam masuk shift (tab Potongan; tarif per menit diatur Super Admin).
+- **Lembur:** otomatis dari clock out user sendiri setelah jam pulang shift;
+  Admin tidak bisa input durasi lembur (form, Edit Absensi, dan API menolak).
+  Tampilan user mengikuti jam clock out yang dia input. Tarif per jam diatur
+  Super Admin (simulasi).
+- **Cuti tahunan:** kuota 12 hari/tahun (diatur Super Admin), saldo tampil di
+  daftar karyawan & form pengajuan, pengajuan melebihi saldo ditolak, dan
+  saldo berkurang sekali saat disetujui (lokal + server + PostgreSQL).
+- **BPJS otomatis:** saat Super Admin input gaji pokok/tunjangan, iuran
+  karyawan terhitung otomatis (Kesehatan 1% plafon Rp12 jt, JHT 2%,
+  Jaminan Pensiun 1% plafon Rp10.547.400; komponen ditanggung perusahaan
+  tidak memotong gaji). Tetap simulasi, bukan payroll resmi.
