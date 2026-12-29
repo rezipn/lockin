@@ -94,18 +94,12 @@ const ruteUntuk = (jabatan, rute) => {
     : { approver_type: 'super_admin', approver_position: null };
 };
 
-// ---------- mode demo in-memory (tanpa DATABASE_URL) ----------
-const DEPT = ['Produksi', 'Cutting', 'QC', 'Gudang', 'PPIC', 'HR & GA', 'Keuangan', 'Ekspor-Impor'];
-const NAMA = ['Andi Pratama', 'Budi Santoso', 'Citra Lestari', 'Dewi Anggraini', 'Eko Wijaya', 'Fitri Rahmawati', 'Galih Permana', 'Hana Kusuma', 'Irfan Hakim', 'Joko Susilo', 'Kartika Sari', 'Lukman Nulhakim', 'Maya Putri', 'Nanda Rizki', 'Oktavia Rini', 'Putra Mahesa', 'Rina Amelia', 'Sigit Purnomo', 'Tania Dewi', 'Umar Faruq', 'Vina Melati', 'Wahyu Hidayat', 'Yuni Astuti', 'Zaki Ramadhan'];
+// ---------- server tanpa database: mulai kosong ----------
+// Tidak ada karyawan, absensi, pengajuan, atau akun dummy. Shift dan jalur
+// approval hanya konfigurasi awal. Data mode ini hilang saat server restart.
 const demo = {
   seq: 1000,
-  employees: NAMA.map((name, i) => ({
-    id: i + 1, nik: 'EMP-' + (1001 + i), name, department: DEPT[i % DEPT.length],
-    level: i % 9 === 0 ? 'Pemimpin' : i % 5 === 0 ? 'Staf' : 'Operator',
-    status: i % 7 === 0 ? 'Kontrak' : i % 4 === 0 ? 'Percobaan' : 'Tetap',
-    gender: i % 3 === 0 ? 'Laki-laki' : 'Perempuan', shift_name: ['Pagi', 'Siang', 'Malam'][i % 3],
-    join_date: `202${2 + (i % 3)}-0${1 + (i % 9)}-15`, leave_balance: 12 - (i % 5), active: true,
-  })),
+  employees: [],
   shifts: [
     { id: 1, name: 'Pagi', start_time: '07:00', end_time: '15:00', grace_minutes: 10 },
     { id: 2, name: 'Siang', start_time: '15:00', end_time: '23:00', grace_minutes: 10 },
@@ -113,42 +107,18 @@ const demo = {
     { id: 4, name: 'Kantor', start_time: '08:00', end_time: '17:00', grace_minutes: 15 },
   ],
   attendance: [],
-  requests: [
-    { id: 1, employee_id: 3, kind: 'Cuti', request_date: hariIni(), reason: 'Keperluan keluarga', status: 'Menunggu', approver_type: 'job_position', approver_position: 'Pemimpin', created_at: new Date().toISOString() },
-    { id: 2, employee_id: 5, kind: 'Lembur', request_date: hariIni(), reason: 'Selesaikan order prioritas', status: 'Menunggu', approver_type: 'job_position', approver_position: 'Pemimpin', created_at: new Date().toISOString() },
-    { id: 3, employee_id: 8, kind: 'Koreksi Absensi', request_date: hariIni(), reason: 'HP mati saat absen masuk', status: 'Menunggu', approver_type: 'job_position', approver_position: 'Pemimpin', created_at: new Date().toISOString() },
-    { id: 4, employee_id: 2, kind: 'Sakit', request_date: hariIni(), reason: 'Surat dokter terlampir', status: 'Disetujui', approver_type: 'job_position', approver_position: 'Pemimpin', created_at: new Date().toISOString() },
-    { id: 5, employee_id: 10, kind: 'Cuti', request_date: hariIni(), reason: 'Urusan keluarga di luar kota', status: 'Menunggu', approver_type: 'super_admin', approver_position: null, created_at: new Date().toISOString() },
-  ],
+  requests: [],
   approvalRoutes: { ...RUTE_DEFAULT },
-  settings: { company: 'PT Contoh Manufaktur', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true, quota: 'unlimited' },
+  settings: { company: 'PT Jumpwin Sports Indonesia', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true, quota: 'unlimited' },
   accountTokens: [],
-  users: [
-    { id: 1, email: 'superadmin@contoh.id', password: 'demo123', name: 'Super Admin', role: 'super_admin', employee_id: 25, activated_at: new Date().toISOString() },
-    { id: 2, email: 'admin@contoh.id', password: 'demo123', name: 'Admin HR', role: 'admin', employee_id: 26, activated_at: new Date().toISOString() },
-    { id: 3, email: 'karyawan@contoh.id', password: 'demo123', name: 'Andi Pratama', role: 'karyawan', employee_id: 1, employee_code: 'EMP-1001', phone: '0812-0000-1001', activated_at: new Date().toISOString() },
-  ],
+  users: [],
 };
-demo.employees[9].level = 'Manajer'; // contoh pemohon tanpa jalur jabatan -> approval default Super Admin
-// Semua role tetap absen untuk dirinya: Super Admin & Admin demo terhubung ke data karyawan dummy.
-demo.employees.push(
-  { id: 25, nik: 'EMP-1025', name: 'Super Admin Contoh', department: 'HR & GA', level: 'Manajer', status: 'Tetap', gender: 'Laki-laki', shift_name: 'Kantor', join_date: '2024-01-15', leave_balance: 12, active: true },
-  { id: 26, nik: 'EMP-1026', name: 'Admin HR Contoh', department: 'HR & GA', level: 'Staf', status: 'Tetap', gender: 'Perempuan', shift_name: 'Kantor', join_date: '2024-02-15', leave_balance: 12, active: true },
-);
-demo.attendance = demo.employees.slice(0, 18).map((e, i) => ({
-  id: i + 1, employee_id: e.id, work_date: hariIni(), type: 'Masuk',
-  clock_time: new Date(`${hariIni()}T0${6 + (i % 2)}:${String(42 + i).padStart(2, '0')}:00+07:00`).toISOString(),
-  latitude: -6.9667, longitude: 110.4167, distance_m: 40 + i * 7,
-  status: i > 14 ? 'Telat' : 'Tepat waktu', selfie_path: null, note: 'GPS + selfie',
-}));
 
 // ---------- akses data (PostgreSQL / demo) ----------
 const SETTINGS_AWAL = {
-  company: 'PT Contoh Manufaktur', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true,
-  // Info perusahaan: semua dummy/contoh, bukan NPWP/alamat/tanda tangan asli.
-  industry: 'Manufaktur garmen (contoh)', company_email: 'hr@contoh.id', company_phone: '0800-0000-0000 (contoh)',
-  address: 'Alamat contoh — ganti dengan alamat perusahaan (dummy)',
-  npwp: '00.000.000.0-000.000 (dummy)', signature: '', quota: 'unlimited',
+  company: 'PT Jumpwin Sports Indonesia', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true,
+  industry: 'Manufaktur garmen', company_email: '', company_phone: '',
+  address: '', npwp: '', signature: '', quota: 'unlimited',
 };
 async function ambilSettings() {
   if (!pool) return { ...SETTINGS_AWAL, ...demo.settings };
@@ -362,20 +332,84 @@ app.use((_req, res, next) => {
 });
 app.use(express.json({ limit: '1mb' })); // selfie terkompres ~80-120KB
 
+async function setupDiperlukan() {
+  if (!pool) return demo.users.length === 0;
+  const { rows } = await pool.query('SELECT COUNT(*)::int AS n FROM users');
+  return rows[0].n === 0;
+}
 app.get('/api/health', bungkus(async (_req, res) => {
-  let database = 'demo-in-memory';
+  let database = 'memory';
   if (pool) { try { await pool.query('SELECT 1'); database = 'postgresql-ok'; } catch { database = 'postgresql-error'; } }
-  res.json({ status: 'ok', database, mode: pool ? 'vps' : 'demo-server', time: new Date().toISOString() });
+  res.json({ status: 'ok', database, mode: pool ? 'vps' : 'memory-server',
+    setupRequired: await setupDiperlukan(), time: new Date().toISOString() });
 }));
 
 // ---------- masuk ----------
-app.get('/api/auth/options', (_req, res) => {
-  res.json({
+app.get('/api/auth/options', bungkus(async (_req, res) => {
+  res.json({ setupRequired: await setupDiperlukan(),
     captcha: { provider: CAPTCHA_PROVIDER, siteKey: captchaSiap ? CAPTCHA_SITE_KEY : '', required: captchaWajib, simulation: !captchaSiap },
     ssoConfigured: Boolean(process.env.SAML_IDP_METADATA_URL && process.env.SAML_ENTITY_ID && process.env.SAML_ACS_URL),
     passwordResetEmailConfigured: emailSiap(), emailConfigured: emailSiap(),
   });
-});
+}));
+// Setup pertama: hanya berjalan saat belum ada akun sama sekali. Di
+// production wajib kode SETUP_TOKEN dari .env VPS agar pengunjung pertama
+// tidak bisa merebut akun Super Admin.
+app.post('/api/auth/setup', bungkus(async (req, res) => {
+  if (!batasiPercobaan(req, 'setup', 5)) return res.status(429).json({ error: 'Terlalu banyak percobaan setup. Tunggu 15 menit lalu coba lagi.' });
+  if (!(await verifikasiCaptcha(req, res))) return;
+  const name = teks(req.body?.name, 80);
+  const email = teks(req.body?.email, 160).toLowerCase();
+  const nik = teks(req.body?.nik, 40).toUpperCase();
+  const phone = teks(req.body?.phone, 30);
+  const dept = teks(req.body?.dept, 80) || 'HR & GA';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const konfirmasi = typeof req.body?.password_confirmation === 'string' ? req.body.password_confirmation : '';
+  if (!name || !emailValid(email) || !nik) return res.status(400).json({ error: 'Nama, email valid, dan ID karyawan Super Admin wajib diisi.' });
+  if (password.length < 8) return res.status(400).json({ error: 'Kata sandi Super Admin minimal 8 karakter.' });
+  if (password !== konfirmasi) return res.status(400).json({ error: 'Konfirmasi kata sandi tidak sama.' });
+  if (process.env.NODE_ENV === 'production') {
+    const wajib = process.env.SETUP_TOKEN || '';
+    const diberi = typeof req.body?.setup_token === 'string' ? req.body.setup_token : '';
+    const cocok = wajib.length >= 16 && diberi.length === wajib.length
+      && crypto.timingSafeEqual(Buffer.from(diberi), Buffer.from(wajib));
+    if (!cocok) return res.status(403).json({ error: 'Kode setup tidak valid. Isi SETUP_TOKEN (minimal 16 karakter) di .env VPS lalu masukkan kode yang sama.' });
+  }
+  let u = null;
+  if (!pool) {
+    if (demo.users.length) return res.status(409).json({ error: 'Super Admin sudah dibuat. Masuk dengan akun yang ada.' });
+    const emp = { id: ++demo.seq, nik, name, email, phone, department: dept, level: 'Manajer',
+      status: 'Tetap', gender: '', shift_name: 'Kantor',
+      join_date: new Date().toISOString().slice(0, 10), leave_balance: 12, active: true };
+    demo.employees.push(emp);
+    u = { id: ++demo.seq, email, password, name, role: 'super_admin', employee_id: emp.id,
+      employee_code: nik, phone, activated_at: new Date().toISOString(),
+      password_changed_at: new Date().toISOString(), invited_at: null };
+    demo.users.push(u);
+  } else {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('lockin-setup-pertama'))");
+      const { rows: hitung } = await client.query('SELECT COUNT(*)::int AS n FROM users');
+      if (hitung[0].n > 0) { await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Super Admin sudah dibuat. Masuk dengan akun yang ada.' }); }
+      const { rows: emps } = await client.query(
+        `INSERT INTO employees(nik,name,department,level,status,shift_name,join_date,leave_balance,active,email,phone)
+         VALUES($1,$2,$3,'Manajer','Tetap','Kantor',CURRENT_DATE,12,true,$4,$5) RETURNING id`,
+        [nik, name, dept, email, phone || null]);
+      const { rows } = await client.query(
+        `INSERT INTO users(email,password_hash,name,role,employee_id,activated_at,password_changed_at)
+         VALUES($1,$2,$3,'super_admin',$4,now(),now()) RETURNING *`,
+        [email, hashPw(password), name, emps[0].id]);
+      await client.query('COMMIT');
+      u = rows[0];
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; }
+    finally { client.release(); }
+  }
+  const user = akunPublik(u);
+  res.status(201).json({ ok: true, token: sign({ ...user, exp: Date.now() + 864e5 }), user });
+}));
 app.post('/api/auth/login', bungkus(async (req, res) => {
   if (!batasiPercobaan(req, 'login')) return res.status(429).json({ error: 'Terlalu banyak percobaan masuk. Tunggu 15 menit lalu coba lagi.' });
   if (!(await verifikasiCaptcha(req, res))) return;

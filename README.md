@@ -3,8 +3,8 @@
 Absensi seperti HRIS pada umumnya: dashboard, karyawan, absensi **GPS + selfie**,
 shift/roster fleksibel, persetujuan (cuti/lembur/sakit/koreksi/luar radius), rekap + ekspor CSV,
 penggajian simulasi, pengaturan akun (foto profil + ganti kata sandi + slip gaji),
-info perusahaan (kuota karyawan **unlimited**, logo Jumpwin, NPWP/alamat/tanda tangan dummy),
-dan peta radius GPS kantor. Tata letak terinspirasi pola HRIS umum; logo, aset, dan data adalah dummy/original.
+info perusahaan (kuota karyawan **unlimited**, logo Jumpwin), dan peta radius GPS kantor.
+Lockin mulai **kosong**: tidak ada karyawan, absensi, atau akun dummy/demo.
 Seluruh tampilan dan status memakai Bahasa Indonesia (Tetap/Percobaan/Kontrak,
 Menunggu/Disetujui/Ditolak, Tepat waktu/Telat/Di luar radius).
 
@@ -19,23 +19,34 @@ Menunggu/Disetujui/Ditolak, Tepat waktu/Telat/Di luar radius).
 ## Dua mode — baca ini dulu (jujur)
 | Mode | Kapan | Data |
 |---|---|---|
-| **Demo lokal** | Dibuka statis / `npm run dev` / `?demo`, backend tidak terdeteksi | Dummy di `localStorage` browser itu saja. Antar HP **tidak** berbagi data. |
+| **Mode lokal** | Dibuka statis / `npm run dev`, backend tidak terdeteksi | Mulai kosong di `localStorage` browser itu saja. Antar HP **tidak** berbagi data. |
 | **Terhubung VPS** | Dibuka dari domain VPS (backend + PostgreSQL jalan) | Bersama: login lewat API, semua karyawan/shift/absensi/pengajuan/pengaturan/rekap dari server. |
 
 Indikator mode tampil di halaman masuk dan bilah atas. Di mode VPS, kalau API gagal
 tampil pesan error Bahasa Indonesia — aplikasi **tidak** diam-diam jatuh ke data lokal.
 
 Ada juga mode uji backend tanpa database (`npm run build && npm start` tanpa `DATABASE_URL`):
-data demo in-memory di server (hilang saat restart), indikatornya "Terhubung server demo".
-Akun demo (`superadmin@` / `admin@` / `karyawan@contoh.id`, kata sandi demo) **hanya** ada di
-mode itu; di production (`NODE_ENV=production`) server menolak jalan tanpa `DATABASE_URL`
-dan `JWT_SECRET` asli, dan akun demo tidak berlaku.
+data kosong in-memory di server (hilang saat restart). Tidak ada akun bawaan di mode mana pun;
+di production (`NODE_ENV=production`) server menolak jalan tanpa `DATABASE_URL`
+dan `JWT_SECRET` asli.
+
+## Setup pertama (Super Admin → Admin → user)
+1. Buka Lockin saat belum ada akun: layar **Buat Super Admin pertama** tampil.
+   Di VPS production, isi juga kode `SETUP_TOKEN` dari `.env` (minimal 16 karakter acak)
+   agar pengunjung pertama tidak bisa merebut Super Admin. Setelah satu akun ada,
+   endpoint setup terkunci permanen.
+2. Super Admin langsung masuk, lalu buat karyawan Admin + undang akunnya
+   (Tambah karyawan → akses Admin). Admin membuka tautan aktivasi (72 jam),
+   membuat kata sandi sendiri, lalu masuk.
+3. Admin/Super Admin membuat user pertama dengan cara yang sama.
+Di mode lokal/GitHub Pages tautan aktivasi hanya bekerja di browser yang sama
+dan email tidak dikirim; email asli membutuhkan VPS + SMTP.
 
 ## Jalan lokal (uji)
 ```bash
 npm install
-npm run dev                    # frontend demo lokal, data dummy di browser
-# atau full-stack demo in-memory:
+npm run dev                    # frontend mode lokal, mulai kosong di browser
+# atau full-stack in-memory (mulai kosong):
 npm run build && npm start     # http://localhost:3000
 ```
 
@@ -47,15 +58,14 @@ npm run build && npm start     # http://localhost:3000
 1. Arahkan DNS domain/subdomain (mis. `absensi.perusahaan.id`) ke IP VPS (record A).
 2. Di VPS (Ubuntu): pasang Docker, lalu unggah folder ini.
 3. `cp .env.example .env` lalu isi `DOMAIN`, `DB_PASSWORD`, `JWT_SECRET` (acak panjang),
-   `SUPER_ADMIN_EMAIL` (atau `ADMIN_EMAIL`), `ADMIN_PASSWORD` (kuat, jangan dipakai di tempat lain). Jangan commit `.env`.
+   dan `SETUP_TOKEN` (acak, minimal 16 karakter). Jangan commit `.env`.
 4. `docker compose up -d --build`
-5. Buat tabel + akun admin pertama (migrate):
+5. Buat tabel (migrate; tidak membuat akun apa pun):
    `docker compose exec app npm run db:migrate`
-   (container app sudah membawa `DATABASE_URL`/`ADMIN_*` dari `.env`).
 6. Buka `https://DOMAIN` — Caddy mengurus sertifikat HTTPS otomatis.
    HTTPS wajib agar kamera + GPS berfungsi di browser HP.
-7. Masuk sebagai Super Admin, atur koordinat/radius kantor di Pengaturan, buat shift,
-   lalu masukkan karyawan pilot. Akun login dibuat dari **Pengaturan → Akun Login &
+7. Buka Lockin, buat Super Admin pertama dengan kode `SETUP_TOKEN`, atur
+   koordinat/radius kantor di Pengaturan, buat Admin, lalu masukkan karyawan pilot. Akun login dibuat dari **Pengaturan → Akun Login &
    Undangan Aktivasi** (atau langkah Undang karyawan): hanya Super Admin/Admin;
    Admin hanya membuat akun Karyawan, akun Admin/Super Admin hanya oleh Super Admin.
    User menerima email tautan sekali pakai (72 jam), membuat kata sandi sendiri di HP,

@@ -68,7 +68,7 @@ INSERT INTO shifts(name,start_time,end_time,grace_minutes) VALUES
  ('Pagi','07:00','15:00',10),('Siang','15:00','23:00',10),('Malam','23:00','07:00',10),('Kantor','08:00','17:00',15)
 ON CONFLICT (name) DO NOTHING;
 INSERT INTO settings(key,value) VALUES
- ('office','{"company":"PT Contoh Manufaktur","lat":-6.9667,"lng":110.4167,"radius":200,"selfie":true,"gps":true}'::jsonb)
+ ('office','{"company":"PT Jumpwin Sports Indonesia","lat":-6.9667,"lng":110.4167,"radius":200,"selfie":true,"gps":true}'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 -- Ekspor/impor karyawan 54 kolom (2026-12-23): kolom tambahan hasil impor

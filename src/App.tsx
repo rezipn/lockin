@@ -98,25 +98,18 @@ const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date)
 const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null});
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
-const NAMES=['Andi Pratama','Budi Santoso','Citra Lestari','Dewi Anggraini','Eko Wijaya','Fitri Rahmawati','Galih Permana','Hana Kusuma','Irfan Hakim','Joko Susilo','Kartika Sari','Lukman Nulhakim','Maya Putri','Nanda Rizki','Oktavia Rini','Putra Mahesa','Rina Amelia','Sigit Prasetyo','Tania Dewi','Umar Faruq','Vina Melati','Wahyu Hidayat','Yuni Astuti','Zaki Ramadhan'];
-const seedEmp:Emp[]=[...NAMES.map((name,i)=>({id:i+1,nik:'EMP-'+String(1001+i),name,dept:DEPTS[i%DEPTS.length],level:i===9?'Manajer':i%9===0?'Pemimpin':i%5===0?'Staf':'Operator',status:i%7===0?'Kontrak':i%4===0?'Percobaan':'Tetap',gender:i%3===0?'Laki-laki':'Perempuan',shift:['Pagi','Siang','Malam'][i%3],join:`202${2+(i%3)}-0${1+(i%9)}-15`,leaveBalance:12-(i%5),email:i===0?'karyawan@contoh.id':`karyawan${i+1}@contoh.id`,phone:'0812-0000-'+String(1001+i)})),
- {id:25,nik:'EMP-1025',name:'Super Admin Contoh',dept:'HR & GA',level:'Manajer',status:'Tetap',gender:'Laki-laki',shift:'Kantor',join:'2024-01-15',leaveBalance:12,email:'superadmin@contoh.id',phone:'0812-0000-1025'},
- {id:26,nik:'EMP-1026',name:'Admin HR Contoh',dept:'HR & GA',level:'Staf',status:'Tetap',gender:'Perempuan',shift:'Kantor',join:'2024-02-15',leaveBalance:12,email:'admin@contoh.id',phone:'0812-0000-1026'}];
-const seedShift:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
+// Lockin mulai KOSONG: tidak ada karyawan, absensi, pengajuan, atau akun
+// bawaan. Akun pertama dibuat lewat layar setup Super Admin (first-run),
+// lalu Super Admin mengundang Admin, dan Admin/Super Admin mengundang user.
+const SHIFT_AWAL:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
 const today=()=>new Date().toISOString().slice(0,10);
-const seedAtt:Att[]=seedEmp.slice(0,18).map((e,i)=>({id:i+1,empId:e.id,date:today(),type:'Masuk',time:`0${6+(i%2)}:${String(42+i).padStart(2,'0')}`,lat:-6.9667,lng:110.4167,dist:40+i*7,status:i>14?'Telat':'Tepat waktu',note:'GPS + selfie'}));
-const seedCutiHist:Req[]=[
- {id:101,empId:3,kind:'Cuti',date:'2026-11-30',endDate:'2026-11-30',days:1,policy:'Cuti Tahunan',policyCode:'CT',reason:'Keperluan keluarga',status:'Ditolak',attachment:true,approverType:'job_position',approverPosition:'Pemimpin'},
- {id:102,empId:5,kind:'Sakit',date:'2026-11-10',endDate:'2026-11-10',days:1,policy:'Sakit Tanpa Surat Dokter',policyCode:'S',reason:'Tidak enak badan',status:'Ditolak',approverType:'job_position',approverPosition:'Pemimpin'},
- {id:103,empId:5,kind:'Sakit',date:'2026-11-10',endDate:'2026-11-10',days:1,policy:'Sakit Tanpa Surat Dokter',policyCode:'S',reason:'Tidak enak badan',status:'Dibatalkan',approverType:'job_position',approverPosition:'Pemimpin'},
- {id:104,empId:8,kind:'Sakit',date:'2026-10-31',endDate:'2026-10-31',days:1,policy:'Sakit Tanpa Surat Dokter',policyCode:'S',reason:'Demam',status:'Ditolak',approverType:'job_position',approverPosition:'Pemimpin'},
- {id:105,empId:8,kind:'Sakit',date:'2026-10-30',endDate:'2026-10-30',days:1,policy:'Sakit Tanpa Surat Dokter',policyCode:'S',reason:'Demam',status:'Dibatalkan',approverType:'job_position',approverPosition:'Pemimpin'},
- {id:106,empId:11,kind:'Sakit',date:'2026-10-12',endDate:'2026-10-12',days:1,policy:'Sakit Dengan Surat Dokter',policyCode:'SD',reason:'Surat dokter terlampir',status:'Ditolak',attachment:true,approverType:'job_position',approverPosition:'Pemimpin'},
- {id:107,empId:14,kind:'Sakit',date:'2026-09-17',endDate:'2026-09-17',days:1,policy:'Sakit Tanpa Surat Dokter',policyCode:'S',reason:'Tidak enak badan',status:'Ditolak',approverType:'job_position',approverPosition:'Pemimpin'},
- {id:108,empId:17,kind:'Sakit',date:'2026-09-14',endDate:'2026-09-14',days:1,policy:'Sakit Dengan Surat Dokter',policyCode:'SD',reason:'Surat dokter terlampir',status:'Ditolak',attachment:true,approverType:'job_position',approverPosition:'Pemimpin'},
- {id:109,empId:2,kind:'Cuti',date:'2026-12-01',endDate:'2026-12-02',days:2,policy:'Cuti Tahunan',policyCode:'CT',reason:'Urusan keluarga',status:'Disetujui',approverType:'job_position',approverPosition:'Pemimpin'}];
-const seedReq:Req[]=[...seedCutiHist,{id:6,empId:1,kind:'Cuti',date:today(),reason:'Keperluan keluarga',status:'Disetujui',approverType:'job_position',approverPosition:'Pemimpin'},{id:7,empId:1,kind:'Lembur',date:today(),reason:'Selesaikan order prioritas',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:1,empId:3,kind:'Cuti',date:today(),reason:'Keperluan keluarga',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:2,empId:5,kind:'Lembur',date:today(),reason:'Selesaikan order prioritas',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:3,empId:8,kind:'Koreksi Absensi',date:today(),reason:'HP mati saat absen masuk',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:4,empId:2,kind:'Sakit',date:today(),reason:'Surat dokter terlampir',status:'Disetujui',approverType:'job_position',approverPosition:'Pemimpin'},{id:5,empId:10,kind:'Cuti',date:today(),reason:'Urusan keluarga di luar kota',status:'Menunggu',approverType:'super_admin',approverPosition:null}];
 function load<T>(k:string,fallback:T):T{try{const v=localStorage.getItem('lockin-'+k);return v?JSON.parse(v):fallback}catch{return fallback}}
+// Migrasi sekali: hapus seluruh data dummy lama di browser ini agar Lockin
+// benar-benar mulai kosong dan layar setup Super Admin muncul.
+const VERSI_DATA_LOCKIN='kosong-1';
+try{if(localStorage.getItem('lockin-versi-data')!==VERSI_DATA_LOCKIN){
+  Object.keys(localStorage).filter(k=>k.startsWith('lockin-')).forEach(k=>localStorage.removeItem(k));
+  localStorage.setItem('lockin-versi-data',VERSI_DATA_LOCKIN);}}catch{}
 function distM(a:number,b:number,c:number,d:number){const R=6371000,t=(x:number)=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
 const hashDemo=async(v:string)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
 const tokenAktivasiAwal=()=>{const m=location.hash.match(/^#\/(aktivasi|reset)\?token=([^&]+)/);return m?{purpose:m[1],token:decodeURIComponent(m[2])}:null};
@@ -522,7 +515,7 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
     return <div className="reqOverlay" role="dialog" aria-modal="true" aria-label="Ubah data">
       <header className="reqHead plain"><button aria-label="Kembali" onClick={onClose}><Icon n="chevL" size={27}/></button><div><h1>Ubah data</h1><label className="reqYear"><PilihCustom value={year} onChange={(e:any)=>setYear(e.target.value)}>{[2027,2026,2025].map(y=><option key={y} value={y}>{y}</option>)}</PilihCustom></label></div><button aria-label="Filter perubahan data" onClick={()=>say('Filter tahun '+year+' aktif.')}><Icon n="filter" size={25}/></button></header>
       <main className="reqBody reqDataList">
-        {rows.length===0?<section className="reqEmpty"><span className="reqFolder"><Icon n="folder" size={92}/><em>?</em></span><h2>Belum ada pengajuan perubahan data</h2><p>Semua pengajuan perubahan data akan tampil di sini.</p><small>DEMO · DATA DUMMY</small></section>
+        {rows.length===0?<section className="reqEmpty"><span className="reqFolder"><Icon n="folder" size={92}/><em>?</em></span><h2>Belum ada pengajuan perubahan data</h2><p>Semua pengajuan perubahan data akan tampil di sini.</p><small>MODE LOKAL</small></section>
         :rows.map((x:any)=><article className="reqDataRow" key={x.id}><span><b>{x.field}</b><small>{x.oldValue||'-'} → {x.newValue}</small><small>{labelTanggal(x.date)} · {x.reason}</small></span><em>{x.status}</em></article>)}
       </main>
       <footer className="reqFoot"><button className="reqSubmit" onClick={()=>setStep('form')}>Ajukan perubahan data</button></footer>
@@ -531,7 +524,7 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
   return <div className="reqOverlay" role="dialog" aria-modal="true" aria-label={judul[kind]}>
     <header className={'reqHead '+(kind==='Cuti'?'red':'plain')}><button aria-label="Kembali" onClick={kind==='Perubahan data'?()=>setStep('list'):onClose}><Icon n="chevL" size={27}/></button><h1>{kind==='Perubahan data'?'Ajukan perubahan data':judul[kind]}</h1><span/></header>
     <form className="reqBody" onSubmit={kirim}>
-      <p className="reqDummy">DEMO · DATA DUMMY · untuk {ownEmp?.name||'kamu sendiri'}</p>
+      <p className="reqDummy">Pengajuan untuk {ownEmp?.name||'kamu sendiri'}</p>
       {kind==='Reimbursement'&&<>
         <section className="reqCard">
           <label className="reqLine"><span>Kebijakan reimburse</span><PilihCustom name="policy" value={d.policy} onChange={(e:any)=>set('policy',e.target.value)}><option value="">Pilih kebijakan</option><option>Transportasi</option><option>Kesehatan</option><option>Komunikasi</option><option>Perjalanan dinas</option><option>Operasional kerja</option></PilihCustom></label>
@@ -592,7 +585,7 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
         </section>
       </>}
       {kind==='Perubahan data'&&<section className="reqCard">
-        <label className="reqLine"><span>Data yang diubah</span><PilihCustom name="field" value={d.field} onChange={(e:any)=>set('field',e.target.value)}><option>Nomor telepon</option><option>Email</option><option>Alamat domisili</option><option>Kontak darurat</option><option>Rekening bank (dummy)</option><option>Status perkawinan</option></PilihCustom></label>
+        <label className="reqLine"><span>Data yang diubah</span><PilihCustom name="field" value={d.field} onChange={(e:any)=>set('field',e.target.value)}><option>Nomor telepon</option><option>Email</option><option>Alamat domisili</option><option>Kontak darurat</option><option>Rekening bank</option><option>Status perkawinan</option></PilihCustom></label>
         <label className="reqLine"><span>Data lama</span><input name="oldValue" value={d.oldValue} onChange={e=>set('oldValue',e.target.value)} placeholder="Data lama (opsional)"/></label>
         <label className="reqLine"><span>Data baru<em>*</em></span><input name="newValue" required value={d.newValue} onChange={e=>set('newValue',e.target.value)} placeholder="Data baru"/></label>
         {alasan('Alasan')}
@@ -625,7 +618,7 @@ function EditAbsensiForm({modal,shifts,onSave,onClose,say}:any){
   };
   return <form className="attEditForm" onSubmit={simpan}>
     <div className="drawerHead"><h2>Edit Absensi — {e.name} ({e.nik})</h2>
-    <p className="muted">DEMO · DATA DUMMY — jam dapat diubah fleksibel oleh Super Admin & Admin. Setiap simpan tercatat di riwayat (audit log).</p></div>
+    <p className="muted">Jam dapat diubah fleksibel oleh Super Admin & Admin. Setiap simpan tercatat di riwayat (audit log).</p></div>
     <div className="grid2 mini"><label>Tanggal<TanggalCustom value={modal.tanggal} disabled/></label>
     <label>Shift<PilihCustom name="shift" value={d.shift} onChange={(ev:any)=>set('shift',ev.target.value)} required>{shifts.map((x:any)=><option key={x.id} value={x.name}>{x.name} ({x.start} – {x.end})</option>)}</PilihCustom></label></div>
     <div className="attEditSection"><div className="attEditHead"><b>Absensi</b><button type="button" className="link dangerLink" onClick={()=>setD((s:any)=>({...s,clockIn:'',clockOut:'',kemarin:false}))}>Bersihkan</button></div>
@@ -649,27 +642,22 @@ function EditAbsensiForm({modal,shifts,onSave,onClose,say}:any){
 }
 
 export default function App(){
- const [user,setUser]=useState(()=>{const q=new URLSearchParams(location.search);
-   if(q.has('demo')){const r=q.get('role');
-     if(r==='admin')return{name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',employeeId:26,email:'admin@contoh.id'};
-     if(r==='karyawan')return{name:'Andi Pratama',role:ROLE_LABEL.karyawan,roleKey:'karyawan',employeeId:1,email:'karyawan@contoh.id'};
-     return{name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',employeeId:25,email:'superadmin@contoh.id'};}
-   const lama=load<any>('user',null);
+ const [user,setUser]=useState(()=>{const lama=load<any>('user',null);
    if(lama&&!lama.roleKey)lama.roleKey=lama.role==='Supervisor'?'admin':lama.role==='Karyawan'?'karyawan':'super_admin';
    if(lama)lama.role=ROLE_LABEL[lama.roleKey]||lama.role;
    return lama});
  const [view,setView]=useState<View>(()=>(new URLSearchParams(location.search).get('view') as View)||'home');
  const [navFx,setNavFx]=useState(0); const [navDir,setNavDir]=useState<'next'|'prev'>('next');
- const [emps,setEmps]=useState<Emp[]>(()=>{const lama=load<Emp[]>('emps',seedEmp);const kurang=seedEmp.filter(e=>e.id>=25&&!lama.some(x=>x.id===e.id));return kurang.length?[...lama,...kurang]:lama});
- const [shifts,setShifts]=useState<Shift[]>(()=>load('shifts',seedShift));
- const [atts,setAtts]=useState<Att[]>(()=>load('atts',seedAtt));
- const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',seedReq));
+ const [emps,setEmps]=useState<Emp[]>(()=>load<Emp[]>('emps',[]));
+ const [shifts,setShifts]=useState<Shift[]>(()=>load('shifts',SHIFT_AWAL));
+ const [atts,setAtts]=useState<Att[]>(()=>load('atts',[]));
+ const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',[]));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [inboxDummyStatus,setInboxDummyStatus]=useState<any>({}); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
- const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
+ const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
+ const [settings,setSettings]=useState(()=>({company:'PT Jumpwin Sports Indonesia',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
- const forceLocal=new URLSearchParams(location.search).has('demo');
+ const forceLocal=new URLSearchParams(location.search).has('lokal')||new URLSearchParams(location.search).has('demo');
  const [mode,setMode]=useState<Mode>(forceLocal?'lokal':'memeriksa');
  const [dbMode,setDbMode]=useState('');
  const [token,setToken]=useState(()=>localStorage.getItem('lockin-token')||'');
@@ -683,7 +671,7 @@ export default function App(){
  const [akunForm,setAkunForm]=useState({empId:0,email:'',emailDiubah:false,role:'karyawan'});
  const [aktivasi,setAktivasi]=useState<any>(()=>tokenAktivasiAwal());
  const [aktivasiPw,setAktivasiPw]=useState(''); const [aktivasiPw2,setAktivasiPw2]=useState(''); const [aktivasiBusy,setAktivasiBusy]=useState(false);
- const [profileTab,setProfileTab]=useState(()=>new URLSearchParams(location.search).get('tab')||'umum'); const [umumTab,setUmumTab]=useState(()=>new URLSearchParams(location.search).get('sub')||'pribadi'); const [waktuTab,setWaktuTab]=useState('cuti'); const [profilEmpId,setProfilEmpId]=useState(1); const [profileOpenGroup,setProfileOpenGroup]=useState(()=>{const t=new URLSearchParams(location.search).get('tab')||'umum';return ['umum','waktu','penggajian','keuangan','riwayat'].includes(t)?t:''});
+ const [profileTab,setProfileTab]=useState(()=>new URLSearchParams(location.search).get('tab')||'umum'); const [umumTab,setUmumTab]=useState(()=>new URLSearchParams(location.search).get('sub')||'pribadi'); const [waktuTab,setWaktuTab]=useState('cuti'); const [profilEmpId,setProfilEmpId]=useState(0); const [profileOpenGroup,setProfileOpenGroup]=useState(()=>{const t=new URLSearchParams(location.search).get('tab')||'umum';return ['umum','waktu','penggajian','keuangan','riwayat'].includes(t)?t:''});
  const [profAttMonth,setProfAttMonth]=useState(()=>today().slice(0,7)); const [profAttStatus,setProfAttStatus]=useState<string[]>([]); const [profAttStatusOpen,setProfAttStatusOpen]=useState(false); const [profAttSel,setProfAttSel]=useState<string[]>([]); const [profAttDetail,setProfAttDetail]=useState<any>(null); const [profAttAction,setProfAttAction]=useState(''); const [profAttRows,setProfAttRows]=useState(10); const [profAttPage,setProfAttPage]=useState(1); const [profAttShowMore,setProfAttShowMore]=useState(false);
  const [profOtMonth,setProfOtMonth]=useState(()=>today().slice(0,7)); const [profOtStatus,setProfOtStatus]=useState('Semua status');
  const [profShiftMonth,setProfShiftMonth]=useState(()=>today().slice(0,7)); const [profShiftStatus,setProfShiftStatus]=useState('Semua status');
@@ -693,16 +681,8 @@ export default function App(){
  const profilPertama=useRef(true);
  const [transfers,setTransfers]=useState<any[]>(()=>load('transfers',[]));
  const [saldoTab,setSaldoTab]=useState('ringkasan'); const [txAksi,setTxAksi]=useState(0); const [txQ,setTxQ]=useState(''); const [logJenis,setLogJenis]=useState('Semua jenis');
- const seedTx=[{id:1,empId:1,policy:'Cuti Tahunan',type:'Penetapan',amount:12,start:'2026-01-01',end:'2026-12-31',note:'Saldo awal tahun (dummy)',created:'2026-01-02'},
-  {id:2,empId:3,policy:'Cuti Tahunan',type:'Penetapan',amount:12,start:'2026-01-01',end:'2026-12-31',note:'Saldo awal tahun (dummy)',created:'2026-01-02'},
-  {id:3,empId:2,policy:'Cuti Tahunan',type:'Pemakaian',amount:-2,start:'2026-12-01',end:'2026-12-02',note:'Cuti disetujui (dummy)',created:'2026-11-28'},
-  {id:4,empId:5,policy:'Sakit Dengan Surat Dokter',type:'Penetapan',amount:3,start:'2026-01-01',end:'2026-12-31',note:'Kuota sakit surat dokter (dummy)',created:'2026-01-02'},
-  {id:5,empId:8,policy:'Cuti Tahunan',type:'Penyesuaian',amount:1,start:'2026-06-01',end:'2026-12-31',note:'Kompensasi hari libur (dummy)',created:'2026-06-01'}];
- const [leaveTx,setLeaveTx]=useState<any[]>(()=>load('leaveTx',seedTx));
- const seedBlock=[{id:1,start:'2026-12-24',end:'2026-12-26',scope:'Semua departemen',policy:'Cuti Tahunan',reason:'Libur akhir tahun — produksi tetap jalan (dummy)',active:true},
-  {id:2,start:'2027-01-01',end:'2027-01-01',scope:'Produksi',policy:'Cuti Tahunan',reason:'Tutup buku awal tahun (dummy)',active:true},
-  {id:3,start:'2026-11-15',end:'2026-11-20',scope:'Cutting',policy:'Cuti Tahunan',reason:'Order prioritas (dummy)',active:false}];
- const [leaveBlocks,setLeaveBlocks]=useState<any[]>(()=>load('leaveBlocks',seedBlock));
+ const [leaveTx,setLeaveTx]=useState<any[]>(()=>load('leaveTx',[]));
+ const [leaveBlocks,setLeaveBlocks]=useState<any[]>(()=>load('leaveBlocks',[]));
  const [payrollApi,setPayrollApi]=useState<any[]|null>(null);
  const [payrollTab,setPayrollTab]=useState(()=>new URLSearchParams(location.search).get('payrollTab')||'proses'); const [payrollReport,setPayrollReport]=useState(()=>new URLSearchParams(location.search).get('report')||'absensi');
  const [recapPeriod,setRecapPeriod]=useState(()=>new URLSearchParams(location.search).get('period')||today().slice(0,7));
@@ -723,8 +703,11 @@ export default function App(){
  // nominal gaji + nomor rekening tidak boleh menetap di browser demo.
  const [snapshotGaji,setSnapshotGaji]=useState<any>(null);
  const [loginPw,setLoginPw]=useState('');
+ const [setupServer,setSetupServer]=useState<boolean|null>(null);
+ const [setupForm,setSetupForm]=useState({name:'',email:'',nik:'EMP-0001',phone:'',dept:'HR & GA',password:'',confirmation:'',setupToken:''});
+ const [setupBusy,setSetupBusy]=useState(false); const [peranWizard,setPeranWizard]=useState('karyawan');
  const server=mode==='server';
- const modeLabel=server?(dbMode==='postgresql-ok'?'Terhubung VPS':'Terhubung server demo'):'Demo lokal';
+ const modeLabel=server?(dbMode==='postgresql-ok'?'Terhubung VPS':'Server lokal (memori)'):'Mode lokal';
  const videoRef=useRef<HTMLVideoElement>(null); const streamRef=useRef<MediaStream|null>(null);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-emps',JSON.stringify(emps))},[emps,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-shifts',JSON.stringify(shifts))},[shifts,mode]);
@@ -831,11 +814,11 @@ export default function App(){
      const r=await fetch('/api/health',{signal:ctl.signal});clearTimeout(t);
      const j=await r.json().catch(()=>null);
      if(!r.ok||j?.status!=='ok')throw new Error('bukan backend');
-     if(!hidup)return; setDbMode(j.database||''); setMode('server'); try{const o=await fetch('/api/auth/options').then(r=>r.json()); if(hidup)setCaptchaCfg(o)}catch{}
+     if(!hidup)return; setDbMode(j.database||''); setSetupServer(!!j.setupRequired); setMode('server'); try{const o=await fetch('/api/auth/options').then(r=>r.json()); if(hidup)setCaptchaCfg(o)}catch{}
      const tk=localStorage.getItem('lockin-token')||'';
      if(tk){ try{await muatServer(tk)}catch(e:any){ if(hidup){setToken('');setUser(null);setApiError('Sesi berakhir atau server bermasalah: '+(e?.message||''))} } }
      else if(hidup) setUser(null);
-   }catch{ if(hidup)setMode('lokal') } })();
+   }catch{ if(hidup){setSetupServer(null);setMode('lokal')} } })();
    return ()=>{hidup=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
@@ -859,22 +842,14 @@ export default function App(){
    setLoginBusy(true);setApiError('');setLoginInfo('');
    try{
      if(!server){
-       // Demo lokal: hanya akun contoh. Captcha di sini SIMULASI tampilan, bukan verifikasi keamanan.
+       // Mode lokal: hanya akun yang dibuat lewat setup/undangan di browser ini.
        const norm=(v:string)=>v.replace(/\D/g,'').replace(/^62/,'0');
-       let rk='';
-       if(loginMode==='email')rk=identifier.toLowerCase()==='admin@contoh.id'?'admin':identifier.toLowerCase()==='karyawan@contoh.id'?'karyawan':identifier.toLowerCase()==='superadmin@contoh.id'?'super_admin':'';
-       else if(loginMode==='employee')rk=identifier.toUpperCase()==='EMP-1001'?'karyawan':'';
-       else if(loginMode==='phone')rk=norm(identifier)==='081200001001'?'karyawan':'';
-       if(rk&&loginPw==='demo123'){
-         setUser({name:rk==='admin'?'Admin HR':rk==='karyawan'?'Andi Pratama':'Super Admin',role:ROLE_LABEL[rk],roleKey:rk,email:rk==='admin'?'admin@contoh.id':rk==='karyawan'?'karyawan@contoh.id':'superadmin@contoh.id',employeeId:rk==='karyawan'?1:rk==='admin'?26:25});
-         return;
-       }
        const akun=akunLogin.find((a:any)=>a.status==='Aktif'&&(loginMode==='email'
          ?a.email===identifier.toLowerCase()
          :loginMode==='employee'
            ?String(emps.find(e=>e.id===a.employee_id)?.nik||'').toUpperCase()===identifier.toUpperCase()
            :norm(emps.find(e=>e.id===a.employee_id)?.phone||'')===norm(identifier)));
-       if(!akun||akun.passwordHash!==await hashDemo(loginPw))throw new Error('Identitas atau kata sandi salah. Akun yang baru diundang harus diaktifkan dulu lewat tautan email.');
+       if(!akun||akun.passwordHash!==await hashDemo(loginPw))throw new Error('Identitas atau kata sandi salah. Akun yang baru diundang harus diaktifkan dulu lewat tautan aktivasi.');
        setUser({name:akun.name,role:ROLE_LABEL[akun.role],roleKey:akun.role,email:akun.email,employeeId:akun.employee_id});
        return;
      }
@@ -890,7 +865,7 @@ export default function App(){
    if(!captchaOk){setApiError('Centang “Saya bukan robot” dulu.');tandaiSalah('.captchaCheck input, .captchaWidget','Centang “Saya bukan robot” dulu.');return}
    setLoginBusy(true);setApiError('');
    try{
-     if(!server){setLoginInfo('SIMULASI DEMO: tautan reset tidak dikirim. Di produksi, server mengirim tautan sekali pakai ke email terdaftar setelah layanan email dikonfigurasi; bila belum, hubungi Admin HR.');return}
+     if(!server){setLoginInfo('Mode lokal belum punya server email, jadi tautan reset tidak dikirim. Minta Super Admin/Admin mengirim ulang undangan aktivasi, atau reset lewat VPS setelah SMTP terpasang.');return}
      const j=await api('/api/auth/forgot','',{method:'POST',body:JSON.stringify({identifier,captchaToken,captchaSimulation:!captchaCfg?.captcha?.siteKey&&captchaOk})});
      setLoginInfo(j.message||'Jika akun ditemukan, petunjuk reset akan dikirim ke email terdaftar.');
    }catch(e){gagal(e)}finally{setLoginBusy(false)}
@@ -900,7 +875,7 @@ export default function App(){
    if(!domain){setApiError('Isi email kerja atau domain perusahaan dulu.');tandaiSalah('[data-login-field="identifier"]','Email kerja atau domain perusahaan wajib diisi.');return}
    setLoginBusy(true);setApiError('');setLoginInfo('');
    try{
-     if(!server){setLoginInfo('SIMULASI DEMO: SAML SSO belum terhubung ke Identity Provider. Produksi membutuhkan metadata IdP, sertifikat, Entity ID, dan ACS URL dari IT perusahaan.');return}
+     if(!server){setLoginInfo('SAML SSO belum terhubung ke Identity Provider. Produksi membutuhkan metadata IdP, sertifikat, Entity ID, dan ACS URL dari IT perusahaan.');return}
      const j=await api('/api/auth/sso/start','',{method:'POST',body:JSON.stringify({domain})});
      if(j.redirectUrl)location.href=j.redirectUrl; else setLoginInfo(j.message||'SSO belum dikonfigurasi.');
    }catch(e){gagal(e)}finally{setLoginBusy(false)}
@@ -922,9 +897,9 @@ export default function App(){
    const akun={id:lama?.id||Date.now(),name:emp.name,email:bersih,role,employee_id:emp.id,employee_name:emp.name,
      employee_code:emp.nik,status:'Menunggu aktivasi',token:tokenDemo,expiresAt:new Date(Date.now()+72*3600*1000).toISOString()};
    setAkunLogin(lama?akunLogin.map((a:any)=>a.id===lama.id?akun:a):[akun,...akunLogin]);
-   const link=`${location.origin}${location.pathname}?demo=1#/aktivasi?token=${tokenDemo}`;
+   const link=`${location.origin}${location.pathname}?lokal=1#/aktivasi?token=${tokenDemo}`;
    setAkunEmailSiap(false);setAkunTautanDemo(link);
-   const message='SIMULASI DEMO: email tidak dikirim karena belum ada VPS/SMTP. Akun pending dibuat; tautan aktivasi demo ada di Pengaturan → Akun Login.';
+   const message='MODE LOKAL: email tidak dikirim karena belum ada VPS/SMTP. Akun pending dibuat; buka tautan aktivasi di browser yang sama agar user membuat kata sandi sendiri. Di VPS, tautan ini dikirim ke email user.';
    setAkunPesan(message);
    return {ok:true,emailSent:false,emailConfigured:false,message,activationLink:link,account:akun};
  };
@@ -956,9 +931,35 @@ export default function App(){
        setAkunLogin(akunLogin.map((a:any)=>a.id===akun.id?aktif:a));
        setUser({name:akun.name,role:ROLE_LABEL[akun.role],roleKey:akun.role,email:akun.email,employeeId:akun.employee_id});
        history.replaceState(null,'',location.pathname+location.search);setAktivasi(null);
-       say('Akun demo berhasil diaktifkan. Kamu sudah masuk.');
+       say('Akun berhasil diaktifkan. Kamu sudah masuk.');
      }
    }catch(err){gagal(err)}finally{setAktivasiBusy(false)}
+ };
+ const buatSuperAdmin=async()=>{
+   const nama=setupForm.name.trim(),email=setupForm.email.trim().toLowerCase(),nik=setupForm.nik.trim().toUpperCase();
+   if(!nama){setApiError('Nama Super Admin wajib diisi.');tandaiSalah('[data-setup-field="name"]','Nama Super Admin wajib diisi.');return}
+   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){setApiError('Format email belum sesuai.');tandaiSalah('[data-setup-field="email"]','Format email belum sesuai.');return}
+   if(!nik){setApiError('ID karyawan wajib diisi.');tandaiSalah('[data-setup-field="nik"]','ID karyawan wajib diisi.');return}
+   if(setupForm.password.length<8){setApiError('Kata sandi minimal 8 karakter.');tandaiSalah('[data-setup-field="password"]','Kata sandi minimal 8 karakter.');return}
+   if(setupForm.password!==setupForm.confirmation){setApiError('Konfirmasi kata sandi tidak sama.');tandaiSalah('[data-setup-field="confirmation"]','Konfirmasi kata sandi tidak sama.');return}
+   if(server&&!captchaOk){setApiError('Centang “Saya bukan robot” dulu.');tandaiSalah('.captchaCheck input, .captchaWidget','Centang “Saya bukan robot” dulu.');return}
+   setSetupBusy(true);setApiError('');
+   try{
+     if(server){
+       const j=await api('/api/auth/setup','',{method:'POST',body:JSON.stringify({name:nama,email,nik,phone:setupForm.phone.trim(),dept:setupForm.dept,password:setupForm.password,password_confirmation:setupForm.confirmation,setup_token:setupForm.setupToken.trim(),captchaToken,captchaSimulation:!captchaCfg?.captcha?.siteKey&&captchaOk})});
+       setToken(j.token);setSetupServer(false);
+       setUser({name:j.user.name,role:ROLE_LABEL[j.user.role]||j.user.role,roleKey:j.user.role,email:j.user.email,employeeId:j.user.employee_id,photo:j.user.photo||''});
+       await muatServer(j.token);
+     }else{
+       if(akunLogin.length)throw new Error('Akun sudah ada. Setup Super Admin hanya untuk Lockin yang masih kosong.');
+       const emp:Emp={id:Date.now(),nik,name:nama,dept:setupForm.dept,level:'Manajer',status:'Tetap',gender:'',shift:'Kantor',join:today(),leaveBalance:12,email,phone:setupForm.phone.trim()};
+       const akun={id:Date.now()+1,name:nama,email,role:'super_admin',employee_id:emp.id,employee_name:nama,employee_code:nik,status:'Aktif',passwordHash:await hashDemo(setupForm.password),activated_at:new Date().toISOString()};
+       setEmps([emp]);setAkunLogin([akun]);
+       setUser({name:nama,role:ROLE_LABEL.super_admin,roleKey:'super_admin',email,employeeId:emp.id});
+     }
+     setSetupForm({...setupForm,password:'',confirmation:'',setupToken:''});
+     setView('home');say('Super Admin aktif dan sudah masuk. Langkah berikutnya: buat Admin dari Tambah Karyawan, lalu Admin aktivasi & masuk.');
+   }catch(err){gagal(err)}finally{setSetupBusy(false)}
  };
  const keluar=()=>{setToken('');setUser(null);setRecapApi(null);setPayrollApi(null)};
  const kompresFoto=(f:File,ukuran:number,cb:(d:string)=>void)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=ukuran;c.height=ukuran;const sisi=Math.min(img.width,img.height);c.getContext('2d')?.drawImage(img,(img.width-sisi)/2,(img.height-sisi)/2,sisi,sisi,0,0,ukuran,ukuran);cb(c.toDataURL('image/jpeg',0.82))};img.src=URL.createObjectURL(f)};
@@ -995,12 +996,37 @@ export default function App(){
        <div className="loginHero"><div className="loginAppIcon"><img src="lockin-logo.svg" alt="Logo Lockin"/></div>
        <h1>{aktivasi.purpose==='reset'?'Buat kata sandi baru':'Aktifkan akun Lockin'}</h1>
        <p>Buat kata sandi sendiri untuk masuk dari HP kamu. Admin tidak mengetahui kata sandi ini.</p></div>
-       <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?'Memeriksa server…':modeLabel}</span>{!server&&<small>DEMO · EMAIL TIDAK DIKIRIM</small>}</p>
+       <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?'Memeriksa server…':modeLabel}</span>{!server&&<small>MODE LOKAL · EMAIL TIDAK DIKIRIM</small>}</p>
        {apiError&&<div className="banner error" role="alert">{apiError}</div>}
        <label className="loginField"><span>Kata sandi baru</span><input data-aktivasi-field="password" type="password" autoComplete="new-password" minLength={8} value={aktivasiPw} onChange={e=>setAktivasiPw(e.target.value)} placeholder="Minimal 8 karakter"/></label>
        <label className="loginField"><span>Konfirmasi kata sandi</span><input data-aktivasi-field="confirmation" type="password" autoComplete="new-password" minLength={8} value={aktivasiPw2} onChange={e=>setAktivasiPw2(e.target.value)} onKeyDown={e=>e.key==='Enter'&&aktifkanAkun()}/></label>
        <button className="loginSubmit" disabled={aktivasiBusy||mode==='memeriksa'} onClick={aktifkanAkun}>{aktivasiBusy?'Mengaktifkan…':mode==='memeriksa'?'Memeriksa server…':'Aktifkan & masuk'}</button>
        <button className="loginForgot" onClick={()=>{history.replaceState(null,'',location.pathname+location.search);setAktivasi(null);setApiError('')}}>Kembali ke halaman masuk</button>
+     </section></main>{toast&&<div className="toast">{toast}</div>}</div>;
+   }
+   const perluSetup=mode!=='memeriksa'&&(server?setupServer===true:akunLogin.length===0);
+   if(perluSetup){
+     return <div className="loginPage"><main className="loginMain"><section className="loginCard activationCard reveal" aria-label="Setup awal Lockin">
+       <div className="loginBrand"><div className="brandLockin"><img className="lockinLogo" src="lockin-logo.svg" alt="Logo Lockin"/><div><span>lockin</span><b>account</b></div></div></div>
+       <div className="loginHero"><div className="loginAppIcon"><img src="lockin-logo.svg" alt="Logo Lockin"/></div>
+       <h1>Buat Super Admin pertama</h1>
+       <p>Lockin masih kosong. Buat akun Super Admin untuk masuk pertama kali. Setelah itu Super Admin membuat Admin, Admin mengaktifkan akunnya, lalu user pertama dibuat.</p></div>
+       <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{modeLabel}</span>{!server&&<small>MODE LOKAL · BROWSER INI</small>}</p>
+       {apiError&&<div className="banner error" role="alert">{apiError}</div>}
+       {!server&&<div className="banner warn"><Icon n="warn" size={17}/><span>Mode lokal: data tersimpan hanya di browser ini dan tidak berpindah ke HP lain. Jangan pakai kata sandi penting. Untuk data perusahaan asli, pakai VPS + domain.</span></div>}
+       <label className="loginField"><span>Nama Super Admin</span><input data-setup-field="name" autoComplete="name" value={setupForm.name} onChange={e=>setSetupForm({...setupForm,name:e.target.value})} placeholder="Nama lengkap"/></label>
+       <label className="loginField"><span>Email login</span><input data-setup-field="email" type="email" autoComplete="username" value={setupForm.email} onChange={e=>setSetupForm({...setupForm,email:e.target.value})} placeholder="nama@perusahaan.id"/></label>
+       <div className="grid2 mini">
+         <label className="loginField"><span>ID karyawan</span><input data-setup-field="nik" value={setupForm.nik} onChange={e=>setSetupForm({...setupForm,nik:e.target.value})}/></label>
+         <label className="loginField"><span>Nomor telepon</span><input type="tel" inputMode="tel" autoComplete="tel" value={setupForm.phone} onChange={e=>setSetupForm({...setupForm,phone:e.target.value})} placeholder="08xx-xxxx-xxxx"/></label>
+       </div>
+       <label className="loginField"><span>Departemen</span><PilihCustom value={setupForm.dept} onChange={e=>setSetupForm({...setupForm,dept:e.target.value})}>{DEPTS.map(x=><option key={x}>{x}</option>)}</PilihCustom></label>
+       <label className="loginField"><span>Buat kata sandi</span><input data-setup-field="password" type="password" autoComplete="new-password" minLength={8} value={setupForm.password} onChange={e=>setSetupForm({...setupForm,password:e.target.value})} placeholder="Minimal 8 karakter"/></label>
+       <label className="loginField"><span>Konfirmasi kata sandi</span><input data-setup-field="confirmation" type="password" autoComplete="new-password" minLength={8} value={setupForm.confirmation} onChange={e=>setSetupForm({...setupForm,confirmation:e.target.value})} onKeyDown={e=>e.key==='Enter'&&buatSuperAdmin()}/></label>
+       {server&&<label className="loginField"><span>Kode setup server</span><input type="password" autoComplete="off" value={setupForm.setupToken} onChange={e=>setSetupForm({...setupForm,setupToken:e.target.value})} placeholder="Dari SETUP_TOKEN di .env VPS"/><small className="loginHint">Wajib di production agar orang lain tidak bisa mengklaim Super Admin pertama.</small></label>}
+       {server&&captchaBox}
+       <button className="loginSubmit" disabled={setupBusy} onClick={buatSuperAdmin}>{setupBusy?'Membuat akun…':'Buat Super Admin & masuk'}</button>
+       <p className="loginHint">Urutan berikutnya: 1) Super Admin tambah karyawan Admin + undang akun Admin. 2) Admin buka tautan aktivasi, buat kata sandi, masuk. 3) Admin/Super Admin buat user pertama.</p>
      </section></main>{toast&&<div className="toast">{toast}</div>}</div>;
    }
    const loginStatusCards=[
@@ -1018,12 +1044,12 @@ export default function App(){
          <div className="loginHero"><div className="loginAppIcon"><img src="lockin-logo.svg" alt="Logo Lockin"/></div>
          <h1>{loginMode==='forgot'?(en?'Forgot password':'Lupa kata sandi'):loginMode==='sso'?'SAML SSO':en?'Welcome back!':'Selamat datang kembali!'}</h1>
          <p>{en?'Sign in to Lockin HRIS and Attendance':'Masuk ke Lockin HRIS dan Absensi'}</p></div>
-         <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?(en?'Checking server…':'Memeriksa server…'):modeLabel}</span>{!server&&<small>DEMO · DATA DUMMY</small>}</p>
+         <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?(en?'Checking server…':'Memeriksa server…'):modeLabel}</span>{!server&&<small>MODE LOKAL · BROWSER INI</small>}</p>
          {apiError&&<div className="banner error" role="alert">{apiError}</div>}
          {loginInfo&&<div className="banner info" role="status">{loginInfo}</div>}
          {loginMode==='email'&&<label className="loginField"><span>Email</span><input data-login-field="identifier" type="email" autoComplete="username" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/></label>}
-         {loginMode==='employee'&&<label className="loginField"><span>{en?'Employee ID':'ID Karyawan'}</span><input data-login-field="identifier" autoComplete="username" placeholder="EMP-1001" value={loginId} onChange={e=>setLoginId(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/></label>}
-         {loginMode==='phone'&&<label className="loginField"><span>{en?'Phone number':'Nomor telepon'}</span><input data-login-field="identifier" type="tel" inputMode="tel" autoComplete="tel" placeholder="0812-0000-1001" value={loginPhone} onChange={e=>setLoginPhone(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/></label>}
+         {loginMode==='employee'&&<label className="loginField"><span>{en?'Employee ID':'ID Karyawan'}</span><input data-login-field="identifier" autoComplete="username" placeholder="ID karyawan kamu" value={loginId} onChange={e=>setLoginId(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/></label>}
+         {loginMode==='phone'&&<label className="loginField"><span>{en?'Phone number':'Nomor telepon'}</span><input data-login-field="identifier" type="tel" inputMode="tel" autoComplete="tel" placeholder="08xx-xxxx-xxxx" value={loginPhone} onChange={e=>setLoginPhone(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/></label>}
          {loginMode==='sso'&&<><label className="loginField"><span>{en?'Work email or company domain':'Email kerja atau domain perusahaan'}</span><input data-login-field="identifier" value={loginSso} onChange={e=>setLoginSso(e.target.value)} placeholder="nama@perusahaan.id" onKeyDown={e=>e.key==='Enter'&&mulaiSso()}/></label>
            <p className="loginHint">{en?'You will be redirected to your company Identity Provider after SAML is configured.':'Kamu akan diarahkan ke Identity Provider perusahaan setelah SAML dikonfigurasi.'}</p>
            <button className={"loginSubmit"+(!loginSso.trim()?" isDisabled":"")} aria-disabled={!loginSso.trim()} disabled={loginBusy} onClick={mulaiSso}>{loginBusy?(en?'Checking…':'Memeriksa…'):(en?'Continue with SAML SSO':'Lanjut dengan SAML SSO')}</button></>}
@@ -1041,11 +1067,6 @@ export default function App(){
            {loginMode!=='email'&&<button onClick={()=>{setLoginMode('email');setApiError('');setLoginInfo('')}}>{en?'Sign in with email':'Masuk dengan email'}</button>}
          </div>
          <button className="loginForgot" onClick={()=>{setLoginMode('forgot');setApiError('');setLoginInfo('')}}>{en?'Forgot password':'Lupa kata sandi'}</button>
-         {!server&&<div className="loginDemo"><span>{en?'Demo access':'Akses demo'}</span><div>
-           <button onClick={()=>setUser({name:'Super Admin',role:ROLE_LABEL.super_admin,roleKey:'super_admin',employeeId:25,email:'superadmin@contoh.id'})}>Super Admin</button>
-           <button onClick={()=>setUser({name:'Admin HR',role:ROLE_LABEL.admin,roleKey:'admin',employeeId:26,email:'admin@contoh.id'})}>Admin</button>
-           <button onClick={()=>setUser({name:'Andi Pratama',role:ROLE_LABEL.karyawan,roleKey:'karyawan',employeeId:1,email:'karyawan@contoh.id'})}>Karyawan ESS</button>
-         </div><small>{en?'Manual demo login: karyawan@contoh.id / EMP-1001 / 0812-0000-1001, password demo123.':'Login demo manual: karyawan@contoh.id / EMP-1001 / 0812-0000-1001, kata sandi demo123.'}</small></div>}
        </section>
        <aside className="loginVisual" aria-hidden="true">
          <div className="loginVisualCopy"><h2>{en?'Manage attendance, people & payroll':'Kelola absensi, karyawan & penggajian'}</h2><p>{en?'One secure workspace for attendance, approvals, employee data, and payroll reports.':'Satu ruang kerja aman untuk absensi, persetujuan, data karyawan, dan laporan penggajian.'}</p></div>
@@ -1078,7 +1099,7 @@ export default function App(){
    ?[['home','home','Beranda ESS'],['profile','user','Profil Saya'],['payroll','pay','Slip Gaji Saya']]
    :[['home','home','Beranda'],['profile','user','Profil Karyawan']];
  const saya=emps.find(e=>e.id===user.employeeId);
- const ownEmpId=user.employeeId??(isAdmin?26:isSuper?25:1);
+ const ownEmpId=user.employeeId??0;
  const ownEmp=saya||emps.find(e=>e.id===ownEmpId);
  const ownShiftName=ownEmp?.shift||'Kantor';
  const ownShift=shifts.find(x=>x.name===ownShiftName)||{id:0,name:ownShiftName,start:'08:00',end:'17:00',grace:15};
@@ -1331,20 +1352,9 @@ export default function App(){
           return tokens.join('/');
         }
         const dow=new Date(date+'T00:00:00Z').getUTCDay();
-        if(dow===0||dow===6||LIBUR_ABSENSI[date]){
-          // Demo lokal: sebagian kecil hadir di hari libur agar format terbaca.
-          return !server&&(e.id+day)%17===0?'H':'';
-        }
+        if(dow===0||dow===6||LIBUR_ABSENSI[date])return '';
         if(date===today())return '';
-        if(server)return 'A';
-        // Pola dummy deterministik khusus demo lokal; data server memakai absensi asli.
-        const pola=(e.id*11+day*7+Number(recapPeriod.slice(5,7))*3)%100;
-        if(pola<3)return 'A';
-        if(pola<4)return 'SD';
-        if(pola<5)return 'CT';
-        if(pola<15)return 'H/LI';
-        if(pola<17)return 'H/NCO';
-        return 'H';
+        return 'A';
       });
       const row:BarisAbsensi={no:idx+1,employeeId:e.nik,name:e.name,department:e.dept,branch:e.branch||settings.company,
         position:e.position||e.level,level:e.levelRaw||e.level,joinDate:e.join||'',resignDate:e.resignDate||'',
@@ -1375,11 +1385,11 @@ export default function App(){
     say('Template laporan absensi 60 kolom terunduh (data contoh).');
   };
  const recapRows=server&&recapApi?recapApi.map((r:any)=>({e:{id:r.employee_id,nik:r.nik,name:r.name,dept:r.department} as Emp,hadir:r.hadir,telat:r.telat,izin:r.izin,sakit:r.sakit,alpha:r.alpha,lembur:r.lembur}))
-   :emps.map((e,i)=>{const mine=atts.filter(a=>a.empId===e.id);return{e,hadir:20+(i%5),telat:mine.filter(a=>a.status==='Telat').length+(i%3),izin:i%6===0?1:0,sakit:i%8===0?1:0,alpha:i%11===0?1:0,lembur:(i%4)*2}});
- const hitungStatus=(st:string)=>server?emps.filter(e=>e.status===st).length:({Kontrak:18,Percobaan:286,Pelatihan:108,Tetap:286} as any)[st]||0;
- const totalEmp=server?emps.length:412;
- const perempuan=server?emps.filter(e=>e.gender==='Perempuan').length:281;
- const laki=server?emps.filter(e=>e.gender==='Laki-laki').length:131;
+   :emps.map(e=>{const mine=atts.filter(a=>a.empId===e.id);const rq=reqs.filter(r=>r.empId===e.id&&r.status==='Disetujui');return{e,hadir:mine.filter(a=>a.type==='Masuk').length,telat:mine.filter(a=>a.status==='Telat').length,izin:rq.filter(r=>r.kind==='Izin'||r.kind==='Cuti').length,sakit:rq.filter(r=>r.kind==='Sakit').length,alpha:0,lembur:rq.filter(r=>r.kind==='Lembur').length*2}});
+ const hitungStatus=(st:string)=>emps.filter(e=>e.status===st).length;
+ const totalEmp=emps.length;
+ const perempuan=emps.filter(e=>e.gender==='Perempuan').length;
+ const laki=emps.filter(e=>e.gender==='Laki-laki').length;
  const dashFaktor=(card:string)=>{const sel=dashSel[card];if(!sel)return 1;const fc=sel.cabang.length?1:0;const fo=sel.org.length?sel.org.length/DEPTS.length:1;return fc*fo};
  const dashTotal=(card:string)=>Math.round(totalEmp*dashFaktor(card));
  const dashToggle=(card:string,group:'cabang'|'org',val:string)=>setDashSel(prev=>{const cur=prev[card]||{cabang:['PT Jumpwin Sports Indonesia'],org:[]};const list=cur[group].includes(val)?cur[group].filter(x=>x!==val):[...cur[group],val];return{...prev,[card]:{...cur,[group]:list}}});
@@ -1406,7 +1416,7 @@ export default function App(){
     return <section className="card reveal attendanceReport">
       <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><span>Proses Penggajian</span><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>Absensi</b></div>
       <div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Laporan Absensi Saya':'Laporan Absensi'}</h1>
-        <p className="muted">Format Attendance Simplify 60 kolom · {labelPeriode} · cutoff {cutoffAbsensi<recapPeriod+'-01'?'belum mulai':cutoffAbsensi}. Tanggal setelah cutoff kosong, bukan absen.{snapshotAbsensi?.period===recapPeriod?' Sumber: snapshot impor '+snapshotAbsensi.namaFile+'.':server?' Sumber: data server.':' Sumber: DEMO · DATA DUMMY.'}</p></div>
+        <p className="muted">Format Attendance Simplify 60 kolom · {labelPeriode} · cutoff {cutoffAbsensi<recapPeriod+'-01'?'belum mulai':cutoffAbsensi}. Tanggal setelah cutoff kosong, bukan absen.{snapshotAbsensi?.period===recapPeriod?' Sumber: snapshot impor '+snapshotAbsensi.namaFile+'.':server?' Sumber: data server.':' Sumber: data lokal browser ini.'}</p></div>
         <div className="row wrap">
           {!isKaryawan&&<button onClick={()=>setRecapPanel(recapPanel==='impor'?'':'impor')}><Icon n="report" size={16}/> Impor</button>}
           <button onClick={()=>window.print()}>Cetak</button>
@@ -1418,7 +1428,7 @@ export default function App(){
         <p className="muted">Parser membaca header bertingkat baris 4–6, mengenali kode H/A/LI/EO/NCI/NCO/SD/RI/CT/CTAB/CKA/CKM/S, membersihkan kode masa depan, lalu menghitung ulang 19 total. Jangan impor data asli ke demo publik.</p>
         <div className="row wrap">
           <label className="fileBtn primaryFile">Pilih file<input type="file" accept=".xlsx,.csv" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const h=await bacaFileAbsensi(f,{periodFallback:recapPeriod,cutoff:today(),holidays:LIBUR_ABSENSI});setImporAbsensi(h);say('Pratinjau impor siap: '+h.rows.length+' karyawan, periode '+h.period+'.')}catch(err){gagal(err)}e.target.value='';}}/></label>
-          <button onClick={unduhTemplateAbsensi}>Unduh template dummy</button>
+          <button onClick={unduhTemplateAbsensi}>Unduh template contoh</button>
           {snapshotAbsensi&&<button className="danger" onClick={()=>{setSnapshotAbsensi(null);say('Snapshot impor dihapus. Laporan kembali ke data Lockin.')}}>Hapus snapshot impor</button>}
         </div>
         {imporAbsensi&&<div className="importPreview">
@@ -1468,7 +1478,7 @@ export default function App(){
   // Lokasi: Penggajian -> Proses Penggajian -> Laporan -> Lembur.
   // Nominal Total Payment adalah data gaji: Admin hanya melihat jam lembur.
   const cutoffLembur=lemburPeriod<today().slice(0,7)?`${lemburPeriod}-${String(hariDalamBulan(lemburPeriod)).padStart(2,'0')}`:lemburPeriod>today().slice(0,7)?`${lemburPeriod}-00`:today();
-  const tarifLemburDummy=25000;
+  const tarifLemburSimulasi=25000;
   const buatBarisLembur=():BarisLembur[]=>{
     if(snapshotLembur?.period===lemburPeriod){
       return (snapshotLembur.rows as BarisLembur[])
@@ -1484,24 +1494,16 @@ export default function App(){
         const day=i+1;if(day>hariDalamBulan(lemburPeriod))return 0;
         const date=`${lemburPeriod}-${String(day).padStart(2,'0')}`;
         if(date>cutoffLembur||(e.join&&date<e.join)||(e.resignDate&&date>e.resignDate))return 0;
-        const disetujui=reqs.filter(r=>r.empId===e.id&&r.kind==='Lembur'&&r.status==='Disetujui'&&r.date===date).length;
-        if(disetujui)return disetujui*120;
-        if(server)return 0;
-        // Pola dummy deterministik khusus demo lokal, meniru durasi umum file contoh.
-        const pola=(e.id*17+day*11+Number(lemburPeriod.slice(5,7))*5)%100;
-        if(pola<38)return 0;
-        if(pola<58)return 120;
-        if(pola<76)return 60;
-        if(pola<88)return 180;
-        if(pola<96)return 300;
-        return 480;
+        const keM=(v:any)=>{const[a,b]=String(v||'').split(':').map(Number);return isFinite(a)&&isFinite(b)?a*60+b:0};
+        return reqs.filter(r=>r.empId===e.id&&r.kind==='Lembur'&&r.status==='Disetujui'&&r.date===date)
+          .reduce((tot,r)=>tot+Math.max(0,keM(r.detail?.otBefore)-keM(r.detail?.otBeforeBreak))+Math.max(0,keM(r.detail?.otAfter)-keM(r.detail?.otAfterBreak)),0);
       });
       const totalMinutes=minutes.reduce((a,b)=>a+b,0);
       return {employeeId:e.nik,name:e.name,branch:e.branch||settings.company,position:e.position||e.level,
         organization:e.dept,level:e.levelRaw||e.level,
         status:e.statusRaw||({Percobaan:'Probation',Pelatihan:'TRAINING',Kontrak:'Contract',Tetap:'Permanent',Resign:'Resign'} as any)[e.status]||e.status,
         grade:e.grade||'',minutes,totalMinutes,
-        totalPayment:isAdmin?0:Math.round(totalMinutes/60*tarifLemburDummy)};
+        totalPayment:isAdmin?0:Math.round(totalMinutes/60*tarifLemburSimulasi)};
     });
   };
   const barisLembur=buatBarisLembur();
@@ -1538,19 +1540,19 @@ export default function App(){
     return <section className="card reveal attendanceReport">
       <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><span>Proses Penggajian</span><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>Lembur</b></div>
       <div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Laporan Lembur Saya':'Laporan Lembur'}</h1>
-        <p className="muted">Format Overtime Report 41 kolom · {labelPeriode} · cutoff {cutoffLembur<lemburPeriod+'-01'?'belum mulai':cutoffLembur}. Durasi harian HH:MM; tanggal setelah cutoff kosong.{snapshotLembur?.period===lemburPeriod?' Sumber: snapshot impor '+snapshotLembur.namaFile+'.':server?' Sumber: pengajuan lembur disetujui di server.':' Sumber: DEMO · DATA DUMMY.'}</p></div>
+        <p className="muted">Format Overtime Report 41 kolom · {labelPeriode} · cutoff {cutoffLembur<lemburPeriod+'-01'?'belum mulai':cutoffLembur}. Durasi harian HH:MM; tanggal setelah cutoff kosong.{snapshotLembur?.period===lemburPeriod?' Sumber: snapshot impor '+snapshotLembur.namaFile+'.':server?' Sumber: pengajuan lembur disetujui di server.':' Sumber: data lokal browser ini.'}</p></div>
         <div className="row wrap">
           {!isKaryawan&&<button onClick={()=>setLemburPanel(lemburPanel==='impor'?'':'impor')}><Icon n="report" size={16}/> Impor</button>}
           <button onClick={()=>window.print()}>Cetak</button>
           <button className="primary" onClick={buatEksporLembur}><Icon n="external" size={16}/> Ekspor ke Inbox</button>
         </div></div>
-      <div className="banner info"><Icon n="info" size={17}/><span>{isAdmin?<><b>Akses Admin:</b> jam lembur dapat diperiksa dan diekspor, tetapi <b>Total Payment dikosongkan</b> karena nominal gaji khusus Super Admin.</>:<><b>Cutoff payroll:</b> total lembur dihitung ulang dari durasi harian. Pembayaran demo memakai tarif simulasi Rp{tarifLemburDummy.toLocaleString('id-ID')}/jam, bukan hitungan payroll resmi.</>}</span></div>
+      <div className="banner info"><Icon n="info" size={17}/><span>{isAdmin?<><b>Akses Admin:</b> jam lembur dapat diperiksa dan diekspor, tetapi <b>Total Payment dikosongkan</b> karena nominal gaji khusus Super Admin.</>:<><b>Cutoff payroll:</b> total lembur dihitung ulang dari durasi harian. Pembayaran demo memakai tarif simulasi Rp{tarifLemburSimulasi.toLocaleString('id-ID')}/jam, bukan hitungan payroll resmi.</>}</span></div>
       {lemburPanel==='impor'&&!isKaryawan&&<div className="panelEkspor reveal">
         <h3>Impor laporan lembur (.xlsx / .csv, 41 kolom)</h3>
         <p className="muted">Parser membaca header baris 3, durasi harian HH:MM, membersihkan tanggal masa depan, dan menghitung ulang Total Overtime.{isAdmin?' Total Payment tidak disimpan untuk Admin.':''} Jangan impor data asli ke demo publik.</p>
         <div className="row wrap">
           <label className="fileBtn primaryFile">Pilih file<input type="file" accept=".xlsx,.csv" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const h=await bacaFileLembur(f,{periodFallback:lemburPeriod,cutoff:today(),sembunyikanPembayaran:isAdmin});setImporLembur(h);say('Pratinjau impor siap: '+h.rows.length+' karyawan, periode '+h.period+'.')}catch(err){gagal(err)}e.target.value='';}}/></label>
-          <button onClick={unduhTemplateLembur}>Unduh template dummy</button>
+          <button onClick={unduhTemplateLembur}>Unduh template contoh</button>
           {snapshotLembur&&<button className="danger" onClick={()=>{setSnapshotLembur(null);say('Snapshot impor lembur dihapus. Laporan kembali ke data Lockin.')}}>Hapus snapshot impor</button>}
         </div>
         {imporLembur&&<div className="importPreview">
@@ -1614,25 +1616,14 @@ export default function App(){
     const lemburMap=new Map(barisLembur.map(r=>[r.employeeId,r.totalPayment]));
     return sumber.map(e=>{
       const apiRow=server&&payrollApi?payrollApi.find((r:any)=>r.employee_id===e.id):null;
-      const basicSalary=apiRow?Number(apiRow.gaji_pokok)||0
-        :e.level==='Manajer'?8500000:e.level==='Pemimpin'?6200000:e.level==='Staf'?4800000:4200000;
+      const basicSalary=apiRow?Number(apiRow.gaji_pokok)||0:0; // belum diisi Super Admin = 0, tidak dikarang
       const overtime=gajiPeriod===lemburPeriod?(lemburMap.get(e.nik)||0):0;
-      const allowances=[
-        e.level==='Operator'?0:250000,                 // Tunjangan Profesi (dummy)
-        e.level==='Manajer'?750000:e.level==='Pemimpin'?400000:0, // Tunjangan Posisi
-        overtime,                                       // dari Laporan Lembur periode sama
-        0];                                             // Tax Allowance
-      const deductions=[
-        0,                                              // Potongan Keterlambatan
-        0,                                              // Absence
-        Math.round(basicSalary*0.01),                   // Jaminan Pensiun Employee (simulasi)
-        Math.round(basicSalary*0.01),                   // BPJS K Employee (simulasi)
-        Math.round(basicSalary*0.02),                   // JHT Employees (simulasi)
-        apiRow?Number(apiRow.pajak)||0:Math.round(basicSalary*0.01)]; // PPH 21 simulasi
+      const allowances=[0,0,overtime,0];
+      const deductions=[0,0,0,0,0,apiRow?Number(apiRow.pajak)||0:0];
       const row:BarisGaji={employeeId:e.nik,name:e.name,position:e.position||e.level,
         organization:e.dept,level:e.levelRaw||e.level,basicSalary,allowances,totalAllowance:0,
         deductions,totalDeduction:0,takeHomePay:0,
-        bankAccount:e.bankAccount||('1234567'+String(100+e.id)),bankHolder:e.bankHolder||e.name};
+        bankAccount:e.bankAccount||'',bankHolder:e.bankHolder||''};
       return {...row,...hitungBarisGaji(row)};
     });
   };
@@ -1680,7 +1671,7 @@ export default function App(){
     return <section className="card reveal attendanceReport">
       <div className="breadcrumb" aria-label="Lokasi menu"><span>Penggajian</span><Icon n="chevR" size={14}/><span>Proses Penggajian</span><Icon n="chevR" size={14}/><span>Laporan</span><Icon n="chevR" size={14}/><b>Rincian Gaji</b></div>
       <div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Rincian Gaji Saya':'Laporan Rincian Gaji'}</h1>
-        <p className="muted">Format Salary Detail 21 kolom · {labelPeriode}. Total tunjangan, total potongan, dan Take Home Pay dihitung ulang dari komponennya.{snapshotGaji?.period===gajiPeriod?' Sumber: snapshot impor '+snapshotGaji.namaFile+' (hanya sesi ini).':server?' Sumber: data server (simulasi).':' Sumber: DEMO · DATA DUMMY.'}</p></div>
+        <p className="muted">Format Salary Detail 21 kolom · {labelPeriode}. Total tunjangan, total potongan, dan Take Home Pay dihitung ulang dari komponennya.{snapshotGaji?.period===gajiPeriod?' Sumber: snapshot impor '+snapshotGaji.namaFile+' (hanya sesi ini).':server?' Sumber: data server (simulasi).':' Sumber: data lokal browser ini.'}</p></div>
         <div className="row wrap">
           {isSuper&&<button onClick={()=>setGajiPanel(gajiPanel==='impor'?'':'impor')}><Icon n="report" size={16}/> Impor</button>}
           <button onClick={()=>window.print()}>Cetak</button>
@@ -1692,7 +1683,7 @@ export default function App(){
         <p className="muted">Parser membaca header bertingkat baris 3–4, menghitung ulang Total Allowance, Total Deduction, dan Take Home Pay (total kosong di file tidak dipercaya). Pratinjau hanya agregat hitungan, tanpa nominal individu. Snapshot hanya di memori sesi ini dan hilang saat keluar/muat ulang. Jangan impor data asli ke demo publik.</p>
         <div className="row wrap">
           <label className="fileBtn primaryFile">Pilih file<input type="file" accept=".xlsx,.csv" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const h=await bacaFileGaji(f,{periodFallback:gajiPeriod});setImporGaji(h);say('Pratinjau impor siap: '+h.rows.length+' karyawan, periode '+h.period+'.')}catch(err){gagal(err)}e.target.value='';}}/></label>
-          <button onClick={unduhTemplateGaji}>Unduh template dummy</button>
+          <button onClick={unduhTemplateGaji}>Unduh template contoh</button>
           {snapshotGaji&&<button className="danger" onClick={()=>{setSnapshotGaji(null);say('Snapshot impor rincian gaji dihapus dari sesi ini.')}}>Hapus snapshot impor</button>}
         </div>
         {imporGaji&&<div className="importPreview">
@@ -1750,9 +1741,24 @@ export default function App(){
     </section>;
   })();
 
+ const akunAdmin=akunLogin.find((a:any)=>a.role==='admin');
+ const akunUser=akunLogin.find((a:any)=>a.role==='karyawan');
+ const checklistAwal=!isKaryawan&&!(akunAdmin?.status==='Aktif'&&akunUser?.status==='Aktif')&&<section className="card reveal setupChecklist" aria-label="Langkah awal Lockin">
+   <h3>Langkah awal Lockin</h3>
+   <ol>
+     <li className="done"><span><Icon n="check" size={15}/></span><div><b>Super Admin aktif</b><small>{akunLogin.find((a:any)=>a.role==='super_admin')?.email||user.email||''}</small></div></li>
+     <li className={akunAdmin?.status==='Aktif'?'done':''}><span>{akunAdmin?.status==='Aktif'?<Icon n="check" size={15}/>:'2'}</span><div><b>{akunAdmin?(akunAdmin.status==='Aktif'?'Admin aktif':'Admin menunggu aktivasi'):'Buat Admin'}</b><small>{akunAdmin?akunAdmin.email+' · '+(akunAdmin.status||'Menunggu aktivasi'):'Super Admin tambah karyawan Admin, lalu undang akun Admin. Admin membuat kata sandi sendiri lewat tautan aktivasi.'}</small></div>
+       {!akunAdmin&&isSuper&&<button className="primary small" onClick={()=>{setPeranWizard('admin');go('addEmployee')}}>Buat Admin</button>}
+       {akunAdmin&&akunAdmin.status!=='Aktif'&&<button className="small" onClick={()=>{setSettingsTab('akun');go('settings')}}>Lihat undangan</button>}</li>
+     <li className={akunUser?.status==='Aktif'?'done':''}><span>{akunUser?.status==='Aktif'?<Icon n="check" size={15}/>:'3'}</span><div><b>{akunUser?(akunUser.status==='Aktif'?'User pertama aktif':'User pertama menunggu aktivasi'):'Buat user pertama'}</b><small>{akunUser?akunUser.email+' · '+(akunUser.status||'Menunggu aktivasi'):'Setelah Admin masuk, Admin/Super Admin tambah karyawan user dan undang akun ESS.'}</small></div>
+       {!akunUser&&<button className="primary small" onClick={()=>{setPeranWizard('karyawan');go('addEmployee')}}>Buat user</button>}
+       {akunUser&&akunUser.status!=='Aktif'&&<button className="small" onClick={()=>{setSettingsTab('akun');go('settings')}}>Lihat undangan</button>}</li>
+   </ol>
+   {!server&&<p className="muted">Mode lokal: tautan aktivasi dibuka di browser yang sama. Di VPS, tautan dikirim ke email Admin/user.</p>}
+ </section>;
  const tanggalJadwal=new Date().toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
  const mobileHome=<section className="mobileHome" aria-label="Beranda mobile Lockin">
-   <div className="mobileGreet"><Avatar user={user}/><div><span>{sapaan},</span><b>{user.name}</b><small>{user.role} · DEMO · DATA DUMMY</small></div></div>
+   <div className="mobileGreet"><Avatar user={user}/><div><span>{sapaan},</span><b>{user.name}</b><small>{user.role} · {modeLabel}</small></div></div>
    <div className="mobileShiftCard">
      <div className="mobileShiftHead">Jadwal shift untuk {tanggalJadwal}</div>
      <div className="mobileShiftBody">
@@ -1865,7 +1871,7 @@ export default function App(){
             <button onClick={()=>say('Yang baru: panel akun, kotak pesan, dan menu tambah yang lebih rapi.')}><Icon n="sparkle" size={18}/>Yang baru<span className="ext"><Icon n="external" size={15}/></span></button>
             <button onClick={()=>say('Bantuan: hubungi Admin perusahaan untuk kendala akun dan absensi.')}><Icon n="help" size={18}/>Bantuan</button>
             <button onClick={keluar}><Icon n="logout" size={18}/>Keluar</button>
-            <div className="accountLegal"><button onClick={()=>say('Kebijakan privasi Lockin (demo).')}>Privasi</button><button onClick={()=>say('Syarat penggunaan Lockin (demo).')}>Syarat</button><button onClick={()=>say('Tentang akun Lockin (demo).')}>Tentang Akun Lockin</button><small>Lockin © 2026 · DEMO · DATA DUMMY</small></div>
+            <div className="accountLegal"><button onClick={()=>say('Kebijakan privasi Lockin.')}>Privasi</button><button onClick={()=>say('Syarat penggunaan Lockin.')}>Syarat</button><button onClick={()=>say('Tentang akun Lockin.')}>Tentang Akun Lockin</button><small>Lockin © 2026</small></div>
           </div>
         </div>}</div>
     </div>
@@ -1918,6 +1924,7 @@ export default function App(){
   <main className={'main pageTransition '+navDir} key={view+'-'+navFx}>
   {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}
   {view==='home'&&mobileHome}
+  {view==='home'&&checklistAwal}
   {view==='home'&&isKaryawan&&<>
     <section className="card heroCard essHero reveal"><div className="heroText">
       <h1>{sapaan}{namaSapaan}!</h1>
@@ -1960,10 +1967,10 @@ export default function App(){
       {(()=>{const f=dashFaktor('status'),tot=dashTotal('status');const rows:[string,string][]=[['Kontrak','#1593d1'],['Percobaan','#f26d21'],['Pelatihan','#5b3df5']];return <section className={'card reveal statCard'+(dashFilter?.card==='status'?' filterOpen':'')}><div className="cardHead"><h3>Status Kepegawaian <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="stackBar">{rows.map(([k,c])=><i key={k} style={{width:(tot?Math.round(hitungStatus(k)*f)/Math.max(tot,1)*100:0)+'%',background:c}}/>)}</div><div className="barScale"><span>0%</span><span>100%</span></div>
         <div className="kv total"><span>Total</span><b>{tot}</b></div>
         {rows.map(([k,c])=>{const v=Math.round(hitungStatus(k)*f);return <div className="kv" key={k}><span><em className="dot" style={{background:c}}/>{k}</span><span className="kvNum"><b>{v}</b><small>{tot?(v/tot*100).toFixed(1).replace('.',',')+'%':'-'}</small></span></div>})}{dashFilterUI('status')}</section>})()}
-      {(()=>{const f=dashFaktor('masa');return <section className={'card reveal statCard'+(dashFilter?.card==='masa'?' filterOpen':'')}><div className="cardHead"><h3>Masa Kerja <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="bars"><div className="yAxis"><span>300</span><span>200</span><span>100</span><span>0</span></div><div><i style={{height:Math.round(82*f)+'%'}}/><small>&lt; 1 thn</small></div><div><i style={{height:Math.round(42*f)+'%'}}/><small>1–3 thn</small></div></div>{dashFilterUI('masa')}</section>})()}
-      {(()=>{const f=dashFaktor('level'),tot=dashTotal('level');const rows:[string,number,string][]=[['Manajer',6,'#5b3df5'],['Pemimpin',16,'#f26d21'],['Staf',52,'#1593d1'],['Operator',338,'#c81e2b']];const val=(k:string,v0:number)=>Math.round((server?emps.filter(e=>e.level===k).length:v0)*f);return <section className={'card reveal statCard'+(dashFilter?.card==='level'?' filterOpen':'')}><div className="cardHead"><h3>Level Jabatan <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="stackBar">{rows.map(([k,v0,c])=><i key={k} style={{width:(tot?val(k,v0)/tot*100:0)+'%',background:c}}/>)}</div><div className="barScale"><span>0%</span><span>100%</span></div>
+      {(()=>{const f=dashFaktor('masa');const thn=(e:Emp)=>e.join?(Date.now()-new Date(e.join+'T00:00:00').getTime())/(365.25*86400000):0;const a=Math.round(emps.filter(e=>thn(e)<1).length*f),b=Math.round(emps.filter(e=>thn(e)>=1&&thn(e)<=3).length*f),mx=Math.max(a,b,1);return <section className={'card reveal statCard'+(dashFilter?.card==='masa'?' filterOpen':'')}><div className="cardHead"><h3>Masa Kerja <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="bars"><div className="yAxis"><span>{mx}</span><span>{Math.round(mx*2/3)}</span><span>{Math.round(mx/3)}</span><span>0</span></div><div><i style={{height:Math.round(a/mx*100)+'%'}}/><small>&lt; 1 thn · {a}</small></div><div><i style={{height:Math.round(b/mx*100)+'%'}}/><small>1–3 thn · {b}</small></div></div>{dashFilterUI('masa')}</section>})()}
+      {(()=>{const f=dashFaktor('level'),tot=dashTotal('level');const rows:[string,number,string][]=[['Manajer',0,'#5b3df5'],['Pemimpin',0,'#f26d21'],['Staf',0,'#1593d1'],['Operator',0,'#c81e2b']];const val=(k:string)=>Math.round(emps.filter(e=>e.level===k).length*f);return <section className={'card reveal statCard'+(dashFilter?.card==='level'?' filterOpen':'')}><div className="cardHead"><h3>Level Jabatan <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="stackBar">{rows.map(([k,v0,c])=><i key={k} style={{width:(tot?val(k)/tot*100:0)+'%',background:c}}/>)}</div><div className="barScale"><span>0%</span><span>100%</span></div>
         <div className="kv total"><span>Total</span><b>{tot}</b></div>
-        {rows.map(([k,v0,c])=>{const v=val(k,v0);return <div className="kv" key={k}><span><em className="dot" style={{background:c}}/>{k}</span><span className="kvNum"><b>{v}</b><small>{tot?(v/tot*100).toFixed(1).replace('.',',')+'%':'-'}</small></span></div>})}{dashFilterUI('level')}</section>})()}
+        {rows.map(([k,v0,c])=>{const v=val(k);return <div className="kv" key={k}><span><em className="dot" style={{background:c}}/>{k}</span><span className="kvNum"><b>{v}</b><small>{tot?(v/tot*100).toFixed(1).replace('.',',')+'%':'-'}</small></span></div>})}{dashFilterUI('level')}</section>})()}
       {(()=>{const f=dashFaktor('gender'),tot=dashTotal('gender'),pr=Math.round(perempuan*f),lk=Math.round(laki*f);const pct=tot?Math.round(pr/tot*100):0;return <section className={'card reveal statCard'+(dashFilter?.card==='gender'?' filterOpen':'')}><div className="cardHead"><h3>Keragaman Gender <span className="info"><Icon n="info" size={15}/></span></h3><button className="dots" aria-label="Lihat data karyawan" onClick={()=>go('employees')}><Icon n="dots" size={19}/></button></div><div className="donut" style={{background:`conic-gradient(#1593d1 0 ${pct}%,#0b4f9e ${pct}% 100%)`}}><b>{tot}</b></div><div className="kv"><span><em className="dot" style={{background:'#1593d1'}}/>Perempuan</span><span className="kvNum"><b>{pr}</b><small>{tot?(pr/tot*100).toFixed(1).replace('.',',')+'%':'-'}</small></span></div><div className="kv"><span><em className="dot" style={{background:'#0b4f9e'}}/>Laki-laki</span><span className="kvNum"><b>{lk}</b><small>{tot?(lk/tot*100).toFixed(1).replace('.',',')+'%':'-'}</small></span></div>{dashFilterUI('gender')}</section>})()}
     </div>
     <div className="homeLower">
@@ -1992,13 +1999,13 @@ export default function App(){
           <div className="tabs">{['Pengumuman','Kontrak & Percobaan','Tugas'].map(t=><button key={t} className={announceTab===t?'on':''} onClick={()=>setAnnounceTab(t)}>{t}</button>)}</div>
           <div className="announceTools"><PilihCustom aria-label="Filter pengumuman" onChange={e=>say('Filter: '+e.target.value)}><option>Filter</option><option>Semua</option><option>HR</option><option>Operasional</option></PilihCustom><input placeholder="Cari" onKeyDown={e=>{if(e.key==='Enter')say('Pencarian pengumuman: '+(e.target as HTMLInputElement).value)}}/></div>
           <div key={announceTab} className="tabFade">{announceTab==='Pengumuman'?<><button className="announceInput" onClick={()=>setModal({type:'announce'})}><span className="avatar sm">{initials(user.name)}</span>Apa yang ingin kamu umumkan?</button><p className="emptyNote">Belum ada pengumuman untuk ditampilkan</p></>
-          :announceTab==='Kontrak & Percobaan'?<p className="emptyNote">{hitungStatus('Percobaan')} karyawan masa percobaan · {hitungStatus('Kontrak')} karyawan kontrak (data dummy).</p>
+          :announceTab==='Kontrak & Percobaan'?<p className="emptyNote">{hitungStatus('Percobaan')} karyawan masa percobaan · {hitungStatus('Kontrak')} karyawan kontrak .</p>
           :<p className="emptyNote">{pending} tugas persetujuan menunggu. <button className="link" onClick={()=>go('approval')}>Buka persetujuan</button></p>}</div>
         </section>
       </div>
       <div className="homeRight">
-        <section className="card reveal sickCard"><h3>Sakit Dengan Surat Dokter <span className="info"><Icon n="info" size={15}/></span><br/>Saldo</h3><p className="bigNum">3 Hari</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit dengan surat dokter<Icon n="arrowR" size={16}/></button>
-          <h3 className="appsTitle">Sakit Rawat Inap Terpakai</h3><p className="bigNum">2 Hari</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit rawat inap<Icon n="arrowR" size={16}/></button>
+        <section className="card reveal sickCard"><h3>Sakit Dengan Surat Dokter <span className="info"><Icon n="info" size={15}/></span><br/>Saldo</h3><p className="bigNum">{reqs.filter(r=>r.status==='Disetujui'&&(r.policy||'').includes('Surat Dokter')).length} pengajuan</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit dengan surat dokter<Icon n="arrowR" size={16}/></button>
+          <h3 className="appsTitle">Sakit Rawat Inap Terpakai</h3><p className="bigNum">{reqs.filter(r=>r.status==='Disetujui'&&(r.policy||'').includes('Rawat Inap')).length} pengajuan</p><button className="link" onClick={()=>request('Sakit')}>Ajukan sakit rawat inap<Icon n="arrowR" size={16}/></button>
           <div className="cardFoot"><button className="link" onClick={()=>go('profile')}>Lihat semua</button></div></section>
         <section className="card reveal sickCard"><div className="cardHead"><h3>Yang Sedang Izin</h3><PilihCustom className="miniSelect" onChange={e=>say('Menampilkan izin: '+e.target.value)}><option>Hari ini</option><option>Besok</option><option>Minggu ini</option></PilihCustom></div>
           <p className="emptyNote">{reqs.filter(r=>r.status==='Disetujui').length?reqs.filter(r=>r.status==='Disetujui').length+' karyawan izin hari ini.':'Tidak ada karyawan izin hari ini'}</p></section>
@@ -2019,8 +2026,8 @@ export default function App(){
       let pulang=atts.find(a=>a.empId===e.id&&a.date===attDate&&a.type==='Pulang');
       if(ed?.hapus){masuk=undefined;pulang=undefined}
       else if(ed){
-        if(ed.clockIn!==undefined)masuk=ed.clockIn?{...(masuk||{id:-e.id,empId:e.id,date:attDate,type:'Masuk' as const,note:'Diedit manual (dummy)'}),time:ed.clockIn,status:'Tepat waktu'}:undefined;
-        if(ed.clockOut!==undefined)pulang=ed.clockOut?{...(pulang||{id:-1000-e.id,empId:e.id,date:attDate,type:'Pulang' as const,note:'Diedit manual (dummy)'}),time:ed.clockOut,status:'Tepat waktu'}:undefined;
+        if(ed.clockIn!==undefined)masuk=ed.clockIn?{...(masuk||{id:-e.id,empId:e.id,date:attDate,type:'Masuk' as const,note:'Diedit manual'}),time:ed.clockIn,status:'Tepat waktu'}:undefined;
+        if(ed.clockOut!==undefined)pulang=ed.clockOut?{...(pulang||{id:-1000-e.id,empId:e.id,date:attDate,type:'Pulang' as const,note:'Diedit manual'}),time:ed.clockOut,status:'Tepat waktu'}:undefined;
       }
       const telatManual=!!(masuk&&sh&&(keMenit(masuk.time)??0)>(keMenit(sh.start)??0)+(sh.grace||0));
       if(masuk)masuk={...masuk,status:telatManual?'Telat':'Tepat waktu'};
@@ -2033,8 +2040,8 @@ export default function App(){
     const belum=baris.filter(b=>!b.masuk).length;
     const menuAtt=[['aktivitas','Data Aktivitas','clock'],['laporan','Laporan','report'],['potongan','Potongan','wallet'],['pengaturan','Pengaturan','gear']];
     return <>
-    <div className="headRow"><div><h1 className="pageTitle">Absensi</h1><p className="muted">Data aktivitas absensi karyawan. DEMO · DATA DUMMY — nama, foto, dan ID contoh, bukan data asli.</p></div>
-      <span className="modeTag local">DEMO · DATA DUMMY</span></div>
+    <div className="headRow"><div><h1 className="pageTitle">Absensi</h1><p className="muted">Data aktivitas absensi karyawan yang tercatat.</p></div>
+      <span className="modeTag local">{modeLabel}</span></div>
     <div className="attLayout">
       <aside className="card attSide" aria-label="Submenu Absensi">
         {menuAtt.map(([k,label,ic])=><button key={k} className={attTab===k?'on':''} aria-current={attTab===k?'page':undefined} onClick={()=>setAttTab(k)}><Icon n={ic} size={18}/>{label}</button>)}
@@ -2045,8 +2052,8 @@ export default function App(){
         <section className="card reveal attCard">
           <div className="attFilter">
             <label>Tanggal<TanggalCustom value={attDate} max={today()} onChange={e=>setAttDate(e.target.value||today())}/></label>
-            <label className="attSearch">Cari karyawan<span className="searchBox"><Icon n="search" size={17}/><input value={attQ} onChange={e=>setAttQ(e.target.value)} placeholder="Nama / ID dummy / departemen / shift"/></span></label>
-            {!isKaryawan&&<label className={'fileBtn'+(attLock?' isDisabled':'')} aria-disabled={attLock}><Icon n="form" size={17}/>Impor<input type="file" accept=".xlsx,.csv" hidden disabled={attLock} onChange={e=>{const f=e.target.files?.[0];if(f)say('Impor absensi "'+f.name+'" diterima (demo — data dummy tidak berubah).');e.target.value=''}}/></label>}
+            <label className="attSearch">Cari karyawan<span className="searchBox"><Icon n="search" size={17}/><input value={attQ} onChange={e=>setAttQ(e.target.value)} placeholder="Nama / ID / departemen / shift"/></span></label>
+            {!isKaryawan&&<label className={'fileBtn'+(attLock?' isDisabled':'')} aria-disabled={attLock}><Icon n="form" size={17}/>Impor<input type="file" accept=".xlsx,.csv" hidden disabled={attLock} onChange={e=>{const f=e.target.files?.[0];if(f)say('File impor absensi "'+f.name+'" diterima, tetapi data absensi belum berubah. Gunakan laporan payroll untuk impor snapshot.');e.target.value=''}}/></label>}
             {!isKaryawan&&<button className={attLock?'primary':''} onClick={()=>{setAttLock(!attLock);say(attLock?'Data absensi dibuka kuncinya.':'Data absensi dikunci — impor dan aksi dinonaktifkan.')}}><Icon n={attLock?'check':'warn'} size={17}/>{attLock?'Buka kunci':'Kunci data'}</button>}
           </div>
           {attLock&&<div className="banner warn"><Icon n="warn" size={17}/><span>Data tanggal ini terkunci. Impor dan aksi tabel dinonaktifkan sampai dibuka kuncinya.</span></div>}
@@ -2075,7 +2082,7 @@ export default function App(){
                 {attAksi===e.id&&<div className="aksiMenu" role="menu">
                   <button disabled={attLock} onClick={()=>{setAttAksi(0);setModal({type:'attEdit',emp:e,tanggal:attDate,masuk,pulang,sh,shiftNama,ed})}}>Edit absensi</button>
                   <button onClick={()=>{setAttAksi(0);setModal({type:'attHistory',emp:e,tanggal:attDate,shiftNama,sh,masuk})}}>Lihat riwayat</button>
-                  <button disabled={attLock||ed?.hapus} onClick={()=>{setAttAksi(0);if(confirm('Hapus data absensi '+e.name+' tanggal '+attDate+'? Tindakan ini tercatat di riwayat.')){setAttEdits({...attEdits,[e.id+'|'+attDate]:{...(ed||{}),hapus:true}});catatAttLog(e.id,attDate,'Hapus','Data absensi dihapus manual.');say('Absensi '+e.name+' dihapus (dummy) dan tercatat di riwayat.')}}}>Hapus</button>
+                  <button disabled={attLock||ed?.hapus} onClick={()=>{setAttAksi(0);if(confirm('Hapus data absensi '+e.name+' tanggal '+attDate+'? Tindakan ini tercatat di riwayat.')){setAttEdits({...attEdits,[e.id+'|'+attDate]:{...(ed||{}),hapus:true}});catatAttLog(e.id,attDate,'Hapus','Data absensi dihapus manual.');say('Absensi '+e.name+' dihapus dan tercatat di riwayat.')}}}>Hapus</button>
                 </div>}</>}</td>
             </tr>)}
             {baris.length===0&&<tr><td colSpan={11}><p className="emptyNote">Tidak ada karyawan cocok dengan pencarian.</p></td></tr>}
@@ -2101,13 +2108,13 @@ export default function App(){
         </div>
       </>}
       {attTab==='laporan'&&<section className="card reveal attCard"><h3>Laporan Absensi</h3>
-        <p className="muted">Rekap harian dan laporan format payroll (60 kolom) dari data dummy. Tanggal masa depan dikosongkan, bukan dihitung tidak hadir.</p>
+        <p className="muted">Rekap harian dan laporan format payroll (60 kolom) dari absensi tercatat. Tanggal masa depan dikosongkan, bukan dihitung tidak hadir.</p>
         <div className="grid4 attStats"><div className="stat"><b>{hadir}</b><span>Hadir {attDate}</span></div><div className="stat"><b>{telat}</b><span>Telat</span></div><div className="stat"><b>{belum}</b><span>Belum clock in</span></div><div className="stat"><b>{baris.length}</b><span>Total tampil</span></div></div>
         <div className="row wrap"><button className="primary" onClick={()=>go('recap')}>Buka Laporan Waktu</button>
         <button onClick={()=>{setPayrollTab('laporan');setPayrollReport('absensi');go('payroll')}}>Laporan Absensi Penggajian</button></div>
       </section>}
       {attTab==='potongan'&&<section className="card reveal attCard"><h3>Potongan Keterlambatan</h3>
-        <p className="muted">Simulasi dummy dari menit telat terhadap jadwal shift. Nominal potongan resmi mengikuti aturan payroll perusahaan{isAdmin?' dan tidak ditampilkan untuk Admin':''}.</p>
+        <p className="muted">Simulasi dari menit telat terhadap jadwal shift. Nominal potongan resmi mengikuti aturan payroll perusahaan{isAdmin?' dan tidak ditampilkan untuk Admin':''}.</p>
         <div className="tableWrap"><table className="attTable"><thead><tr><th>Karyawan</th><th>Shift</th><th>Jadwal masuk</th><th>Clock In</th><th>Telat</th><th>Status</th></tr></thead>
         <tbody>{baris.filter(b=>b.masuk?.status==='Telat').map(({e,masuk,sh})=>{
           const [jh,jm]=(sh?.start||'07:00').split(':').map(Number);const [ch,cm]=(masuk?.time||'07:00').split(':').map(Number);
@@ -2137,16 +2144,7 @@ export default function App(){
   {view==='inbox'&&(()=>{const cats=['Kotak Masuk','Reimbursement','Lembur','Cuti','Presensi','Perubahan Shift','Perubahan Data','Goals','Timesheet','Penambahan Karyawan','Pemindahan Karyawan','Pembuat Laporan','Delegasi','Ganti Shift','Absensi','Ganti Data','Penggantian Biaya','Tambah Karyawan','Pindah Karyawan','MPP','Tujuan','Ulasan','Formulir','Lembar Waktu','Tugas',...(isAdmin?[]:['Penggajian']),'Pengingat','Terkirim'];
     const msgs=[
       ...exportJobs.map((j:any)=>({id:j.id,cat:j.cat||'Pembuat Laporan',from:'LOCKIN',title:j.title||'Ekspor Karyawan Selesai',when:j.waktu,isNew:true,job:j})),
-      {id:1,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'Hari ini',isNew:true},
-      {id:2,cat:'Penggajian',from:'LOCKIN',title:'Unduh Laporan Detail Gaji XLS',when:'Hari ini',isNew:true},
-      {id:3,cat:'Penggajian',from:'LOCKIN',title:'Jalankan penggajian',when:'Hari ini',isNew:true},
-      {id:4,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'Hari ini'},
-      {id:5,cat:'Pembuat Laporan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'Hari ini'},
-      {id:6,cat:'Penggajian',from:'LOCKIN',title:'Jalankan penggajian',when:'21-12-2026',isNew:true},
-      {id:7,cat:'Absensi',from:'Karyawan Demo',title:'Pengajuan Absensi Disetujui',when:'18-12-2026'},
-      {id:8,cat:'Pembuat Laporan',from:'LOCKIN',title:'Ekspor Karyawan Selesai',when:'17-12-2026'},
-      {id:9,cat:'Absensi',from:'LOCKIN',title:'Unduh Laporan Absensi XLS',when:'11-12-2026'},
-      ...reqs.map((r,i)=>({id:100+r.id,cat:r.kind==='Reimbursement'?'Reimbursement':r.kind==='Lembur'?'Lembur':['Cuti','Sakit'].includes(r.kind)?'Cuti':r.kind==='Ganti Shift'?'Perubahan Shift':r.kind==='Perubahan Data'?'Perubahan Data':'Presensi',from:empName(r.empId),title:'Pengajuan '+r.kind+' — '+r.status,when:r.date,isNew:r.status==='Menunggu'}))];
+      ...reqs.map(r=>({id:100+r.id,cat:r.kind==='Reimbursement'?'Reimbursement':r.kind==='Lembur'?'Lembur':['Cuti','Sakit'].includes(r.kind)?'Cuti':r.kind==='Ganti Shift'?'Perubahan Shift':r.kind==='Perubahan Data'?'Perubahan Data':'Presensi',from:empName(r.empId),title:'Pengajuan '+r.kind+' — '+r.status,when:r.date,isNew:r.status==='Menunggu'}))];
     const visible=msgs.filter(m=>!(isAdmin&&m.cat==='Penggajian')).filter(m=>!inboxGone.includes(m.id)&&(inboxCat==='Kotak Masuk'||m.cat===inboxCat)&&(m.from+m.title).toLowerCase().includes(inboxQ.toLowerCase()));
     const perPage=8;const pages=Math.max(1,Math.ceil(visible.length/perPage));const page=Math.min(inboxPage,pages);
     const rows=visible.slice((page-1)*perPage,page*perPage);
@@ -2157,17 +2155,11 @@ export default function App(){
       ['Perubahan shift','swap','#06aed4'],['Perubahan data','user','#9e77ed'],['Formulir','form','#7a5af8'],['Goals','target','#d92d20'],
       ['Timesheet','report','#175cd3'],['Tugas','task','#12b76a'],['Penambahan karyawan','user','#f79009'],['Pemindahan karyawan','folder','#f79009']];
     const catDariReq=(r:Req)=>r.kind==='Reimbursement'?'Reimbursement':['Cuti','Sakit'].includes(r.kind)?'Cuti':r.kind==='Koreksi Absensi'?'Presensi':r.kind==='Lembur'?'Lembur':r.kind==='Ganti Shift'?'Perubahan shift':r.kind==='Perubahan Data'?'Perubahan data':'Presensi';
-    const dummyApproval=kategoriApproval.map(([cat],i)=>({id:'dummy-'+cat,cat,empId:(i%8)+1,kind:cat,date:today(),reason:'Pengajuan '+cat.toLowerCase()+' contoh untuk persetujuan (dummy).',status:inboxDummyStatus[cat]||'Menunggu',dummy:true}));
-    const approvalRows=(cat:string)=>{
-      const asli=reqs.filter(r=>catDariReq(r)===cat).map(r=>({...r,cat,dummy:false}));
-      return asli.length?asli:dummyApproval.filter(r=>r.cat===cat);
-    };
+    const approvalRows=(cat:string)=>reqs.filter(r=>catDariReq(r)===cat).map(r=>({...r,cat,dummy:false}));
     const jumlahApproval=(cat:string)=>approvalRows(cat).filter((r:any)=>r.status==='Menunggu').length;
     const notifRows=[
       ...exportJobs.map((j:any)=>({id:'job'+j.id,name:'LOCKIN',title:j.title||'Ekspor selesai',sub:'File siap diunduh · '+(j.waktu||'Hari ini'),job:j})),
-      ...reqs.slice(0,14).map(r=>({id:'req'+r.id,name:empName(r.empId),title:'Pengajuan '+r.kind+' pada '+labelTanggal(r.date),sub:r.status==='Menunggu'?'Menunggu persetujuan':r.status==='Disetujui'?'Pengajuan disetujui':r.status==='Ditolak'?'Pengajuan ditolak':'Pengajuan dibatalkan',req:r})),
-      {id:'demo-live-1',name:'Karyawan Demo',title:'Pengajuan presensi langsung pada 05 Okt 2026',sub:'Pengajuan presensi langsung ditolak'},
-      {id:'demo-live-2',name:'Karyawan Demo',title:'Pengajuan presensi langsung pada 05 Jun 2026',sub:'Pengajuan presensi langsung disetujui'}];
+      ...reqs.slice(0,14).map(r=>({id:'req'+r.id,name:empName(r.empId),title:'Pengajuan '+r.kind+' pada '+labelTanggal(r.date),sub:r.status==='Menunggu'?'Menunggu persetujuan':r.status==='Disetujui'?'Pengajuan disetujui':r.status==='Ditolak'?'Pengajuan ditolak':'Pengajuan dibatalkan',req:r}))];
     const mobileInbox=<section className="mobileInbox" aria-label="Inbox mobile">
       <h1>Inbox</h1>
       <div className="mobileInboxTabs" role="tablist">
@@ -2175,11 +2167,11 @@ export default function App(){
         <button role="tab" aria-selected={inboxTab==='approval'} className={inboxTab==='approval'?'on':''} onClick={()=>setInboxTab('approval')}>Perlu Persetujuan</button>
       </div>
       {inboxTab==='notif'&&<div className="mobileNotifList">
-        {inboxBanner&&<article className="inboxDataBanner"><span><Icon n="info" size={22}/></span><div><h2>Ketersediaan data</h2><p>Anda hanya dapat mengakses data dari 2 tahun terakhir. Untuk mengakses data yang lebih lama, silakan hubungi kami melalui email.</p><div><button onClick={()=>say('Hubungi Admin perusahaan melalui email HR (dummy).')}>Hubungi kami</button><button onClick={()=>setInboxBanner(false)}>Oke, mengerti</button></div></div></article>}
-        {notifRows.map((m:any)=><button className="mobileNotifRow" key={m.id} onClick={()=>{if(m.job)unduhEkspor(m.job);else if(m.req)setModal({type:'reqDetail',req:m.req});else say(m.title+' — '+m.sub+' (demo, data dummy).')}}>
+        {inboxBanner&&<article className="inboxDataBanner"><span><Icon n="info" size={22}/></span><div><h2>Ketersediaan data</h2><p>Anda hanya dapat mengakses data dari 2 tahun terakhir. Untuk mengakses data yang lebih lama, silakan hubungi kami melalui email.</p><div><button onClick={()=>say('Hubungi Super Admin/Admin perusahaan.')}>Hubungi kami</button><button onClick={()=>setInboxBanner(false)}>Oke, mengerti</button></div></div></article>}
+        {notifRows.map((m:any)=><button className="mobileNotifRow" key={m.id} onClick={()=>{if(m.job)unduhEkspor(m.job);else if(m.req)setModal({type:'reqDetail',req:m.req});else say(m.title+' — '+m.sub+'.')}}>
           <span className="mobileNotifAvatar">{initials(m.name)}</span><span><b>{m.name}</b><small>{m.title}</small><small>{m.sub}</small></span><Icon n="chevR" size={21}/>
         </button>)}
-        <p className="mobileInboxDummy">DEMO · DATA DUMMY</p>
+        {notifRows.length===0&&<p className="emptyNote">Belum ada notifikasi.</p>}
       </div>}
       {inboxTab==='approval'&&!inboxApprovalCat&&<div className="mobileApprovalCats">
         {kategoriApproval.map(([cat,ic,warna])=><button key={cat} onClick={()=>setInboxApprovalCat(cat)}><span style={{background:warna}}><Icon n={ic} size={23}/></span><b>{cat}</b>{jumlahApproval(cat)>0&&<em>{jumlahApproval(cat)}</em>}<Icon n="chevR" size={22}/></button>)}
@@ -2188,12 +2180,12 @@ export default function App(){
         <button className="mobileApprovalBack" onClick={()=>setInboxApprovalCat('')}><Icon n="chevL" size={22}/> {inboxApprovalCat}</button>
         {approvalRows(inboxApprovalCat).length===0&&<p className="emptyNote">Belum ada pengajuan {inboxApprovalCat.toLowerCase()}.</p>}
         {approvalRows(inboxApprovalCat).map((r:any)=><article className="mobileApprovalRow" key={r.id}>
-          <button onClick={()=>r.dummy?say('Detail '+r.kind+' dummy — '+empName(r.empId)+'.'):setModal({type:'reqDetail',req:r})}>
+          <button onClick={()=>setModal({type:'reqDetail',req:r})}>
             <span className="mobileNotifAvatar">{initials(empName(r.empId))}</span>
             <span><b>{empName(r.empId)}</b><small>{r.kind} · {labelTanggal(r.date)}</small><small>{r.reason}</small></span>
             <em className={r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':''}>{r.status}</em>
           </button>
-          {r.status==='Menunggu'&&(r.dummy?(isSuper||isAdmin):bisaMemutuskan(r))&&<div><button className="primary" onClick={()=>r.dummy?setInboxDummyStatus({...inboxDummyStatus,[r.cat]:'Disetujui'}):putuskan(r,'Disetujui')}>Setujui</button><button onClick={()=>r.dummy?setInboxDummyStatus({...inboxDummyStatus,[r.cat]:'Ditolak'}):putuskan(r,'Ditolak')}>Tolak</button></div>}
+          {r.status==='Menunggu'&&bisaMemutuskan(r)&&<div><button className="primary" onClick={()=>putuskan(r,'Disetujui')}>Setujui</button><button onClick={()=>putuskan(r,'Ditolak')}>Tolak</button></div>}
         </article>)}
       </div>}
     </section>;
@@ -2205,7 +2197,7 @@ export default function App(){
         <div className="inboxToolbar">
           <div className="inboxTitle">KOTAK MASUK {unread>0&&<em>{unread}</em>}</div>
           <label className="check inboxCheck"><input type="checkbox" checked={rows.length>0&&rows.every(m=>inboxSel.includes(m.id))} onChange={e=>setInboxSel(e.target.checked?rows.map(m=>m.id):[])}/> Pilih Semua</label>
-          <button className="toolBtn" disabled={!inboxSel.length} onClick={()=>{setInboxGone([...inboxGone,...inboxSel]);setInboxSel([]);say('Pesan terpilih dihapus (demo).')}}><Icon n="trash" size={16}/> Hapus</button>
+          <button className="toolBtn" disabled={!inboxSel.length} onClick={()=>{setInboxGone([...inboxGone,...inboxSel]);setInboxSel([]);say('Pesan terpilih dihapus.')}}><Icon n="trash" size={16}/> Hapus</button>
           <button className="toolBtn" disabled={!inboxSel.length} onClick={()=>{setInboxRead([...new Set([...inboxRead,...inboxSel])]);setInboxSel([]);say('Pesan terpilih ditandai sudah dibaca.')}}><Icon n="eye" size={16}/> Dibaca</button>
           <div className="inboxSearch"><input placeholder="CARI" value={inboxQ} onChange={e=>{setInboxQ(e.target.value);setInboxPage(1)}}/><Icon n="search" size={17}/></div>
         </div>
@@ -2215,7 +2207,7 @@ export default function App(){
             {rows.length===0&&<p className="emptyNote">Tidak ada pesan di kategori ini.</p>}
             {rows.map((m,i)=><div className={'msgRow'+(m.isNew&&!inboxRead.includes(m.id)?' unread':'')} key={m.id} style={{animationDelay:(i*0.06)+'s'}}>
               <input type="checkbox" aria-label={'Pilih pesan '+m.title} checked={inboxSel.includes(m.id)} onChange={()=>toggle(m.id)}/>
-              <button className="msgMain" onClick={()=>{setInboxRead([...new Set([...inboxRead,m.id])]);if((m as any).job)unduhEkspor((m as any).job);else say(m.title+' — dibuka (demo, data dummy).')}}>
+              <button className="msgMain" onClick={()=>{setInboxRead([...new Set([...inboxRead,m.id])]);if((m as any).job)unduhEkspor((m as any).job);else say(m.title+' — dibuka.')}}>
                 <span className="msgFrom">{m.from}{m.isNew&&!inboxRead.includes(m.id)&&<em className="newTag">baru</em>}</span>
                 <span className="msgTitle">{m.title}</span>
                 {(m as any).job&&<span className="msgDetail">{(m as any).job.namaFile} · {(m as any).job.jumlah} karyawan · filter {(m as any).job.filter} · {Math.max(1,Math.round((m as any).job.ukuran/1024))} KB — klik untuk unduh .xlsx</span>}</button>
@@ -2224,7 +2216,7 @@ export default function App(){
             <div className="inboxPager"><button disabled={page<=1} onClick={()=>setInboxPage(page-1)}>«</button>
               {Array.from({length:pages},(_,i)=>i+1).map(n=><button key={n} className={n===page?'on':''} onClick={()=>setInboxPage(n)}>{n}</button>)}
               <button disabled={page>=pages} onClick={()=>setInboxPage(page+1)}>»</button></div>
-            <p className="inboxNote"><Icon n="help" size={15}/> Kamu hanya bisa mengakses data 2 tahun terakhir. Untuk data lebih lama, hubungi Admin perusahaan. · DEMO · DATA DUMMY</p>
+            <p className="inboxNote"><Icon n="help" size={15}/> Kamu hanya bisa mengakses data 2 tahun terakhir. Untuk data lebih lama, hubungi Admin perusahaan.</p>
           </div>
         </div>
       </section>
@@ -2233,13 +2225,13 @@ export default function App(){
 
   {view==='addEmployee'&&(isKaryawan
     ?<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Menambah karyawan dilakukan Super Admin/Admin. Sebagai User (Employee), gunakan ESS.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>
-    :<WizardTambah shifts={shifts} emps={emps} isSuper={isSuper} say={say} go={go} onCancel={()=>go('employees')}
+    :<WizardTambah shifts={shifts} emps={emps} isSuper={isSuper} initialRole={peranWizard} say={say} go={go} onCancel={()=>go('employees')}
       onSave={async(emp:Emp,undang:boolean,email:string,role:string)=>{
         const tersimpan=await simpanKaryawan(emp,undefined,true);
         if(tersimpan){
           if(undang){
-            try{const j=await undangAkun(tersimpan,email,role);go('settings');say(`Karyawan ${emp.name} tersimpan. ${j.message}`)}
-            catch(err){go('settings');gagal(err)}
+            try{const j=await undangAkun(tersimpan,email,role);setSettingsTab('akun');go('settings');say(`Karyawan ${emp.name} tersimpan. ${j.message}`)}
+            catch(err){setSettingsTab('akun');go('settings');gagal(err)}
           }else{go('employees');say(`Karyawan ${emp.name} tersimpan tanpa undangan.`)}
         }
         return tersimpan;}}/>)}
@@ -2300,7 +2292,7 @@ export default function App(){
       <div className="headRow"><h1 className="pageTitle">Pengajuan Cuti</h1><div className="row wrap">
         <button onClick={()=>say('Bantuan: ajukan cuti, lalu diteruskan ke Super Admin kecuali jalur approval jabatanmu.')}>Bantuan</button>
         <button className="primary" onClick={()=>request('Cuti')}>Ajukan Cuti</button></div></div>
-      <p className="muted">DEMO · DATA DUMMY — nama & ID contoh, bukan data karyawan asli.</p>
+      <p className="muted">Karyawan yang sudah didaftarkan Super Admin/Admin.</p>
       <div className="cutiFilters">
         <label className="filterField"><input type="number" min="2020" max="2035" value={cutiYear} onChange={e=>setCutiYear(e.target.value)} aria-label="Tahun"/></label>
         <label className="filterField"><PilihCustom value={cutiStatus} onChange={e=>setCutiStatus(e.target.value)} aria-label="Status"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></PilihCustom></label>
@@ -2333,7 +2325,7 @@ export default function App(){
       {rows.length===0&&<p className="emptyNote">Tidak ada pengajuan cuti sesuai filter.</p>}
     </>}
     {cutiTab==='transaksi'&&<>
-      <div className="headRow"><div><h1 className="pageTitle">Transaksi Cuti</h1><p className="muted">Penetapan & penyesuaian saldo cuti karyawan · DEMO · DATA DUMMY</p></div>
+      <div className="headRow"><div><h1 className="pageTitle">Transaksi Cuti</h1><p className="muted">Penetapan & penyesuaian saldo cuti karyawan</p></div>
       {!isKaryawan&&<div className="row wrap"><button onClick={()=>setModal({type:'txAdjust'})}>Sesuaikan saldo</button>
         <button className="primary" onClick={()=>setModal({type:'txAssign'})}>Tetapkan karyawan</button></div>}</div>
       <div className="cutiFilters"><label className="filterField searchField"><input placeholder="Cari nama karyawan…" value={txQ} onChange={e=>setTxQ(e.target.value)}/></label>
@@ -2356,7 +2348,7 @@ export default function App(){
       {txRows.length===0&&<p className="emptyNote">Belum ada transaksi cuti.</p>}
     </>}
     {cutiTab==='saldo'&&<>
-      <div className="headRow"><div><h1 className="pageTitle">Riwayat Saldo</h1><p className="muted">Ringkasan, log perubahan, dan blokir cuti · DEMO · DATA DUMMY</p></div>
+      <div className="headRow"><div><h1 className="pageTitle">Riwayat Saldo</h1><p className="muted">Ringkasan, log perubahan, dan blokir cuti</p></div>
       {!isKaryawan&&saldoTab==='blokir'&&<button className="primary" onClick={()=>setModal({type:'blockAdd'})}><Icon n="plus" size={17}/>Tambah blokir cuti</button>}</div>
       <div className="cutiTabs saldoTabs">{[['ringkasan','RINGKASAN'],['log','LOG'],['blokir','BLOKIR CUTI']].map(([k,l])=>
         <button key={k} className={saldoTab===k?'on':''} onClick={()=>setSaldoTab(k)}>{l}{k==='blokir'&&diblokir>0&&<em className="badge">{diblokir}</em>}</button>)}</div>
@@ -2396,7 +2388,7 @@ export default function App(){
         {leaveBlocks.length===0&&<p className="emptyNote">Belum ada blokir cuti.</p>}</>}
     </>}
     {cutiTab==='roster'&&<>
-      <h1 className="pageTitle">Cuti Roster</h1><p className="muted">Karyawan yang sedang / akan cuti dari pengajuan disetujui · data dummy</p>
+      <h1 className="pageTitle">Cuti Roster</h1><p className="muted">Karyawan yang sedang / akan cuti dari pengajuan disetujui</p>
       <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Nama karyawan</th><th>Kebijakan</th><th>Tanggal cuti</th><th>Durasi</th><th>Shift</th></tr></thead><tbody>
       {cutiAll.filter(r=>r.status==='Disetujui').map(r=>{const e=emps.find(x=>x.id===r.empId);return <tr key={r.id}><td><b>{empName(r.empId)}</b><small className="cellSub">{e?.dept}</small></td><td>{pol(r)}</td><td>{fmt(r.date)} – {fmt(r.endDate||r.date)}</td><td>{r.days||1} hari</td><td>{e?.shift||'-'}</td></tr>})}
       </tbody></table></div>
@@ -2411,7 +2403,7 @@ export default function App(){
     </section></div>})()}
 
   {view==='overtime'&&(()=>{const rows=reqs.filter(r=>r.kind==='Lembur'&&(isKaryawan?r.empId===user.employeeId:true));
-    return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Lembur</h1><p className="muted">Pengajuan lembur · diteruskan ke Super Admin kecuali jalur approval jabatan · data dummy</p></div>
+    return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Lembur</h1><p className="muted">Pengajuan lembur · diteruskan ke Super Admin kecuali jalur approval jabatan</p></div>
     <div className="row wrap"><button onClick={()=>say('Bantuan lembur: ajukan sebelum lembur, persetujuan mengikuti jalur jabatan.')}>Bantuan</button>
     <button className="primary" onClick={()=>request('Lembur')}>Ajukan Lembur</button></div></div>
     <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Nama karyawan</th><th>Tanggal lembur</th><th>Alasan</th><th>Diteruskan ke</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
@@ -2425,7 +2417,7 @@ export default function App(){
     const evOn=(d:number)=>{const iso=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       return [...reqs.filter(r=>['Cuti','Sakit'].includes(r.kind)&&r.status==='Disetujui'&&r.date<=iso&&(r.endDate||r.date)>=iso).map(r=>({label:empName(r.empId).split(' ')[0],cls:'evCuti'})),
         ...leaveBlocks.filter(b=>b.active&&b.start<=iso&&b.end>=iso).map(()=>({label:'Blokir',cls:'evBlock'}))];};
-    return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Kalender</h1><p className="muted">Cuti disetujui & blokir cuti · data dummy</p></div>
+    return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Kalender</h1><p className="muted">Cuti disetujui & blokir cuti</p></div>
     <div className="row"><button onClick={()=>setCalMonth(calMonth-1)}><Icon n="chevL" size={16}/>Sebelumnya</button><b className="calTitle">{namaBulan}</b><button onClick={()=>setCalMonth(calMonth+1)}>Berikutnya<Icon n="chevR" size={16}/></button></div></div>
     <div className="calGrid">{['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(d=><div key={d} className="calHead">{d}</div>)}
       {Array.from({length:startDay}).map((_,i)=><div key={'e'+i} className="calCell empty"/>)}
@@ -2462,14 +2454,9 @@ export default function App(){
     const shiftProfil:any={'Pagi':['PRODUKSI SHIFT 1','07:00 - 16:00'],'Siang':['PRODUKSI SHIFT 2','15:00 - 23:00'],'Malam':['PRODUKSI SHIFT 3','23:00 - 07:00'],'Kantor':['KANTOR','08:00 - 17:00']};
     const [shiftNama,shiftJam]=shiftProfil[orang?.shift||'Pagi']||[String(orang?.shift||'-').toUpperCase(),shiftOrang?shiftOrang.start+' - '+shiftOrang.end:'-'];
     const tanggalBulan=(bulan:string,hari:number)=>{const [y,m]=bulan.split('-').map(Number);const maks=new Date(y,m,0).getDate();return `${bulan}-${String(Math.min(hari,maks)).padStart(2,'0')}`};
-    const attDummy=(profAttMonth<=today().slice(0,7)?[
-      {id:'dummy-att-23',requestDate:tanggalBulan(profAttMonth,23),attDate:tanggalBulan(profAttMonth,23),clock:'Clock masuk: 06:55',status:'Disetujui',attachment:false,reason:'Absensi dummy',approver:'Pemimpin Contoh (dummy)',approvedAt:tanggalBulan(profAttMonth,23)+' 08:10'},
-      {id:'dummy-att-17',requestDate:tanggalBulan(profAttMonth,17),attDate:tanggalBulan(profAttMonth,17),clock:'Clock masuk: 06:48',status:'Disetujui',attachment:true,reason:'Kendala koneksi (contoh dummy)',approver:'Pemimpin Contoh (dummy)',approvedAt:tanggalBulan(profAttMonth,17)+' 08:49'}]
-      .filter(r=>r.attDate<=today()):[]);
     const attRowsAll=[
-      ...attOrang.map(a=>({id:'att-'+a.id,requestDate:a.date,attDate:a.date,clock:(a.type==='Masuk'?'Clock masuk':'Clock pulang')+': '+a.time,status:a.status==='Di luar radius'?'Menunggu':'Disetujui',attachment:true,reason:a.note||'GPS + selfie (dummy)',approver:'Pemimpin Contoh (dummy)',approvedAt:a.date+' '+a.time,selfie:a.selfie})),
-      ...reqOrang.filter(r=>r.kind==='Koreksi Absensi').map(r=>({id:'req-'+r.id,requestDate:r.date,attDate:r.date,clock:'Clock masuk: 06:55',status:r.status,attachment:true,reason:r.reason,approver:labelApprover(r),approvedAt:r.date+' 08:10'})),
-      ...attDummy]
+      ...attOrang.map(a=>({id:'att-'+a.id,requestDate:a.date,attDate:a.date,clock:(a.type==='Masuk'?'Clock masuk':'Clock pulang')+': '+a.time,status:a.status==='Di luar radius'?'Menunggu':'Disetujui',attachment:true,reason:a.note||'GPS + swafoto',approver:'Super Admin / jalur approval',approvedAt:a.date+' '+a.time,selfie:a.selfie})),
+      ...reqOrang.filter(r=>r.kind==='Koreksi Absensi').map(r=>({id:'req-'+r.id,requestDate:r.date,attDate:r.date,clock:'Koreksi absensi',status:r.status,attachment:!!r.attachment,reason:r.reason,approver:labelApprover(r),approvedAt:r.date}))]
       .filter((r,i,arr)=>arr.findIndex(x=>x.attDate===r.attDate&&x.clock===r.clock)===i)
       .sort((a,b)=>b.attDate.localeCompare(a.attDate));
     const attRows=attRowsAll.filter(r=>r.requestDate.startsWith(profAttMonth)&&(!profAttStatus.length||profAttStatus.includes(r.status)));
@@ -2477,12 +2464,11 @@ export default function App(){
     const attPageRows=attRows.slice((Math.min(profAttPage,attTotalPages)-1)*profAttRows,Math.min(profAttPage,attTotalPages)*profAttRows);
     const lemburRows=lemburReq.filter(r=>r.date.startsWith(profOtMonth)&&(profOtStatus==='Semua status'||r.status===profOtStatus));
     const shiftRows=reqOrang.filter(r=>r.kind==='Ganti Shift'&&r.date.startsWith(profShiftMonth)&&(profShiftStatus==='Semua status'||r.status===profShiftStatus));
-    const berkasPerusahaan=[{id:'company-1',empId:0,name:'Peraturan perusahaan (contoh dummy).pdf',cat:'Kebijakan',by:'HR Contoh',tab:'perusahaan'}];
+    const berkasPerusahaan:any[]=[];
     const berkasRows=(profFileTab==='perusahaan'?berkasPerusahaan:profFiles.filter((f:any)=>f.empId===orang?.id))
       .filter((f:any)=>(profFileCat==='Semua kategori'||f.cat===profFileCat)&&(f.name+f.cat+f.by).toLowerCase().includes(profFileQ.toLowerCase()));
     const asetRows=profAssets.filter((a:any)=>a.empId===orang?.id&&(profAssetCat==='Semua kategori aset'||a.cat===profAssetCat)&&(a.name+a.cat+a.number).toLowerCase().includes(profAssetQ.toLowerCase()));
-    const penyesuaianRows=[{id:'202612001',type:'Tunjangan Posisi',effective:'2026-10-01',end:'-',amount:0}]
-      .filter(r=>(r.id+r.type).toLowerCase().includes(profHistQ.toLowerCase()));
+    const penyesuaianRows:any[]=[];
     const pindahRows=transfers.filter((t:any)=>t.empId===orang?.id)
       .filter((t:any)=>(t.tanggal+t.keDept+t.keLevel+t.keShift+(t.alasan||'')).toLowerCase().includes(profHistQ.toLowerCase()));
     const folderKosong=(judul:string,teks:string)=><div className="emptyFolder profEmpty"><svg viewBox="0 0 200 150" aria-hidden="true"><defs><linearGradient id="folderGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#35a7e8"/><stop offset="1" stopColor="#087fc4"/></linearGradient></defs><path d="M22 34a10 10 0 0 1 10-10h48l14 16h74a10 10 0 0 1 10 10v12H22z" fill="#1593d1"/><rect x="38" y="42" width="124" height="54" rx="7" fill="#eef6fb"/><path d="M12 62h176l-11 68a12 12 0 0 1-12 10H35a12 12 0 0 1-12-10z" fill="url(#folderGrad)"/></svg><b>{judul}</b><p className="muted">{teks}</p></div>;
@@ -2495,7 +2481,7 @@ export default function App(){
         <h1 className="profileSideName">{orang?.name||user.name}</h1>
         <p className="muted">{orang?.position||orang?.dept||'HR & GA'}</p>
         <span className={'tag '+(resignOrang?'badTag':'ok')}>{resignOrang?'Karyawan resign':'Karyawan aktif'}</span>
-        <small className="muted profileDummy">DEMO · DATA DUMMY</small>
+        <small className="muted profileDummy">{orang?.nik||''}</small>
       </div>
       <nav className="profileNav" aria-label="Menu profil karyawan">
         <button type="button" className={profileGroupClass('umum')} aria-expanded={profileOpenGroup==='umum'} aria-controls="profile-sub-umum" onClick={()=>toggleProfileGroup('umum')}>Umum <i><Icon n="chevD" size={15}/></i></button>
@@ -2539,7 +2525,7 @@ export default function App(){
     </div>}
     {profileTab==='riwayat'&&<div className="profileBody profPage">
       <div className="profHead"><h2 className="waktuTitle">{umumTab==='pindah'?'Riwayat pindah':umumTab==='npp'?'NPP':umumTab==='teguran'?'Teguran':'Riwayat penyesuaian'}</h2>
-      <button className="profGuide" onClick={()=>say('Panduan riwayat profil (demo dummy).')}><Icon n="help" size={17}/>Panduan</button></div>
+      <button className="profGuide" onClick={()=>say('Panduan riwayat profil.')}><Icon n="help" size={17}/>Panduan</button></div>
       <div className="profCard">
       <div className="profToolbar end"><label className="profSearch"><Icon n="search" size={17}/><input value={profHistQ} onChange={e=>setProfHistQ(e.target.value)} placeholder={umumTab==='pindah'?'Cari riwayat pindah':'Cari…'}/></label></div>
       {umumTab==='penyesuaian'&&<>
@@ -2555,27 +2541,27 @@ export default function App(){
         </tbody></table></div>
         {pindahRows.length===0&&folderKosong('Belum ada data','Data riwayat pindah akan tampil di sini.')}
       </>}
-      {(umumTab==='npp'||umumTab==='teguran')&&folderKosong(umumTab==='npp'?'Belum ada NPP':'Belum ada teguran',(umumTab==='npp'?'Data NPP':'Data teguran')+' karyawan ini akan tampil di sini (dummy).')}
+      {(umumTab==='npp'||umumTab==='teguran')&&folderKosong(umumTab==='npp'?'Belum ada NPP':'Belum ada teguran',(umumTab==='npp'?'Data NPP':'Data teguran')+' karyawan ini akan tampil di sini.')}
       </div></div>}
     {profileTab==='keuangan'&&<div className="profileBody">
       <h2 className="waktuTitle">{umumTab==='pinjaman'?'Pinjaman':'Penggantian biaya'}</h2>
-      <p className="muted">{umumTab==='pinjaman'?'Pinjaman karyawan ini · data dummy, nominal simulasi.':'Klaim penggantian biaya karyawan ini · data dummy.'}</p>
+      <p className="muted">{umumTab==='pinjaman'?'Pinjaman karyawan ini.':'Klaim penggantian biaya karyawan ini.'}</p>
       <div className="detailSection"><div className="detailSide"><h3>{umumTab==='pinjaman'?'Ringkasan pinjaman':'Ringkasan klaim'}</h3></div>
       <div className="detailList">{(umumTab==='pinjaman'
-        ?[['Plafon pinjaman','Rp0 (dummy)'],['Sisa pinjaman','Rp0 (dummy)'],['Cicilan per bulan','Rp0 (dummy)'],['Status','Tidak ada pinjaman aktif']]
-        :[['Klaim diajukan','0'],['Klaim disetujui','0'],['Total diganti','Rp0 (dummy)'],['Status','Tidak ada klaim berjalan']])
+        ?[['Plafon pinjaman','Rp0'],['Sisa pinjaman','Rp0'],['Cicilan per bulan','Rp0'],['Status','Tidak ada pinjaman aktif']]
+        :[['Klaim diajukan','0'],['Klaim disetujui','0'],['Total diganti','Rp0'],['Status','Tidak ada klaim berjalan']])
         .map(([k,v])=><div className="detailRow" key={k}><span>{k}</span><b>{v}</b></div>)}</div></div>
-      <div className="row wrap"><button className="primary" onClick={()=>say((umumTab==='pinjaman'?'Pengajuan pinjaman':'Pengajuan penggantian biaya')+' dicatat sebagai demo dummy.')}>{umumTab==='pinjaman'?'Ajukan pinjaman':'Ajukan penggantian biaya'}</button></div></div>}
+      <div className="row wrap"><button className="primary" onClick={()=>say((umumTab==='pinjaman'?'Pengajuan pinjaman':'Pengajuan penggantian biaya')+' belum tersedia di Lockin; hubungi HR.')}>{umumTab==='pinjaman'?'Ajukan pinjaman':'Ajukan penggantian biaya'}</button></div></div>}
     {profileTab==='lainnya'&&<div className="profileBody profPage">
       {umumTab==='berkas'&&<>
         <div className="profHead"><h2 className="waktuTitle">Berkas</h2>
-        <label className="primary fileBtn profAdd"><Icon n="plus" size={17}/>Tambah berkas<input type="file" hidden onChange={e=>{const f=e.target.files?.[0];if(!f||!orang)return;const item={id:Date.now(),empId:orang.id,name:f.name,cat:'Dokumen karyawan',by:user.name};const next=[item,...profFiles];setProfFiles(next);localStorage.setItem('lockin-profileFiles',JSON.stringify(next));say('Nama berkas dicatat sebagai dummy lokal. Isi file tidak diunggah ke demo.');e.target.value=''}}/></label></div>
+        <label className="primary fileBtn profAdd"><Icon n="plus" size={17}/>Tambah berkas<input type="file" hidden onChange={e=>{const f=e.target.files?.[0];if(!f||!orang)return;const item={id:Date.now(),empId:orang.id,name:f.name,cat:'Dokumen karyawan',by:user.name};const next=[item,...profFiles];setProfFiles(next);localStorage.setItem('lockin-profileFiles',JSON.stringify(next));say('Nama berkas dicatat di browser ini. Isi file belum diunggah; penyimpanan file ada di VPS.');e.target.value=''}}/></label></div>
         <div className="profTabs"><button className={profFileTab==='karyawan'?'on':''} onClick={()=>setProfFileTab('karyawan')}>Berkas karyawan</button><button className={profFileTab==='perusahaan'?'on':''} onClick={()=>setProfFileTab('perusahaan')}>Berkas perusahaan</button></div>
         <div className="profCard">
           <div className="profToolbar"><PilihCustom className="profSelect" value={profFileCat} onChange={e=>setProfFileCat(e.target.value)} aria-label="Kategori berkas"><option>Semua kategori</option><option>Dokumen karyawan</option><option>Kebijakan</option><option>Kontrak</option><option>Lainnya</option></PilihCustom>
           <label className="profSearch"><Icon n="search" size={17}/><input value={profFileQ} onChange={e=>setProfFileQ(e.target.value)} placeholder="Cari…"/></label></div>
           <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Nama berkas <span>↕</span></th><th>Kategori <span>↕</span></th><th>Ditambahkan oleh</th><th></th></tr></thead><tbody>
-          {berkasRows.map((f:any)=><tr key={f.id}><td>{f.name}</td><td>{f.cat}</td><td>{f.by}</td><td>{profFileTab==='karyawan'&&<button className="small danger" onClick={()=>{if(!confirm('Hapus catatan berkas dummy ini?'))return;const next=profFiles.filter((x:any)=>x.id!==f.id);setProfFiles(next);localStorage.setItem('lockin-profileFiles',JSON.stringify(next))}}>Hapus</button>}</td></tr>)}
+          {berkasRows.map((f:any)=><tr key={f.id}><td>{f.name}</td><td>{f.cat}</td><td>{f.by}</td><td>{profFileTab==='karyawan'&&<button className="small danger" onClick={()=>{if(!confirm('Hapus catatan berkas ini?'))return;const next=profFiles.filter((x:any)=>x.id!==f.id);setProfFiles(next);localStorage.setItem('lockin-profileFiles',JSON.stringify(next))}}>Hapus</button>}</td></tr>)}
           </tbody></table></div>
           {berkasRows.length===0&&folderKosong(profFileTab==='perusahaan'?'Belum ada berkas perusahaan':'Belum ada berkas karyawan',profFileTab==='perusahaan'?'Berkas perusahaan akan tampil di sini.':'Berkas yang ditambahkan ke profil ini akan tampil di sini.')}
         </div>
@@ -2584,10 +2570,10 @@ export default function App(){
         <div className="profHead"><h2 className="waktuTitle">Aset</h2><div className="row wrap">
           <button onClick={()=>say('Bantuan aset: tetapkan aset perusahaan ke karyawan, lalu catat tanggal kembali (demo).')}>Bantuan <Icon n="chevD" size={15}/></button>
           <button className="primary" onClick={()=>setProfAssetForm(!profAssetForm)}>Tetapkan aset</button></div></div>
-        {profAssetForm&&<form className="profCard profAssetForm" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const item={id:Date.now(),empId:orang?.id||0,name:String(f.get('name')),cat:String(f.get('cat')),number:String(f.get('number')),assigned:String(f.get('assigned')),returned:String(f.get('returned')||'-')};const next=[item,...profAssets];setProfAssets(next);localStorage.setItem('lockin-profileAssets',JSON.stringify(next));setProfAssetForm(false);say('Aset dummy ditetapkan ke '+(orang?.name||'karyawan')+'.')}}>
+        {profAssetForm&&<form className="profCard profAssetForm" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const item={id:Date.now(),empId:orang?.id||0,name:String(f.get('name')),cat:String(f.get('cat')),number:String(f.get('number')),assigned:String(f.get('assigned')),returned:String(f.get('returned')||'-')};const next=[item,...profAssets];setProfAssets(next);localStorage.setItem('lockin-profileAssets',JSON.stringify(next));setProfAssetForm(false);say('Aset ditetapkan ke '+(orang?.name||'karyawan')+'.')}}>
           <label>Nama aset<input name="name" required placeholder="Laptop contoh"/></label>
           <label>Kategori<PilihCustom name="cat"><option>Perangkat</option><option>Seragam</option><option>Kartu akses</option><option>Lainnya</option></PilihCustom></label>
-          <label>Nomor aset<input name="number" required placeholder="AST-0001 (dummy)"/></label>
+          <label>Nomor aset<input name="number" required placeholder="AST-0001"/></label>
           <label>Tanggal ditetapkan<TanggalCustom name="assigned" defaultValue={today()} required/></label>
           <label>Tanggal kembali<TanggalCustom name="returned"/></label>
           <div className="row wrap"><button className="primary">Simpan aset</button><button type="button" onClick={()=>setProfAssetForm(false)}>Batal</button></div>
@@ -2596,7 +2582,7 @@ export default function App(){
           <div className="profToolbar"><PilihCustom className="profSelect" value={profAssetCat} onChange={e=>setProfAssetCat(e.target.value)} aria-label="Kategori aset"><option>Semua kategori aset</option><option>Perangkat</option><option>Seragam</option><option>Kartu akses</option><option>Lainnya</option></PilihCustom>
           <label className="profSearch"><Icon n="search" size={17}/><input value={profAssetQ} onChange={e=>setProfAssetQ(e.target.value)} placeholder="Cari…"/></label></div>
           <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Nama aset <span>↕</span></th><th>Kategori <span>↕</span></th><th>Nomor aset <span>↕</span></th><th>Tanggal ditetapkan <span>↕</span></th><th>Tanggal kembali <span>↕</span></th><th></th></tr></thead><tbody>
-          {asetRows.map((a:any)=><tr key={a.id}><td>{a.name}</td><td>{a.cat}</td><td>{a.number}</td><td>{fmtTgl(a.assigned)}</td><td>{a.returned&&a.returned!=='-'?fmtTgl(a.returned):'-'}</td><td><button className="small danger" onClick={()=>{if(!confirm('Hapus aset dummy ini?'))return;const next=profAssets.filter((x:any)=>x.id!==a.id);setProfAssets(next);localStorage.setItem('lockin-profileAssets',JSON.stringify(next))}}>Hapus</button></td></tr>)}
+          {asetRows.map((a:any)=><tr key={a.id}><td>{a.name}</td><td>{a.cat}</td><td>{a.number}</td><td>{fmtTgl(a.assigned)}</td><td>{a.returned&&a.returned!=='-'?fmtTgl(a.returned):'-'}</td><td><button className="small danger" onClick={()=>{if(!confirm('Hapus aset ini?'))return;const next=profAssets.filter((x:any)=>x.id!==a.id);setProfAssets(next);localStorage.setItem('lockin-profileAssets',JSON.stringify(next))}}>Hapus</button></td></tr>)}
           </tbody></table></div>
           {asetRows.length===0&&folderKosong('Belum ada aset','Aset karyawan ini akan tampil di sini.')}
         </div>
@@ -2610,7 +2596,7 @@ export default function App(){
         <div className="row wrap"><button className="outlineBtn" onClick={()=>request('Cuti')}>AJUKAN CUTI</button>
         <button className="outlineBtn" onClick={()=>request('Izin')}>AJUKAN DELEGASI</button></div>
         <div className="cutiBalance"><small>SAKIT DENGAN SURAT DOKTER</small><b>{orang?.leaveBalance??12}<span> hari</span></b>
-        <small className="muted">Sisa saldo cuti · DEMO · DATA DUMMY</small><div className="cutiDots"><i className="on"/><i/><i/></div></div>
+        <small className="muted">Sisa saldo cuti</small><div className="cutiDots"><i className="on"/><i/><i/></div></div>
         <div className="cutiTabs"><button className="on">PENGAJUAN CUTI</button><button onClick={()=>say('Delegasi: tugas dialihkan ke rekan selama cuti (demo).')}>DELEGASI</button><button onClick={()=>say('Cuti terpakai tahun ini tampil di rekap (demo).')}>CUTI TERPAKAI</button></div>
         <div className="filterRow">
           <label>Status<PilihCustom onChange={e=>say('Saringan status: '+e.target.value)}><option>-- Semua Status --</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option></PilihCustom></label>
@@ -2654,7 +2640,7 @@ export default function App(){
             {profAttAction===r.id&&<div className="profActionMenu">
               <button type="button" onClick={()=>{setProfAttDetail(r);setProfAttAction('');setProfAttShowMore(false)}}>Lihat detail</button>
               {r.attachment&&<button type="button" onClick={()=>{setProfAttDetail(r);setProfAttAction('')}}>Lihat lampiran</button>}
-              <button type="button" onClick={()=>{setProfAttAction('');say('Detail absensi '+fmtTgl(r.attDate)+': '+r.clock+' · '+r.status+' (dummy).')}}>Ringkasan</button>
+              <button type="button" onClick={()=>{setProfAttAction('');say('Detail absensi '+fmtTgl(r.attDate)+': '+r.clock+' · '+r.status+'.')}}>Ringkasan</button>
             </div>}</td></tr>)}
         </tbody></table></div>
         {attRows.length===0&&folderKosong('Belum ada absensi','Pengajuan absensi pada periode ini akan tampil di sini.')}
@@ -2703,7 +2689,7 @@ export default function App(){
     </div></div>
     {profAttDetail&&(()=>{const idx=attRows.findIndex((r:any)=>r.id===profAttDetail.id);const prev=idx>0?attRows[idx-1]:null;const next=idx>=0&&idx<attRows.length-1?attRows[idx+1]:null;
       const unduh=()=>{const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="960"><rect width="720" height="960" fill="#e8f2fb"/><circle cx="360" cy="330" r="130" fill="#f2c9a4"/><path d="M150 960c20-230 105-340 210-340s190 110 210 340z" fill="#12365d"/><text x="360" y="900" text-anchor="middle" font-family="Arial" font-size="34" fill="white">SELFIE DUMMY LOCKIN</text></svg>`;
-        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download='lampiran-absensi-dummy.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download='lampiran-absensi.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
       return <div className="attDetailOverlay" role="dialog" aria-modal="true" aria-label="Detail pengajuan absensi">
       <div className="attDetailTop"><div><b>Pengajuan absensi - {fmtTgl(profAttDetail.attDate)}</b><span className={'tag '+(profAttDetail.status==='Disetujui'?'ok':profAttDetail.status==='Ditolak'?'bad':'warnTag')}>{profAttDetail.status}</span></div>
       <div className="row"><button className="iconBtn" disabled={!prev} onClick={()=>prev&&setProfAttDetail(prev)} aria-label="Pengajuan sebelumnya"><Icon n="chevL" size={19}/></button>
@@ -2711,10 +2697,10 @@ export default function App(){
       <button className="iconBtn" onClick={()=>setProfAttDetail(null)} aria-label="Tutup detail"><Icon n="x" size={19}/></button></div></div>
       <div className="attDetailBody">
         <div className="attFileCard">
-          <div className="attFileHead"><span>1 dari 1 berkas · DEMO · DATA DUMMY</span><button className="iconBtn" onClick={unduh} aria-label="Unduh lampiran dummy"><Icon n="external" size={18}/></button></div>
-          <div className="attSelfieDummy" aria-label="Ilustrasi selfie dummy, bukan foto asli">
-            {profAttDetail.selfie?<img src={profAttDetail.selfie} alt="Selfie absensi dummy"/>
-            :<svg viewBox="0 0 520 700" role="img" aria-label="Ilustrasi orang dummy"><rect width="520" height="700" fill="#eef5f8"/><rect x="0" y="0" width="520" height="150" fill="#d8e6ee"/><path d="M0 150h520M70 0l70 150M210 0l45 150M350 0l-35 150M470 0l-80 150" stroke="#b9cbd8" strokeWidth="8"/><rect x="38" y="300" width="120" height="190" rx="8" fill="#cfe3d6"/><rect x="370" y="285" width="112" height="205" rx="8" fill="#e7ddc8"/><circle cx="260" cy="285" r="92" fill="#f0c39b"/><path d="M168 270c0-82 42-128 92-128s92 46 92 128c-24-58-52-82-92-82s-68 24-92 82z" fill="#263746"/><path d="M105 700c12-150 72-225 155-225s143 75 155 225z" fill="#12365d"/><path d="M215 475l45 58 45-58-45-24z" fill="#fff"/><circle cx="260" cy="565" r="17" fill="#2196f3"/><text x="260" y="625" textAnchor="middle" fill="#fff" fontFamily="Arial" fontWeight="700" fontSize="25">Lockin</text></svg>}
+          <div className="attFileHead"><span>1 dari 1 berkas</span><button className="iconBtn" onClick={unduh} aria-label="Unduh lampiran"><Icon n="external" size={18}/></button></div>
+          <div className="attSelfieDummy" aria-label="Lampiran swafoto absensi">
+            {profAttDetail.selfie?<img src={profAttDetail.selfie} alt="Swafoto absensi"/>
+            :<svg viewBox="0 0 520 700" role="img" aria-label="Ilustrasi swafoto"><rect width="520" height="700" fill="#eef5f8"/><rect x="0" y="0" width="520" height="150" fill="#d8e6ee"/><path d="M0 150h520M70 0l70 150M210 0l45 150M350 0l-35 150M470 0l-80 150" stroke="#b9cbd8" strokeWidth="8"/><rect x="38" y="300" width="120" height="190" rx="8" fill="#cfe3d6"/><rect x="370" y="285" width="112" height="205" rx="8" fill="#e7ddc8"/><circle cx="260" cy="285" r="92" fill="#f0c39b"/><path d="M168 270c0-82 42-128 92-128s92 46 92 128c-24-58-52-82-92-82s-68 24-92 82z" fill="#263746"/><path d="M105 700c12-150 72-225 155-225s143 75 155 225z" fill="#12365d"/><path d="M215 475l45 58 45-58-45-24z" fill="#fff"/><circle cx="260" cy="565" r="17" fill="#2196f3"/><text x="260" y="625" textAnchor="middle" fill="#fff" fontFamily="Arial" fontWeight="700" fontSize="25">Lockin</text></svg>}
           </div>
         </div>
         <aside className="attDetailSide">
@@ -2723,12 +2709,12 @@ export default function App(){
           <div className="attDetailRow"><span>Status pengajuan</span><div>
             <b className="attApprovedBy"><span className="attCheck"><Icon n="check" size={14}/></span>{profAttDetail.status==='Disetujui'?'Disetujui oleh':'Diteruskan ke'} {profAttDetail.approver}</b>
             <small className="muted">{fmtTgl(String(profAttDetail.approvedAt).slice(0,10))} pukul {String(profAttDetail.approvedAt).slice(11,16)}</small>
-            {profAttShowMore&&<p className="muted">GPS dan selfie dummy tercatat untuk audit. Data asli hanya tampil di VPS perusahaan setelah persetujuan.</p>}
+            {profAttShowMore&&<p className="muted">GPS dan swafoto tercatat untuk audit.</p>}
             <button type="button" className="profLink" onClick={()=>setProfAttShowMore(!profAttShowMore)}>{profAttShowMore?'Tampilkan lebih sedikit':'Tampilkan lebih banyak'}</button>
           </div></div>
         </aside>
       </div>
-      <div className="attDetailFoot"><span className="muted">DEMO · DATA DUMMY — bukan foto karyawan asli</span><div className="row">
+      <div className="attDetailFoot"><span className="muted">Lampiran absensi</span><div className="row">
         <button disabled><Icon n="check" size={16}/>{profAttDetail.status}</button>
         <button disabled={!next} onClick={()=>next&&setProfAttDetail(next)}>Pengajuan berikutnya</button></div></div>
     </div>})()}
@@ -2756,9 +2742,9 @@ export default function App(){
       <p className="muted">Akses Admin sama seperti Super Admin untuk input data — karyawan baru, saldo cuti, absensi, jadwal — <b>kecuali informasi gaji dan pajak</b>. Nominal, potongan, dan PPh tidak ditampilkan untuk akun Admin.</p>
       <div className="row wrap"><button className="primary" onClick={()=>{setPayrollReport('absensi');setPayrollTab('laporan')}}>Buka Laporan Absensi</button><button onClick={()=>{setPayrollReport('lembur');setPayrollTab('laporan')}}>Buka Laporan Lembur</button><button onClick={()=>{setPayrollReport('gaji');setPayrollTab('laporan')}}>Rincian Gaji (terkunci)</button><button onClick={()=>go('employees')}>Input data karyawan</button></div></section>}
     {payrollTab==='proses'&&!isAdmin&&(()=>{const rows=server&&payrollApi?payrollApi.map((r:any)=>({id:r.employee_id,name:r.name,hadir:'-',lembur:r.lembur,potongan:r.potongan,pajak:r.pajak,bersih:r.gaji_bersih}))
-        :recapRows.filter(r=>!isKaryawan||r.e.id===user.employeeId).slice(0,15).map(r=>{const bruto=4500000+r.lembur*25000-r.alpha*150000;const pajak=Math.round(bruto*0.05);return{id:r.e.id,name:r.e.name,hadir:r.hadir,lembur:r.lembur*25000,potongan:r.alpha*150000,pajak,bersih:bruto-pajak}});
-      return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Simulasi dummy — nominal & PPh 21 bukan hitungan resmi.</p></div>
-      <button className="primary" onClick={()=>exportExcel('penggajian-dummy.xlsx',[['Nama','Lembur','Potongan','Pajak (PPh 21 simulasi)','Gaji bersih'],...rows.map((r:any)=>[r.name,String(r.lembur),String(r.potongan),String(r.pajak),String(r.bersih)])])}>Ekspor Excel</button></div>
+        :recapRows.filter(r=>!isKaryawan||r.e.id===user.employeeId).slice(0,15).map(r=>{const bruto=r.lembur*25000;const pajak=0;return{id:r.e.id,name:r.e.name,hadir:r.hadir,lembur:r.lembur*25000,potongan:r.alpha*150000,pajak,bersih:bruto-pajak}});
+      return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Simulasi — nominal & PPh 21 bukan hitungan resmi.</p></div>
+      <button className="primary" onClick={()=>exportExcel('penggajian-lockin.xlsx',[['Nama','Lembur','Potongan','Pajak (PPh 21 simulasi)','Gaji bersih'],...rows.map((r:any)=>[r.name,String(r.lembur),String(r.potongan),String(r.pajak),String(r.bersih)])])}>Ekspor Excel</button></div>
       <div className="tableWrap"><table><thead><tr><th>Nama</th><th>Hadir</th><th>Lembur</th><th>Potongan</th><th>Pajak (simulasi)</th><th>Gaji bersih</th></tr></thead><tbody>
       {rows.map((r:any)=><tr key={r.id}><td>{r.name}</td><td>{r.hadir}</td><td>Rp{Number(r.lembur).toLocaleString('id-ID')}</td><td>Rp{Number(r.potongan).toLocaleString('id-ID')}</td><td>Rp{Number(r.pajak).toLocaleString('id-ID')}</td><td><b>Rp{Number(r.bersih).toLocaleString('id-ID')}</b></td></tr>)}
       </tbody></table></div></section>})()}
@@ -2789,16 +2775,17 @@ export default function App(){
       <div className="accountCol">
         <h3>Kata sandi</h3>
         <div className="kv"><span>Kata sandi saat ini</span><b>••••••••</b></div>
-        <div className="kv"><span>Terakhir diubah</span><b>{user.passwordChangedAt?new Date(user.passwordChangedAt).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'Belum pernah (demo)'}</b></div>
+        <div className="kv"><span>Terakhir diubah</span><b>{user.passwordChangedAt?new Date(user.passwordChangedAt).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'Belum pernah diubah'}</b></div>
         <form className="formGrid" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
           const saatIni=String(f.get('saatIni')),baru=String(f.get('baru')),konfirmasi=String(f.get('konfirmasi'));
           if(baru.length<8){tandaiSalahForm(e.currentTarget,'baru','Kata sandi baru minimal 8 karakter.');return say('Kata sandi baru minimal 8 karakter.');}
           if(baru!==konfirmasi){tandaiSalahForm(e.currentTarget,'konfirmasi','Konfirmasi kata sandi baru tidak sama.');return say('Konfirmasi kata sandi baru tidak sama.');}
           if(server){try{const j=await api('/api/auth/change-password',token,{method:'POST',body:JSON.stringify({current_password:saatIni,new_password:baru})});
             setUser({...user,passwordChangedAt:j.password_changed_at});}catch(err){return gagal(err)}}
-          else{const tersimpan=localStorage.getItem('lockin-demo-pw')||'demo123';
-            if(saatIni!==tersimpan){tandaiSalahForm(e.currentTarget,'saatIni','Kata sandi saat ini salah.');return say('Kata sandi saat ini salah. (Demo lokal: demo123)');}
-            localStorage.setItem('lockin-demo-pw',baru);setUser({...user,passwordChangedAt:new Date().toISOString()});}
+          else{const akunSaya=akunLogin.find((a:any)=>a.email===user.email||a.employee_id===user.employeeId);
+            if(!akunSaya||akunSaya.passwordHash!==await hashDemo(saatIni)){tandaiSalahForm(e.currentTarget,'saatIni','Kata sandi saat ini salah.');return say('Kata sandi saat ini salah.');}
+            const hashBaru=await hashDemo(baru);setAkunLogin(akunLogin.map((a:any)=>a.id===akunSaya.id?{...a,passwordHash:hashBaru,password_changed_at:new Date().toISOString()}:a));
+            setUser({...user,passwordChangedAt:new Date().toISOString()});}
           (e.target as HTMLFormElement).reset();say('Kata sandi berhasil diganti.');}}>
           <label>Kata sandi saat ini<input name="saatIni" type="password" autoComplete="current-password" required/></label>
           <label>Kata sandi baru<input name="baru" type="password" autoComplete="new-password" minLength={8} required placeholder="Minimal 8 karakter"/></label>
@@ -2807,7 +2794,7 @@ export default function App(){
         </form>
         <h3 className="appsTitle">Slip gaji</h3>
         {isAdmin?<div className="banner warn">Informasi gaji & pajak khusus Super Admin — slip gaji tidak ditampilkan untuk Admin.</div>
-        :<><p className="muted">{isKaryawan?'Slip gaji dirimu sendiri (ESS), simulasi dummy.':'Penggajian & pajak semua karyawan, simulasi dummy.'}</p>
+        :<><p className="muted">{isKaryawan?'Slip gaji dirimu sendiri (ESS), simulasi.':'Penggajian & pajak semua karyawan, simulasi.'}</p>
           <button className="primary" onClick={()=>go('payroll')}>{isKaryawan?'Lihat slip gaji saya':'Lihat penggajian & pajak'}</button></>}
         <h3 className="appsTitle">Sesi</h3>
         <p className="muted">Mode: {modeLabel} · {settings.company}</p>
@@ -2826,7 +2813,7 @@ export default function App(){
       <div className="stat"><span>Sisa kuota</span><b>Tanpa batas</b></div>
     </div>
     <div className="quotaBar" aria-label="Kuota unlimited"><i/></div>
-    <p className="muted">Semua data di halaman ini <b>dummy/contoh</b> — NPWP, alamat, dan tanda tangan asli tidak disalin. Super Admin bisa menggantinya dengan data perusahaan sendiri.</p>
+    <p className="muted">Kosong berarti belum diisi. Super Admin mengisi NPWP, alamat, dan tanda tangan perusahaan di sini.</p>
     <div className="accountGrid">
       <form className="formGrid" onSubmit={e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah info perusahaan.');
         const f=new FormData(e.currentTarget);
@@ -2836,14 +2823,14 @@ export default function App(){
         <label>Industri<input name="industry" defaultValue={settings.industry}/></label>
         <label>Email perusahaan<input name="company_email" type="email" defaultValue={settings.company_email} required/></label>
         <label>Telepon<input name="company_phone" defaultValue={settings.company_phone}/></label>
-        <label>Alamat (dummy)<textarea name="address" defaultValue={settings.address}/></label>
-        <label>NPWP (dummy)<input name="npwp" defaultValue={settings.npwp}/></label>
+        <label>Alamat<textarea name="address" defaultValue={settings.address}/></label>
+        <label>NPWP<input name="npwp" defaultValue={settings.npwp}/></label>
         </fieldset>
         {isSuper?<button className="primary">Simpan info perusahaan</button>:<p className="muted">Hanya Super Admin yang bisa mengubah info perusahaan.</p>}
       </form>
       <div>
         <h3>Tanda tangan perusahaan</h3>
-        <div className="signatureBox">{settings.signature?<img src={settings.signature} alt="Tanda tangan perusahaan"/>:<span>Tanda tangan belum diunggah<br/><small>(dummy — bukan tanda tangan asli)</small></span>}</div>
+        <div className="signatureBox">{settings.signature?<img src={settings.signature} alt="Tanda tangan perusahaan"/>:<span>Tanda tangan belum diunggah<br/><small>unggah tanda tangan perusahaan</small></span>}</div>
         {isSuper&&<div className="row wrap">
           <label className="fileBtn">Unggah tanda tangan<input type="file" accept="image/*" hidden onChange={e=>{const f=e.target.files?.[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const w=Math.min(640,img.width);c.width=w;c.height=Math.round(w*img.height/img.width);const ctx=c.getContext('2d');if(ctx){ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height)}simpanInfoPerusahaan({...settings,signature:c.toDataURL('image/jpeg',0.85)})};img.src=URL.createObjectURL(f)}}/></label>
           {settings.signature&&<button className="danger" onClick={()=>simpanInfoPerusahaan({...settings,signature:''})}>Hapus tanda tangan</button>}
@@ -2873,8 +2860,8 @@ export default function App(){
       <label className="check"><input name="gps" type="checkbox" defaultChecked={settings.gps}/> Wajib GPS</label>
       </fieldset>
       <div className="row wrap">{isSuper&&<button className="primary">Simpan</button>}
-      <button type="button" onClick={async()=>{try{const r=await fetch('/api/health');const j=await r.json();say('Backend: '+j.status+' · DB: '+j.database+' · mode: '+modeLabel)}catch{say('Backend belum terhubung — mode demo lokal. Deploy VPS untuk API + PostgreSQL.')}}}>Cek backend</button>
-      {!server&&<button type="button" onClick={()=>{if(confirm('Reset semua data dummy?')){localStorage.clear();location.reload()}}}>Reset data dummy</button>}</div>
+      <button type="button" onClick={async()=>{try{const r=await fetch('/api/health');const j=await r.json();say('Backend: '+j.status+' · DB: '+j.database+' · mode: '+modeLabel)}catch{say('Backend belum terhubung — mode lokal. Deploy VPS untuk API + PostgreSQL.')}}}>Cek backend</button>
+      {!server&&<button type="button" onClick={()=>{if(confirm('Kosongkan semua data Lockin di browser ini? Akun, karyawan, absensi, dan pengajuan lokal akan terhapus.')){Object.keys(localStorage).filter(k=>k.startsWith('lockin-')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('lockin-versi-data',VERSI_DATA_LOCKIN);location.reload()}}}>Kosongkan data lokal</button>}</div>
     </form>
     <h3 className="appsTitle">Peta Radius GPS Kantor</h3>
     <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={320}
@@ -2884,11 +2871,11 @@ export default function App(){
     </>}
     {settingsTab==='akun'&&bisaInput&&<><h3 className="appsTitle">Akun Login & Undangan Aktivasi</h3>
     <p className="muted">Hanya <b>Super Admin</b> dan <b>Admin</b> yang bisa membuat akun. Admin hanya membuat akun Karyawan; akun Admin/Super Admin hanya oleh Super Admin. User menerima tautan email sekali pakai, membuat kata sandi sendiri di HP, lalu langsung masuk.</p>
-    {(!server||akunEmailSiap===false)&&<div className="banner warn"><Icon n="warn" size={17}/><span>{server?'SMTP belum dikonfigurasi di VPS, jadi email aktivasi belum benar-benar terkirim. Akun tetap pending; atur SMTP lalu kirim ulang undangan.':'Demo lokal/GitHub Pages belum punya VPS/SMTP, jadi email tidak dikirim. Tautan aktivasi demo ditampilkan di bawah hanya untuk menguji alur.'}</span></div>}
+    {(!server||akunEmailSiap===false)&&<div className="banner warn"><Icon n="warn" size={17}/><span>{server?'SMTP belum dikonfigurasi di VPS, jadi email aktivasi belum benar-benar terkirim. Akun tetap pending; atur SMTP lalu kirim ulang undangan.':'Mode lokal belum punya VPS/SMTP, jadi email tidak dikirim. Buka tautan aktivasi di browser yang sama; di VPS tautan dikirim ke email user.'}</span></div>}
     {akunEmailSiap===true&&<div className="banner info"><Icon n="check" size={17}/><span>SMTP server terkonfigurasi. Undangan aktivasi dikirim ke email user dan berlaku 72 jam.</span></div>}
     {akunPesan&&<div className="banner info" role="status">{akunPesan}</div>}
-    {akunTautanDemo&&<div className="accountInviteLink"><label>Tautan aktivasi demo (jangan bagikan)<input readOnly value={akunTautanDemo} onFocus={e=>e.currentTarget.select()}/></label>
-      <div className="row wrap"><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(akunTautanDemo);say('Tautan aktivasi demo disalin.')}catch{say('Salin tautan secara manual.')}}}>Salin tautan</button>
+    {akunTautanDemo&&<div className="accountInviteLink"><label>Tautan aktivasi (jangan bagikan)<input readOnly value={akunTautanDemo} onFocus={e=>e.currentTarget.select()}/></label>
+      <div className="row wrap"><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(akunTautanDemo);say('Tautan aktivasi disalin.')}catch{say('Salin tautan secara manual.')}}}>Salin tautan</button>
       <a className="fileBtn" href={akunTautanDemo}>Buka aktivasi</a></div></div>}
     <form className="formGrid accountInviteForm" onSubmit={async e=>{e.preventDefault();
       const emp=emps.find(x=>x.id===Number(akunForm.empId))||emps[0];
@@ -2979,7 +2966,7 @@ export default function App(){
       <label>Toleransi telat (menit)<input name="grace" type="number" min="0" max="180" defaultValue="10" required/></label>
       <button className="primary big">Simpan shift</button></form>}
 
-    {modal.type==='reqDetail'&&(()=>{const r=modal.req;return <div><h2>Detail Pengajuan {r.kind}</h2><p className="muted">DEMO · DATA DUMMY</p>
+    {modal.type==='reqDetail'&&(()=>{const r=modal.req;return <div><h2>Detail Pengajuan {r.kind}</h2>
       <div className="kv"><span>Karyawan</span><b>{empName(r.empId)}</b></div>
       <div className="kv"><span>Tanggal</span><b>{labelTanggal(r.date)}{r.endDate&&r.endDate!==r.date?' – '+labelTanggal(r.endDate):''}</b></div>
       {r.policy&&<div className="kv"><span>Kebijakan / jenis</span><b>{r.policy}</b></div>}
@@ -2993,7 +2980,7 @@ export default function App(){
       <button className="primary big" onClick={()=>setModal(null)}>Tutup</button></div>})()}
     {modal.type==='cutiDetail'&&(()=>{const r=modal.req;const e=emps.find(x=>x.id===r.empId);return <div><h2>Detail Pengajuan Cuti</h2>
       <div className="kv"><span>Nama karyawan</span><b>{empName(r.empId)}</b></div>
-      <div className="kv"><span>ID karyawan (dummy)</span><b>{e?.nik||'-'}</b></div>
+      <div className="kv"><span>ID karyawan</span><b>{e?.nik||'-'}</b></div>
       <div className="kv"><span>Departemen / jabatan</span><b>{e?.dept} · {e?.level}</b></div>
       <div className="kv"><span>ID Pengajuan</span><b>{r.date.replaceAll('-','')}{String(r.id).padStart(4,'0')}</b></div>
       <div className="kv"><span>Kebijakan</span><b>{r.policy||r.kind}{r.policyCode?' ('+r.policyCode+')':''}</b></div>
@@ -3001,15 +2988,15 @@ export default function App(){
       <div className="kv"><span>Tanggal cuti</span><b>{r.date} – {r.endDate||r.date} ({r.days||1} hari)</b></div>
       <div className="kv"><span>Alasan</span><b>{r.reason}</b></div>
       <div className="kv"><span>Diteruskan ke</span><b>{labelApprover(r)}</b></div>
-      <div className="kv"><span>Lampiran</span><b>{r.attachment?'Ada (dummy — surat dokter contoh)':'Tidak ada'}</b></div>
+      <div className="kv"><span>Lampiran</span><b>{r.attachment?'Ada':'Tidak ada'}</b></div>
       <div className="kv"><span>Status</span><b>{r.status}</b></div>
       {r.status==='Menunggu'&&bisaMemutuskan(r)&&<div className="row wrap modalActions"><button className="primary" onClick={()=>{setModal(null);putuskan(r,'Disetujui')}}>Setujui</button><button onClick={()=>{setModal(null);putuskan(r,'Ditolak')}}>Tolak</button></div>}
       <button className="primary big" onClick={()=>setModal(null)}>Tutup</button></div>})()}
     {modal.type==='txAssign'&&<form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
-      const tx={id:Date.now(),empId:Number(f.get('empId')),policy:String(f.get('policy')),type:'Penetapan',amount:Number(f.get('amount')),start:String(f.get('start')),end:String(f.get('end')),note:String(f.get('note')||'Penetapan saldo cuti (dummy)'),created:today()};
+      const tx={id:Date.now(),empId:Number(f.get('empId')),policy:String(f.get('policy')),type:'Penetapan',amount:Number(f.get('amount')),start:String(f.get('start')),end:String(f.get('end')),note:String(f.get('note')||'Penetapan saldo cuti'),created:today()};
       if(tx.end<tx.start){tandaiSalahForm(e.currentTarget,'end','Tanggal akhir tidak boleh sebelum tanggal mulai.');return say('Tanggal akhir tidak boleh sebelum tanggal mulai.');}
       await catatTx(tx);setModal(null);say('Karyawan ditetapkan: '+empName(tx.empId)+' +'+tx.amount+' hari '+tx.policy+' s.d. '+tx.end+'.')}}>
-      <h2>Tetapkan Karyawan</h2><p className="muted">Tetapkan kebijakan & saldo cuti untuk karyawan (dummy).</p>
+      <h2>Tetapkan Karyawan</h2><p className="muted">Tetapkan kebijakan & saldo cuti untuk karyawan.</p>
       <label>Karyawan<PilihCustom name="empId" defaultValue={modal.empId||emps[0]?.id}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · saldo {e.leaveBalance} hari</option>)}</PilihCustom></label>
       <label>Kebijakan cuti<PilihCustom name="policy" defaultValue={modal.policy||'Cuti Tahunan'}><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option></PilihCustom></label>
       <label>Saldo ditetapkan (hari)<input name="amount" type="number" min="1" max="365" defaultValue="12" required/></label>
@@ -3018,11 +3005,11 @@ export default function App(){
       <label>Catatan<input name="note" placeholder="cth. Saldo awal tahun"/></label>
       <button className="primary big">Tetapkan & simpan</button></form>}
     {modal.type==='txAdjust'&&<form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
-      const tx={id:Date.now(),empId:Number(f.get('empId')),policy:String(f.get('policy')),type:'Penyesuaian',amount:Number(f.get('amount')),start:String(f.get('start')),end:String(f.get('end')),note:String(f.get('note')||'Penyesuaian saldo (dummy)'),created:today()};
+      const tx={id:Date.now(),empId:Number(f.get('empId')),policy:String(f.get('policy')),type:'Penyesuaian',amount:Number(f.get('amount')),start:String(f.get('start')),end:String(f.get('end')),note:String(f.get('note')||'Penyesuaian saldo'),created:today()};
       if(tx.amount===0){tandaiSalahForm(e.currentTarget,'amount','Jumlah penyesuaian tidak boleh 0.');return say('Jumlah penyesuaian tidak boleh 0.');}
       if(tx.end<tx.start){tandaiSalahForm(e.currentTarget,'end','Tanggal akhir tidak boleh sebelum tanggal mulai.');return say('Tanggal akhir tidak boleh sebelum tanggal mulai.');}
       await catatTx(tx);setModal(null);say('Saldo '+empName(tx.empId)+' disesuaikan '+(tx.amount>0?'+':'')+tx.amount+' hari.');}}>
-      <h2>Sesuaikan Saldo Cuti</h2><p className="muted">Tambah (positif) atau kurangi (negatif) saldo karyawan (dummy).</p>
+      <h2>Sesuaikan Saldo Cuti</h2><p className="muted">Tambah (positif) atau kurangi (negatif) saldo karyawan.</p>
       <label>Karyawan<PilihCustom name="empId" defaultValue={modal.empId||emps[0]?.id}>{emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.dept} · saldo {e.leaveBalance} hari</option>)}</PilihCustom></label>
       <label>Kebijakan cuti<PilihCustom name="policy" defaultValue={modal.policy||'Cuti Tahunan'}><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option></PilihCustom></label>
       <label>Penyesuaian (hari, boleh negatif)<input name="amount" type="number" min="-365" max="365" defaultValue="1" required/></label>
@@ -3044,7 +3031,7 @@ export default function App(){
       const b={id:Date.now(),start:String(f.get('start')),end:String(f.get('end')),scope:String(f.get('scope')),policy:String(f.get('policy')),reason:String(f.get('reason')),active:true};
       if(b.end<b.start){tandaiSalahForm(e.currentTarget,'end','Tanggal akhir tidak boleh sebelum tanggal mulai.');return say('Tanggal akhir tidak boleh sebelum tanggal mulai.');}
       setLeaveBlocks([b,...leaveBlocks]);setModal(null);say('Blokir cuti ditambahkan '+b.start+' – '+b.end+'.');}}>
-      <h2>Tambah Blokir Cuti</h2><p className="muted">Periode karyawan tidak dianjurkan cuti (dummy).</p>
+      <h2>Tambah Blokir Cuti</h2><p className="muted">Periode karyawan tidak dianjurkan cuti.</p>
       <div className="grid2 mini"><label>Tanggal mulai<TanggalCustom name="start" defaultValue={today()} required/></label>
       <label>Tanggal akhir<TanggalCustom name="end" defaultValue={today()} required/></label></div>
       <label>Cakupan<PilihCustom name="scope"><option>Semua departemen</option>{DEPTS.map(d=><option key={d}>{d}</option>)}</PilihCustom></label>
@@ -3052,9 +3039,9 @@ export default function App(){
       <label>Alasan<input name="reason" required placeholder="cth. Order prioritas akhir tahun"/></label>
       <button className="primary big">Simpan blokir cuti</button></form>}
     {modal.type==='attDetail'&&(()=>{const e=modal.emp;return <div><h2>Detail Absensi</h2>
-      <p className="muted">DEMO · DATA DUMMY</p>
+      
       <div className="kv"><span>Karyawan</span><b>{e.name}</b></div>
-      <div className="kv"><span>ID dummy</span><b>{e.nik}</b></div>
+      <div className="kv"><span>ID karyawan</span><b>{e.nik}</b></div>
       <div className="kv"><span>Departemen</span><b>{e.dept}</b></div>
       <div className="kv"><span>Tanggal</span><b>{modal.tanggal}</b></div>
       <div className="kv"><span>Shift / jadwal</span><b>{e.shift} · {modal.sh?modal.sh.start+' – '+modal.sh.end:'-'}</b></div>
@@ -3070,15 +3057,15 @@ export default function App(){
         const ringkas=(x:any)=>'Shift '+(x.shift||'-')+', Clock In '+(x.clockIn||'-')+', Clock Out '+(x.clockOut||'-')+(x.timeOff?', '+x.timeOff:'')+', lembur sebelum '+(x.otBefore||'00:00')+', lembur sesudah '+(x.otAfter||'00:00');
         setAttEdits({...attEdits,[e.id+'|'+modal.tanggal]:baru});
         catatAttLog(e.id,modal.tanggal,'Edit','Dari ['+ringkas(awal)+'] menjadi ['+ringkas(baru)+'].');
-        setModal(null);say('Absensi '+e.name+' diperbarui (dummy) dan tercatat di riwayat.');}}/>}
+        setModal(null);say('Absensi '+e.name+' diperbarui dan tercatat di riwayat.');}}/>}
     {modal.type==='attHistory'&&(()=>{const e=modal.emp;
       const logs=attLog.filter((l:any)=>l.empId===e.id&&l.date===modal.tanggal);
       const fmtWaktu=(iso:string)=>new Date(iso).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
       return <div className="attHistory"><h2>Riwayat Absensi</h2>
-      <p className="muted">DEMO · DATA DUMMY — audit log perubahan manual.</p>
+      <p className="muted">Audit log perubahan manual.</p>
       <h3>Detail shift</h3>
       <div className="kv"><span>Karyawan</span><b>{e.name}</b></div>
-      <div className="kv"><span>ID dummy · Departemen</span><b>{e.nik} · {e.dept}</b></div>
+      <div className="kv"><span>ID karyawan · Departemen</span><b>{e.nik} · {e.dept}</b></div>
       <div className="kv"><span>Tanggal</span><b>{modal.tanggal}</b></div>
       <div className="kv"><span>Shift</span><b>{modal.shiftNama}{modal.sh?' ('+modal.sh.start+' – '+modal.sh.end+')':''}</b></div>
       <h3>Detail log</h3>
@@ -3122,13 +3109,13 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,
    catch(e:any){setHasilBaca(null);say(e?.message||'File tidak bisa dibaca.');}
    setSibuk(false);};
  const unduhTemplate=async()=>{
-   const contoh=EMPLOYEE_HEADERS.map(h=>({'Employee ID':'EMP-1001','Full Name':'Contoh Karyawan (dummy)','Organization':'Produksi','Job Position':'Operator Sewing','Job Level':'Operator','Join Date':'2026-01-05','Status Employee':'Probation','Email':'contoh@contoh.id','Gender':'Female','Marital Status':'Single','Religion':'Islam','Branch Name':'PT Contoh Manufaktur (dummy)'} as any)[h]||'');
+   const contoh=EMPLOYEE_HEADERS.map(h=>({'Employee ID':'EMP-1001','Full Name':'Contoh Karyawan','Organization':'Produksi','Job Position':'Operator Sewing','Job Level':'Operator','Join Date':'2026-01-05','Status Employee':'Probation','Email':'contoh@contoh.id','Gender':'Female','Marital Status':'Single','Religion':'Islam','Branch Name':'PT Jumpwin Sports Indonesia'} as any)[h]||'');
    const blob=await buatXlsx(EMPLOYEE_HEADERS,[contoh]);
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='template-impor-karyawan-lockin.xlsx';a.click();
-   say('Template impor .xlsx terunduh (54 kolom, 1 baris contoh dummy).');};
+   say('Template impor .xlsx terunduh (54 kolom, 1 baris contoh).');};
  return <div className="wizardWrap"><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Karyawan</h1>
-   <p className="muted">{rows.length} karyawan ditampilkan · {jumlah.aktif} aktif · {jumlah.resign} resign{server?' · dari server':' · data dummy'}</p></div>
+   <p className="muted">{rows.length} karyawan ditampilkan · {jumlah.aktif} aktif · {jumlah.resign} resign{server?' · dari server':' · mode lokal'}</p></div>
   <div className="row wrap"><input placeholder="Cari nama / ID / posisi…" value={query} onChange={e=>{setQuery(e.target.value);setHalaman(1)}}/>
   <PilihCustom value={cakupan} onChange={e=>{setCakupan(e.target.value);setHalaman(1)}} aria-label="Filter status karyawan">
     <option value="aktif">Aktif saja ({jumlah.aktif})</option>
@@ -3157,7 +3144,7 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,
     <p className="muted">Format sama dengan file ekspor karyawan (Employee ID, Full Name, Organization, Job Position, …).
     Pratinjau kualitas tampil dulu sebelum data diterapkan.
     {!isSuper&&' Sebagai Admin, kolom NPWP/NIK KTP/bank/BPJS/pajak tidak disimpan.'}
-    {!server&&' Mode demo lokal: data tersimpan di browser ini saja — jangan impor data asli ke demo publik.'}</p>
+    {!server&&' Mode lokal: data tersimpan di browser ini saja — jangan impor data asli perusahaan ke halaman publik.'}</p>
     <div className="row wrap">
       <label className="fileBtn">Pilih file .xlsx/.csv<input type="file" accept=".xlsx,.csv" hidden
         onChange={e=>{const f=e.target.files?.[0];if(f)pilihFile(f);e.target.value='';}}/></label>
@@ -3212,18 +3199,14 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,
 function InfoPribadi({orang,user,isKaryawan,say}:any){
  const key='personal-'+(orang?.id||'saya');
  const bawaan=()=>({
-  nama:orang?.name||user.name,email:orang?.email||(isKaryawan?user.email:'')||'karyawan@contoh.id',
-  telepon:orang?.phone||'08xx-xxxx-0000 (contoh)',teleponTambahan:orang?.phoneAlt||'-',
-  tempatLahir:orang?.birthPlace||'Kota Contoh',tanggalLahir:orang?.birthDate||'1998-01-15',
-  gender:orang?.gender||'Laki-laki',marital:orang?.marital||'Belum menikah',
-  blood:orang?.blood||'-',religion:orang?.religion||'Islam',
-  // Identitas & alamat selalu contoh dummy di demo — tidak menarik NIK/alamat asli.
-  nikKtp:'0000 0000 0000 0000 (dummy)',
-  alamatKtp:'Jl. Contoh No. 1, Kota Contoh (dummy)',kodePos:'-',
-  alamatDomisili:'Jl. Contoh No. 1, Kota Contoh (dummy)',paspor:'-',pasporExp:'',
-  keluarga:[{nama:'Keluarga Contoh 1',hubungan:'Ayah',tanggalLahir:'1970-05-10',pekerjaan:'Wiraswasta (contoh)',telepon:'08xx-xxxx-0001'},
-            {nama:'Keluarga Contoh 2',hubungan:'Ibu',tanggalLahir:'1973-08-20',pekerjaan:'Ibu rumah tangga (contoh)',telepon:'08xx-xxxx-0002'}],
-  darurat:[{nama:'Kontak Darurat Contoh',hubungan:'Keluarga',telepon:'08xx-xxxx-0003',alamat:'Jl. Contoh No. 2, Kota Contoh (dummy)'}]});
+  nama:orang?.name||user.name,email:orang?.email||user.email||'',
+  telepon:orang?.phone||'',teleponTambahan:orang?.phoneAlt||'',
+  tempatLahir:orang?.birthPlace||'',tanggalLahir:orang?.birthDate||'',
+  gender:orang?.gender||'',marital:orang?.marital||'',
+  blood:orang?.blood||'',religion:orang?.religion||'',
+  nikKtp:orang?.nikKtp||'',alamatKtp:orang?.addressKtp||orang?.address||'',kodePos:'',
+  alamatDomisili:orang?.addressDomisili||'',paspor:orang?.passport||'',pasporExp:orang?.passportExp||'',
+  keluarga:[],darurat:[]});
  const awal=()=>({...bawaan(),...load(key,{})});
  const [d,setD]=useState<any>(awal);
  const [bagian,setBagian]=useState('dasar');
@@ -3237,7 +3220,7 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
    :{nama:'',hubungan:'Keluarga',telepon:'',alamat:''}]});
  const hapusBaris=(grup:string,i:number)=>setD({...d,[grup]:d[grup].filter((_:any,j:number)=>j!==i)});
  const simpan=()=>{localStorage.setItem('lockin-'+key,JSON.stringify(d));setEditDasar(false);setEditIdentitas(false);
-   say('Info pribadi '+(orang?.name||user.name)+' tersimpan (demo lokal — jangan isi data asli).');};
+   say('Info pribadi '+(orang?.name||user.name)+' tersimpan.');};
  const batal=()=>{setD(awal());setEditDasar(false);setEditIdentitas(false)};
  const umur=(()=>{if(!d.tanggalLahir)return '';const a=new Date(d.tanggalLahir+'T00:00:00'),b=new Date();
    let y=b.getFullYear()-a.getFullYear();const m=b.getMonth()-a.getMonth();
@@ -3305,7 +3288,7 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
     <button className="small danger" onClick={()=>{if(confirm('Hapus anggota keluarga ini?'))hapusBaris('keluarga',i)}}>Hapus</button>
    </div>)}
    <div className="row wrap"><button className="primary" onClick={simpan}>Simpan info pribadi</button>
-   <small className="muted">Tersimpan lokal di browser demo ini. Versi VPS nanti masuk database perusahaan.</small></div>
+   <small className="muted">Tersimpan di browser ini pada mode lokal. Versi VPS masuk database perusahaan.</small></div>
   </div>}
   {bagian==='darurat'&&<div className="wizardForm personalForm">
    <div className="headRow"><h3>Kontak darurat</h3><button className="primary" onClick={()=>tambahBaris('darurat')}><Icon n="plus" size={17}/>Tambah kontak darurat</button></div>
@@ -3320,7 +3303,7 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
     <button className="small danger" onClick={()=>{if(confirm('Hapus kontak darurat ini?'))hapusBaris('darurat',i)}}>Hapus</button>
    </div>)}
    <div className="row wrap"><button className="primary" onClick={simpan}>Simpan info pribadi</button>
-   <small className="muted">Tersimpan lokal di browser demo ini. Versi VPS nanti masuk database perusahaan.</small></div>
+   <small className="muted">Tersimpan di browser ini pada mode lokal. Versi VPS masuk database perusahaan.</small></div>
   </div>}
  </div>;
 }
@@ -3328,20 +3311,19 @@ function InfoPribadi({orang,user,isKaryawan,say}:any){
 // Profil karyawan — Pendidikan & pengalaman / Info tambahan (dummy, lokal).
 function InfoTambahanProfil({orang,mode,say}:any){
  const key='profil-'+mode+'-'+(orang?.id||'saya');
- const fields:[string,string,string][]=mode==='pendidikan'
-  ?[['tingkat','Tingkat pendidikan terakhir','SMA / SMK (contoh)'],['sekolah','Nama sekolah / kampus','Sekolah Contoh (dummy)'],
-    ['jurusan','Jurusan','Jurusan Contoh'],['tahunLulus','Tahun lulus','2020'],
-    ['pengalaman','Pengalaman kerja sebelumnya','Operator produksi — perusahaan contoh (dummy)']]
-  :[['bahasa','Bahasa','Indonesia, Inggris dasar (contoh)'],['keahlian','Keahlian','Mesin jahit industri (contoh)'],
-    ['catatan','Catatan tambahan','Catatan contoh dummy']];
- const awal=()=>({...Object.fromEntries(fields.map(([k,,v])=>[k,v])),...load(key,{})});
+ const fields:[string,string][]=mode==='pendidikan'
+  ?[['tingkat','Tingkat pendidikan terakhir'],['sekolah','Nama sekolah / kampus'],
+    ['jurusan','Jurusan'],['tahunLulus','Tahun lulus'],
+    ['pengalaman','Pengalaman kerja sebelumnya']]
+  :[['bahasa','Bahasa'],['keahlian','Keahlian'],['catatan','Catatan tambahan']];
+ const awal=()=>({...Object.fromEntries(fields.map(([k])=>[k,''])),...load(key,{})});
  const [d,setD]=useState<any>(awal); const [edit,setEdit]=useState(false);
  useEffect(()=>{setD(awal());setEdit(false)},[orang?.id,mode]);
  const simpan=()=>{localStorage.setItem('lockin-'+key,JSON.stringify(d));setEdit(false);
-   say((mode==='pendidikan'?'Pendidikan & pengalaman':'Info tambahan')+' tersimpan (demo lokal).');};
+   say((mode==='pendidikan'?'Pendidikan & pengalaman':'Info tambahan')+' tersimpan.');};
  return <div className="personalWrap">
   <h2 className="waktuTitle">{mode==='pendidikan'?'Pendidikan & pengalaman':'Info tambahan'}</h2>
-  <p className="muted personalNote">Semua contoh dummy — jangan isi data asli di demo.</p>
+  <p className="muted personalNote">Belum diisi berarti kosong — isi sesuai data karyawan.</p>
   <div className="detailSection personalSection">
    <div className="detailSide"><h3>{mode==='pendidikan'?'Riwayat pendidikan':'Keterangan lain'}</h3></div>
    <div className="detailList">
@@ -3366,26 +3348,26 @@ function BarisDetail({label,value}:{label:string;value:any}){
 function Kepegawaian({orang,rute,say,bisaUbah}:any){
  const key='employment-'+(orang?.id||'saya');
  const awal=()=>load(key,{
-  perusahaan:'PT Contoh Manufaktur (dummy)',barcode:'-',organisasi:orang?.dept||'-',
-  posisi:(orang?.dept||'Produksi').toUpperCase(),level:orang?.level||'Staf',status:orang?.status||'Tetap',
-  cabang:'Cabang Contoh (dummy)',bergabung:orang?.join||'',akhirStatus:'',grade:'-',kelas:'-'});
+  perusahaan:'PT Jumpwin Sports Indonesia',barcode:orang?.barcode||'',organisasi:orang?.dept||'',
+  posisi:orang?.position||'',level:orang?.level||'Operator',status:orang?.status||'Tetap',
+  cabang:orang?.branch||'',bergabung:orang?.join||'',akhirStatus:orang?.endDate||'',grade:orang?.grade||'',kelas:orang?.kelas||''});
  const [d,setD]=useState<any>(awal); const [edit,setEdit]=useState(false); const [subTab,setSubTab]=useState('approval');
  useEffect(()=>{setD(awal());setEdit(false)},[orang?.id]);
  const set=(k:string,v:string)=>setD({...d,[k]:v});
  const simpan=()=>{localStorage.setItem('lockin-'+key,JSON.stringify(d));setEdit(false);
-  say('Data kepegawaian '+(orang?.name||'')+' tersimpan (demo lokal).');};
+  say('Data kepegawaian '+(orang?.name||'')+' tersimpan.');};
  const masa=(()=>{if(!d.bergabung)return '';const a=new Date(d.bergabung),b=new Date();
   let bln=(b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth());
   if(b.getDate()<a.getDate())bln--; if(bln<0)bln=0;
   return `${Math.floor(bln/12)} tahun ${bln%12} bulan`;})();
  const atasan=(rute||RUTE_AWAL)[orang?.level];
- const jalur=atasan?('Jabatan '+atasan+' (contoh)'):'Super Admin (default)';
+ const jalur=atasan?('Jabatan '+atasan):'Super Admin (default)';
  const field=(label:string,k:string,type='text')=>edit
   ?<div className="detailRow"><span>{label}</span><input type={type} value={d[k]} onChange={e=>set(k,e.target.value)}/></div>
   :<BarisDetail label={label} value={k==='bergabung'?(d.bergabung?d.bergabung+' · '+masa:'-'):(d[k]||'-')}/>;
  return <div>
   <div className="headRow"><div><h2 className="waktuTitle">Kepegawaian</h2>
-   <p className="muted">Data kepegawaian terkait perusahaan. Semua contoh dummy.</p></div>
+   <p className="muted">Data kepegawaian terkait perusahaan.</p></div>
    {bisaUbah&&(edit
      ?<span className="row"><button className="primary" onClick={simpan}>Simpan</button><button onClick={()=>{setD(awal());setEdit(false)}}>Batal</button></span>
      :<button onClick={()=>setEdit(true)}>Ubah</button>)}</div>
@@ -3407,7 +3389,7 @@ function Kepegawaian({orang,rute,say,bisaUbah}:any){
     {field('Grade','grade')}
     {field('Kelas','kelas')}
     <BarisDetail label="Jalur persetujuan (approval line)" value={jalur}/>
-    <BarisDetail label="Manajer" value="Manajer Contoh (dummy)"/>
+    <BarisDetail label="Manajer" value={orang?.manager||'-'}/>
    </div>
   </div>
   <div className="detailSection">
@@ -3418,8 +3400,8 @@ function Kepegawaian({orang,rute,say,bisaUbah}:any){
       <button key={k} className={subTab===k?'on':''} onClick={()=>setSubTab(k)}>{l}</button>)}
     </div>
     <p className="emptyNote">{subTab==='approval'
-      ?'Belum ada bawahan langsung lewat jalur persetujuan (data dummy).'
-      :'Belum ada bawahan langsung sebagai manajer (data dummy).'}</p>
+      ?'Belum ada bawahan langsung lewat jalur persetujuan.'
+      :'Belum ada bawahan langsung sebagai manajer.'}</p>
    </div>
   </div>
  </div>;
@@ -3428,22 +3410,22 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
  const key='payrollinfo-'+(orang?.id||'saya');
  const ptkpAwal=()=>{try{return (JSON.parse(localStorage.getItem('lockin-ptkp')||'{}'))[orang?.id]||'TK/0'}catch{return 'TK/0'}};
  const awal=()=>load(key,{
-  mataUang:'IDR (bawaan)',gajiPokok:4500000,tipeGaji:'Bulanan',jadwal:'Bawaan perusahaan',
+  mataUang:'IDR (bawaan)',gajiPokok:0,tipeGaji:'Bulanan',jadwal:'Bawaan perusahaan',
   prorata:'Berdasarkan hari kerja',lembur:'Berhak lembur',jadwalLembur:'-',costCenter:'Belum diatur',kategoriCost:'Belum diatur',
-  bank:'Bank Contoh',rekening:'0000000000 (dummy)',pemilik:orang?.name||'Nama Contoh',
-  npwp15:'-',nikNpwp:'0000 0000 0000 0000 (dummy)',ptkp:ptkpAwal(),metodePajak:'Gross',
+  bank:orang?.bankName||'',rekening:orang?.bankAccount||'',pemilik:orang?.bankHolder||'',
+  npwp15:'',nikNpwp:orang?.nikKtp||'',ptkp:ptkpAwal(),metodePajak:'Gross',
   pajakGaji:'Kena pajak',tanggalPajak:'-',statusPajak:'Pegawai Tetap',nettoAwal:0,pphDibayar:0,
   jenisDok:'-',nomorDok:'-',tanggalDok:'-',
-  bpjsTk:'00000000000 (dummy)',nppBpjs:'Bawaan perusahaan',tanggalBpjsTk:orang?.join||'',
-  bpjsKes:'0000000000000 (dummy)',keluargaBpjs:'-',tanggalBpjsKes:orang?.join||'',
+  bpjsTk:orang?.bpjsTk||'',nppBpjs:'Bawaan perusahaan',tanggalBpjsTk:orang?.join||'',
+  bpjsKes:orang?.bpjsKes||'',keluargaBpjs:'',tanggalBpjsKes:orang?.join||'',
   biayaBpjsKes:'Ditanggung karyawan',biayaJht:'Ditanggung karyawan',biayaPensiun:'Ditanggung karyawan',
   tanggalPensiun:orang?.join||'',
-  tunjanganProfesi:120000,tunjanganPosisi:180000,potonganTelat:0,potonganPph:0});
+  tunjanganProfesi:0,tunjanganPosisi:0,potonganTelat:0,potonganPph:0});
  const [d,setD]=useState<any>(awal); const [edit,setEdit]=useState(''); const [lihatGaji,setLihatGaji]=useState(false);
  useEffect(()=>{setD(awal());setEdit('');setLihatGaji(false)},[orang?.id]);
  const set=(k:string,v:any)=>setD({...d,[k]:v});
  const simpan=(bagian:string)=>{localStorage.setItem('lockin-'+key,JSON.stringify(d));setEdit('');
-  say(bagian+' '+(orang?.name||'')+' tersimpan (demo lokal — data dummy).');};
+  say(bagian+' '+(orang?.name||'')+' tersimpan.');};
  const bisaUbah=!isKaryawan; // Super Admin mengubah; ESS hanya melihat miliknya
  const kepala=(judul:string,id:string)=>bisaUbah?(edit===id
      ?<span className="row detailEditBtns"><button className="primary small" onClick={()=>simpan(judul)}>Simpan</button><button className="small" onClick={()=>{setD(awal());setEdit('')}}>Batal</button></span>
@@ -3456,14 +3438,14 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
   :<BarisDetail label={label} value={d[k]}/>;
  return <div className="payrollInfoWrap">
   <h2 className="waktuTitle">Info penggajian</h2>
-  <p className="muted payrollDummyNote">{isKaryawan?'Penggajian dirimu sendiri (ESS).':'Khusus Super Admin.'} Semua nominal & nomor dummy/simulasi, bukan hitungan resmi.</p>
+  <p className="muted payrollDummyNote">{isKaryawan?'Penggajian dirimu sendiri (ESS).':'Khusus Super Admin.'} Kosong berarti belum diisi Super Admin. Hitungan resmi mengikuti aturan payroll perusahaan.</p>
 
   <div className="detailSection payrollSection"><div className="detailSide"><h3>Gaji</h3></div>
    <div className="detailList"><div className="detailEditRow">{kepala('Gaji','gaji')}</div>
     {pilih('gaji','Mata uang','mataUang',['IDR (bawaan)','USD','SGD'])}
     {edit==='gaji'
       ?<div className="detailRow"><span>Gaji pokok (Rp)</span><input type="number" value={d.gajiPokok} onChange={e=>set('gajiPokok',Number(e.target.value))}/></div>
-      :<div className="detailRow"><span>Gaji pokok</span><b>{lihatGaji?rp(d.gajiPokok)+' (dummy)':'••••••'}
+      :<div className="detailRow"><span>Gaji pokok</span><b>{lihatGaji?rp(d.gajiPokok):'••••••'}
         <button className="iconBtn" aria-label={lihatGaji?'Sembunyikan gaji pokok':'Tampilkan gaji pokok'} onClick={()=>setLihatGaji(!lihatGaji)}><Icon n="eye" size={17}/></button></b></div>}
     {pilih('gaji','Tipe gaji','tipeGaji',['Bulanan','Harian','Mingguan'])}
     {pilih('gaji','Jadwal pembayaran','jadwal',['Bawaan perusahaan','Akhir bulan','Tanggal 25','Tanggal 1'])}
@@ -3476,7 +3458,7 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
 
   <div className="detailSection payrollSection"><div className="detailSide"><h3>Informasi bank</h3></div>
    <div className="detailList"><div className="detailEditRow">{kepala('Informasi bank','bank')}</div>
-    {pilih('bank','Nama bank','bank',['Bank Contoh','BCA','BRI','Mandiri','BNI','Lainnya'])}
+    {pilih('bank','Nama bank','bank',['','BCA','BRI','Mandiri','BNI','Lainnya'])}
     {teks('bank','Nomor rekening','rekening')}
     {teks('bank','Pemilik rekening','pemilik')}
    </div></div>
@@ -3500,7 +3482,7 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
   <div className="detailSection payrollSection"><div className="detailSide"><h3>Konfigurasi BPJS</h3></div>
    <div className="detailList"><div className="detailEditRow">{kepala('Konfigurasi BPJS','bpjs')}</div>
     {teks('bpjs','BPJS Ketenagakerjaan','bpjsTk')}
-    {pilih('bpjs','NPP BPJS Ketenagakerjaan','nppBpjs',['Bawaan perusahaan','NPP cabang contoh'])}
+    {pilih('bpjs','NPP BPJS Ketenagakerjaan','nppBpjs',['Bawaan perusahaan'])}
     {teks('bpjs','Tanggal BPJS Ketenagakerjaan','tanggalBpjsTk','date')}
     {teks('bpjs','BPJS Kesehatan','bpjsKes')}
     {teks('bpjs','Keluarga BPJS Kesehatan','keluargaBpjs')}
@@ -3513,7 +3495,7 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
 
   <div className="detailSection payrollSection"><div className="detailSide"><h3>Komponen penggajian</h3></div>
    <div className="detailList"><div className="detailEditRow">{kepala('Komponen penggajian','komponen')}</div>
-    <div className="payrollDefault">BAWAAN (DEFAULT) · simulasi dummy</div>
+    <div className="payrollDefault">KOMPONEN PENGGAJIAN</div>
     {teks('komponen','Tunjangan Profesi','tunjanganProfesi','number')}
     {teks('komponen','Tunjangan Posisi','tunjanganPosisi','number')}
     {edit==='komponen'
@@ -3523,7 +3505,7 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
     <BarisDetail label="Total tunjangan komponen" value={rp(Number(d.tunjanganProfesi)+Number(d.tunjanganPosisi))}/>
    </div></div>
   <div className="row wrap payrollBottom"><button className="primary" onClick={()=>go('payroll')}>{isKaryawan?'Lihat slip gaji saya':'Lihat penggajian & pajak'}</button>
-  <small className="muted">Tersimpan lokal di browser demo ini. Versi VPS nanti masuk database perusahaan dengan akses Super Admin.</small></div>
+  <small className="muted">Tersimpan di browser ini pada mode lokal. Versi VPS masuk database perusahaan dengan akses Super Admin.</small></div>
  </div>;
 }
 
@@ -3616,13 +3598,13 @@ function PenyesuaianPtkp({emps,go,say,exportExcel,isSuper}:any){
 }
 
 // ---- Tambah karyawan 4 langkah (dari ikon +): Data pribadi & alamat identitas ->
-// Data kepegawaian -> Penggajian -> Undang karyawan. Data dummy/contoh.
-function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
+// Data kepegawaian -> Penggajian -> Undang karyawan.
+function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:any){
  const [step,setStep]=useState(1); const [err,setErr]=useState('');
  const [d,setD]=useState<any>({first:'',last:'',email:'',phone:'',phone2:'',birthPlace:'',birthDate:'',gender:'Laki-laki',marital:'',blood:'',religion:'',
   ktp:'',passport:'',passportExpiry:'',postal:'',citizenAddress:'',sameAddress:false,residential:'',
-  nik:'EMP-'+(1000+emps.length+1),dept:DEPTS[0],level:'Operator',status:'Tetap',join:today(),shift:shifts[0]?.name||'Pagi',leaveBalance:12,location:'Pabrik (contoh)',
-  gaji:'',tunjangan:'',bank:'',rekening:'',ptkp:'TK/0',npwp:'',role:'karyawan',undang:true,inviteEmail:'',inviteEmailDiubah:false});
+  nik:'EMP-'+String(emps.length+1).padStart(4,'0'),dept:initialRole==='admin'?'HR & GA':DEPTS[0],level:initialRole==='admin'?'Staf':'Operator',status:'Tetap',join:today(),shift:initialRole==='admin'?'Kantor':(shifts[0]?.name||'Pagi'),leaveBalance:12,location:'',
+  gaji:'',tunjangan:'',bank:'',rekening:'',ptkp:'TK/0',npwp:'',role:initialRole||'karyawan',undang:true,inviteEmail:'',inviteEmailDiubah:false});
  const set=(k:string,v:any)=>setD({...d,[k]:v});
  const langkah=['Data pribadi','Data kepegawaian','Penggajian','Undang karyawan'];
  const validStep1=()=>{
@@ -3657,7 +3639,7 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
       <span className="stepDot">{step>i+1?<Icon n="check" size={16}/>:i+1}</span><small>{l}</small></div>)}</div>
     {err&&<div className="banner error"><Icon n="warn" size={17}/><span>{err}</span></div>}
     {step===1&&<div className="wizardForm">
-      <h2>Data pribadi</h2><p className="muted">Isi semua informasi dasar pribadi karyawan. Demo: jangan isi data asli.</p>
+      <h2>Data pribadi</h2><p className="muted">Isi semua informasi dasar pribadi karyawan. Di mode lokal data hanya tersimpan di browser ini.</p>
       <div className="form2">
         <label>Nama* <span className="form2 inner"><input data-wizard-field="first" required placeholder="Nama depan" value={d.first} onChange={e=>set('first',e.target.value)}/>
         <input placeholder="Nama belakang" value={d.last} onChange={e=>set('last',e.target.value)}/></span></label>
@@ -3680,7 +3662,7 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
       <hr className="wizardSep"/>
       <h2>Alamat dan identitas</h2><p className="muted">Informasi alamat identitas karyawan</p>
       <div className="form2">
-        <label>NIK KTP (NPWP 16 digit)<input value={d.ktp} onChange={e=>set('ktp',e.target.value)} placeholder="0000 0000 0000 0000 (dummy)"/></label>
+        <label>NIK KTP (NPWP 16 digit)<input value={d.ktp} onChange={e=>set('ktp',e.target.value)} placeholder="16 digit"/></label>
         <label>Nomor paspor<input value={d.passport} onChange={e=>set('passport',e.target.value)}/></label>
         <label>Tanggal kedaluwarsa paspor<TanggalCustom value={d.passportExpiry} onChange={e=>set('passportExpiry',e.target.value)} disabled={!d.passport}/></label>
         <label>Kode pos<input value={d.postal} onChange={e=>set('postal',e.target.value)} placeholder="0"/></label>
@@ -3721,7 +3703,7 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
       </div></>}
     </div>}
     {step===4&&<div className="wizardForm">
-      <h2>Undang karyawan</h2><p className="muted">Karyawan menerima akses ESS (Employee Self Service) untuk absensi, pengajuan, dan slip gaji sendiri.</p>
+      <h2>Undang karyawan</h2><p className="muted">{d.role==='admin'?'Admin menerima tautan aktivasi, membuat kata sandi sendiri, lalu masuk untuk input data (tanpa gaji/pajak).':'Karyawan menerima akses ESS (Employee Self Service) untuk absensi, pengajuan, dan slip gaji sendiri.'}</p>
       <div className="grid3">
         <div className="stat"><span>Nama</span><b>{(d.first+' '+d.last).trim()||'-'}</b></div>
         <div className="stat"><span>Email login</span><b>{d.email||'-'}</b></div>
