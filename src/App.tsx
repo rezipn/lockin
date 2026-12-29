@@ -526,6 +526,44 @@ function BulanCustom(props:KontrolProps){
   </div>;
 }
 
+// Input nominal Rupiah: tampil dengan pemisah ribuan titik saat mengetik
+// (cth. 5.000.000), tetapi nilai yang disimpan/dikirim angka murni (5000000).
+const formatRibuan=(v:any)=>{
+  if(v===''||v===null||v===undefined)return '';
+  const digit=String(v).replace(/\D/g,'').replace(/^0+(?=\d)/,'');
+  return digit?Number(digit).toLocaleString('id-ID'):'0';
+};
+function NominalRupiah(props:any){
+  const{value,onChangeValue,name,placeholder,required,disabled,className}=props;
+  const{data}=pisahProps(props);
+  const[teks,setTeks]=useState(()=>formatRibuan(value));
+  const fokus=useRef(false);
+  const inputRef=useRef<HTMLInputElement>(null);
+  const kursorDigit=useRef<number|null>(null);
+  useEffect(()=>{if(!fokus.current)setTeks(formatRibuan(value))},[value]);
+  useEffect(()=>{
+    if(kursorDigit.current===null||!inputRef.current||document.activeElement!==inputRef.current)return;
+    let sisa=kursorDigit.current,pos=teks.length;
+    for(let i=0;i<teks.length;i++){if(/\d/.test(teks[i])){if(sisa===0){pos=i;break}sisa--}if(sisa===0){pos=i+1;break}}
+    if(sisa>0)pos=teks.length;
+    try{inputRef.current.setSelectionRange(pos,pos)}catch{}
+    kursorDigit.current=null;
+  },[teks]);
+  return <input ref={inputRef} {...data} name={name} type="text" inputMode="numeric" autoComplete="off"
+    className={className} placeholder={placeholder} required={required} disabled={disabled}
+    aria-label={props['aria-label']} value={teks}
+    onFocus={e=>{fokus.current=true;if(teks==='0')e.currentTarget.select()}}
+    onBlur={()=>{fokus.current=false;setTeks(formatRibuan(value))}}
+    onChange={e=>{
+      const mentah=e.target.value;
+      const sebelum=mentah.slice(0,e.target.selectionStart??mentah.length);
+      kursorDigit.current=(sebelum.match(/\d/g)||[]).length;
+      const digit=mentah.replace(/\D/g,'').slice(0,15).replace(/^0+(?=\d)/,'');
+      setTeks(digit?Number(digit).toLocaleString('id-ID'):'');
+      onChangeValue?.(digit?Number(digit):0);
+    }}/>;
+}
+
 const JENIS_CUTI=['Sakit Dengan Surat Dokter','Sakit Rawat Inap','Sakit Tanpa Surat Dokter','Cuti Tahunan','Cuti Menikah (special leave)','Cuti Menikahkan Anak (special leave)','Cuti Khitanan Anak (special leave)','Cuti Baptis Anak (special leave)','Cuti Istri Melahirkan atau Keguguran (special leave)','Cuti Keluarga Meninggal (special leave)','Cuti Anggota Keluarga Dalam Satu Rumah Meninggal (special leave)','Cuti Melahirkan','Cuti Haji / Umrah','Izin Khusus'];
 const rpMobile=(n:number)=>'Rp'+Math.round(n||0).toLocaleString('id-ID');
 function LampiranMobile({files,setFiles,max=5,say}:any){
@@ -569,7 +607,7 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
       if(!d.policy)return gagal(form,'policy','Kebijakan reimburse wajib dipilih.');
       if(!items.length||total<=0)return gagal(form,'itemAmount','Tambahkan minimal satu item benefit dengan nominal.');
       if(items.some(x=>!x.name.trim()))return gagal(form,'itemName','Nama item benefit wajib diisi.');
-      payload={...base,kind:'Reimbursement',policy:d.policy,reason:d.description||d.policy,detail:{items,total,files:files.map((f:any)=>f.name)}};
+      payload={...base,kind:'Reimbursement',policy:d.policy,reason:d.description||d.policy,detail:{items:items.map((x:any)=>({name:x.name,amount:Number(x.amount)||0})),total,files:files.map((f:any)=>f.name)}};
     }else if(kind==='Cuti'){
       if(!d.policy)return gagal(form,'policy','Jenis cuti wajib dipilih.');
       if(d.endDate<d.date)return gagal(form,'endDate','Tanggal akhir cuti tidak boleh sebelum tanggal mulai.');
@@ -625,7 +663,7 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
         <section className="reqCard"><h2>Item benefit</h2><p>Tambahkan rincian benefit yang akan diajukan.</p>
           {items.map((x,i)=><div className="reqItem" key={i}>
             <input name="itemName" value={x.name} placeholder="Nama item" onChange={e=>setItems(items.map((y,j)=>j===i?{...y,name:e.target.value}:y))}/>
-            <input name="itemAmount" type="number" min="0" value={x.amount} placeholder="Nominal (Rp)" onChange={e=>setItems(items.map((y,j)=>j===i?{...y,amount:e.target.value}:y))}/>
+            <NominalRupiah name="itemAmount" value={x.amount} placeholder="Nominal (Rp)" onChangeValue={(v:number)=>setItems(items.map((y,j)=>j===i?{...y,amount:v}:y))}/>
             <button type="button" aria-label="Hapus item" onClick={()=>setItems(items.filter((_,j)=>j!==i))}><Icon n="trash" size={18}/></button>
           </div>)}
           <button type="button" className="reqAddItem" onClick={()=>setItems([...items,{name:'',amount:''}])}><Icon n="plus" size={22}/> Tambahkan item</button>
@@ -3540,7 +3578,9 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
      ?<span className="row detailEditBtns"><button className="primary small" onClick={()=>simpan(judul)}>Simpan</button><button className="small" onClick={()=>{setD(awal());setEdit('')}}>Batal</button></span>
      :<button className="small detailEditBtns" onClick={()=>setEdit(id)}>Ubah</button>):null;
  const teks=(bagian:string,label:string,k:string,type='text')=>edit===bagian
-  ?<div className="detailRow"><span>{label}</span><input type={type} value={d[k]} onChange={e=>set(k,type==='number'?Number(e.target.value):e.target.value)}/></div>
+  ?<div className="detailRow"><span>{label}</span>{type==='number'
+      ?<NominalRupiah value={d[k]} onChangeValue={(v:number)=>set(k,v)}/>
+      :<input type={type} value={d[k]} onChange={e=>set(k,e.target.value)}/>}</div>
   :<BarisDetail label={label} value={type==='number'?rp(d[k]):(d[k]||'-')}/>;
  const pilih=(bagian:string,label:string,k:string,opsi:string[])=>edit===bagian
   ?<div className="detailRow"><span>{label}</span><PilihCustom value={d[k]} onChange={e=>set(k,e.target.value)}>{opsi.map(x=><option key={x}>{x}</option>)}</PilihCustom></div>
@@ -3553,7 +3593,7 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
    <div className="detailList"><div className="detailEditRow">{kepala('Gaji','gaji')}</div>
     {pilih('gaji','Mata uang','mataUang',['IDR (bawaan)','USD','SGD'])}
     {edit==='gaji'
-      ?<div className="detailRow"><span>Gaji pokok (Rp)</span><input type="number" value={d.gajiPokok} onChange={e=>set('gajiPokok',Number(e.target.value))}/></div>
+      ?<div className="detailRow"><span>Gaji pokok (Rp)</span><NominalRupiah value={d.gajiPokok} onChangeValue={(v:number)=>set('gajiPokok',v)}/></div>
       :<div className="detailRow"><span>Gaji pokok</span><b>{lihatGaji?rp(d.gajiPokok):'••••••'}
         <button className="iconBtn" aria-label={lihatGaji?'Sembunyikan gaji pokok':'Tampilkan gaji pokok'} onClick={()=>setLihatGaji(!lihatGaji)}><Icon n="eye" size={17}/></button></b></div>}
     {pilih('gaji','Tipe gaji','tipeGaji',['Bulanan','Harian','Mingguan'])}
@@ -3608,7 +3648,7 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
     {teks('komponen','Tunjangan Profesi','tunjanganProfesi','number')}
     {teks('komponen','Tunjangan Posisi','tunjanganPosisi','number')}
     {edit==='komponen'
-      ?<div className="detailRow"><span>Potongan Keterlambatan (Rp)</span><input type="number" value={d.potonganTelat} onChange={e=>set('potonganTelat',Number(e.target.value))}/></div>
+      ?<div className="detailRow"><span>Potongan Keterlambatan (Rp)</span><NominalRupiah value={d.potonganTelat} onChangeValue={(v:number)=>set('potonganTelat',v)}/></div>
       :<div className="detailRow"><span>Potongan Keterlambatan</span><b>{rp(d.potonganTelat)} <span className="tag">Formula</span></b></div>}
     {teks('komponen','Potongan PPh 21','potonganPph','number')}
     <BarisDetail label="Total tunjangan komponen" value={rp(Number(d.tunjanganProfesi)+Number(d.tunjanganPosisi))}/>
@@ -3670,7 +3710,7 @@ function ProrataKaryawan({emps,go,say,exportCsv,exportExcel}:any){
   <button className="primary" disabled={!rows.length} onClick={()=>exportExcel('prorata.xlsx',[['Nama','NIK','Gaji','HariKerja','HariMasuk','Prorata'],...rows.map(r=>[r.nama,r.nik,String(r.gaji),String(r.hariKerja),String(r.hariMasuk),String(r.prorata)])])}>Ekspor Excel</button></div></div>
   <div className="form2 prorataForm">
    <label>Karyawan<PilihCustom data-validasi="prorata-karyawan" value={empId} onChange={e=>setEmpId(Number(e.target.value))}>{emps.map((e:Emp)=><option key={e.id} value={e.id}>{e.name} — {e.dept}</option>)}</PilihCustom></label>
-   <label>Gaji sebulan (Rp)<input data-validasi="prorata-gaji" type="number" min="1" required value={gaji} onChange={e=>setGaji(Number(e.target.value))}/></label>
+   <label>Gaji sebulan (Rp)<NominalRupiah data-validasi="prorata-gaji" required value={gaji} onChangeValue={(v:number)=>setGaji(v)}/></label>
    <label>Hari kerja sebulan<input data-validasi="prorata-hari-kerja" type="number" min="1" max="31" required value={hariKerja} onChange={e=>setHariKerja(Number(e.target.value))}/></label>
    <label>Hari masuk periode ini<input data-validasi="prorata-hari-masuk" type="number" min="0" max="31" required value={hariMasuk} onChange={e=>setHariMasuk(Number(e.target.value))}/></label>
   </div>
@@ -3800,8 +3840,8 @@ function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:a
       {!isSuper?<div className="banner warn">Informasi gaji & pajak khusus <b>Super Admin</b>. Sebagai Admin kamu tetap bisa menyelesaikan tambah karyawan — langkah penggajian dilewati dan diisi Super Admin.</div>
       :<><p className="muted">Simulasi dummy — nominal bukan hitungan resmi. Jangan isi data asli di demo.</p>
       <div className="form2">
-        <label>Gaji pokok (Rp)<input type="number" value={d.gaji} onChange={e=>set('gaji',e.target.value)} placeholder="4500000 (contoh)"/></label>
-        <label>Tunjangan (Rp)<input type="number" value={d.tunjangan} onChange={e=>set('tunjangan',e.target.value)} placeholder="0"/></label>
+        <label>Gaji pokok (Rp)<NominalRupiah value={d.gaji} onChangeValue={(v:number)=>set('gaji',v)} placeholder="4.500.000 (contoh)"/></label>
+        <label>Tunjangan (Rp)<NominalRupiah value={d.tunjangan} onChangeValue={(v:number)=>set('tunjangan',v)} placeholder="0"/></label>
         <label>Bank<PilihCustom value={d.bank} onChange={e=>set('bank',e.target.value)}>
           <option value="">Pilih bank</option>{['BCA','BRI','Mandiri','BNI','Lainnya'].map(x=><option key={x}>{x}</option>)}</PilihCustom></label>
         <label>Nomor rekening<input value={d.rekening} onChange={e=>set('rekening',e.target.value)} placeholder="0000000000 (dummy)"/></label>
