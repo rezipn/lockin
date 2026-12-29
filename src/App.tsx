@@ -124,15 +124,21 @@ const toleransiTelatMenit=(settings:any)=>{if(settings?.toleransiTelatMenit==nul
 const menitPotonganTelat=(sh:any,clockIn:string|undefined,toleransi:number)=>{
   const m=telatDariAwalShift(sh,clockIn);return m>toleransi?m:0};
 const formatDurasiMenit=(m:number)=>m>0?Math.floor(m/60)+'j '+String(m%60).padStart(2,'0')+'m':'-';
-// Iuran karyawan (simulasi, bukan hitungan resmi): BPJS Kesehatan 1% (plafon
-// upah Rp12 jt), JHT 2%, Jaminan Pensiun 1% (plafon Rp10.547.400).
-// Komponen yang ditanggung perusahaan tidak memotong gaji karyawan.
-const hitungBpjsKaryawan=(upah:number,opsi:any={})=>{
-  const dasar=Math.max(0,Number(upah)||0);
-  const kes=opsi.biayaBpjsKes==='Ditanggung perusahaan'?0:Math.round(Math.min(dasar,12000000)*0.01);
+// BPJS (simulasi, bukan hitungan resmi) dasarnya HANYA gaji pokok;
+// tunjangan tidak masuk dasar. Kesehatan total 5%: karyawan 1% memotong
+// gaji, perusahaan 4% hanya informasi di slip dan tidak memotong gaji.
+// Plafon dasar Kesehatan Rp12 jt. JHT karyawan 2%, Jaminan Pensiun
+// karyawan 1% (plafon Rp10.547.400). Bila Super Admin memilih komponen
+// ditanggung perusahaan, bagian karyawan tidak dipotong dan iuran
+// perusahaan Kesehatan menjadi 5% (4% + bagian karyawan 1%).
+const hitungBpjsKaryawan=(gajiPokok:number,opsi:any={})=>{
+  const dasar=Math.max(0,Number(gajiPokok)||0);
+  const dasarKes=Math.min(dasar,12000000);
+  const kes=opsi.biayaBpjsKes==='Ditanggung perusahaan'?0:Math.round(dasarKes*0.01);
+  const kesPerusahaan=Math.round(dasarKes*(opsi.biayaBpjsKes==='Ditanggung perusahaan'?0.05:0.04));
   const jht=opsi.biayaJht==='Ditanggung perusahaan'?0:Math.round(dasar*0.02);
   const jp=opsi.biayaPensiun==='Ditanggung perusahaan'?0:Math.round(Math.min(dasar,10547400)*0.01);
-  return {kes,jht,jp,total:kes+jht+jp};
+  return {dasar,kes,kesPerusahaan,jht,jp,total:kes+jht+jp};
 };
 const sudahResign=(e:Emp)=>!!e.resignDate||e.status==='Resign';
 // Onboarding = karyawan aktif (baru masuk). Offboarding = khusus karyawan
@@ -1915,11 +1921,10 @@ export default function App(){
       const info=load<any>('payrollinfo-'+e.id,{});
       const basicSalary=apiRow?Number(apiRow.gaji_pokok)||0:Number(info.gajiPokok)||0; // belum diisi Super Admin = 0, tidak dikarang
       const overtime=gajiPeriod===lemburPeriod?(lemburMap.get(e.nik)||0):(apiRow?Number(apiRow.lembur)||0:0);
-      const tunjanganTetap=(Number(info.tunjanganProfesi)||0)+(Number(info.tunjanganPosisi)||0);
       const allowances=[Number(info.tunjanganProfesi)||0,Number(info.tunjanganPosisi)||0,overtime,0];
-      // BPJS otomatis dari upah (gaji pokok + tunjangan tetap); potongan
-      // telat dari menit telat dihitung dari awal shift x tarif per menit.
-      const bpjs=hitungBpjsKaryawan(basicSalary+tunjanganTetap,info);
+      // BPJS otomatis HANYA dari gaji pokok (tunjangan tidak dihitung);
+      // potongan telat dari menit telat dihitung dari awal shift x tarif.
+      const bpjs=hitungBpjsKaryawan(basicSalary,info);
       const menitTelat=apiRow&&apiRow.telat_menit!=null?Number(apiRow.telat_menit)||0
         :atts.filter(a=>a.empId===e.id&&a.type==='Masuk'&&a.date.startsWith(gajiPeriod))
           .reduce((t,a)=>t+menitPotonganTelat(shifts.find(x=>x.name===e.shift),a.time,toleransiTelatMenit(settings)),0);
@@ -1927,7 +1932,7 @@ export default function App(){
       const deductions=[potonganTelat,0,bpjs.jp,bpjs.kes,bpjs.jht,Number(info.potonganPph)||(apiRow?Number(apiRow.pajak)||0:0)];
       const row:BarisGaji={employeeId:e.nik,name:e.name,position:e.position||e.level,
         organization:e.dept,level:e.levelRaw||e.level,basicSalary,allowances,totalAllowance:0,
-        deductions,totalDeduction:0,takeHomePay:0,
+        deductions,totalDeduction:0,takeHomePay:0,bpjsKesPerusahaan:bpjs.kesPerusahaan,
         bankAccount:e.bankAccount||'',bankHolder:e.bankHolder||''};
       return {...row,...hitungBarisGaji(row)};
     });
@@ -3110,15 +3115,42 @@ export default function App(){
       <p className="muted">Akses Admin sama seperti Super Admin untuk input data — karyawan baru, saldo cuti, absensi, jadwal — <b>kecuali informasi gaji dan pajak</b>. Nominal, potongan, dan PPh tidak ditampilkan untuk akun Admin.</p>
       <div className="row wrap"><button className="primary" onClick={()=>{setPayrollReport('absensi');setPayrollTab('laporan')}}>Buka Laporan Absensi</button><button onClick={()=>{setPayrollReport('lembur');setPayrollTab('laporan')}}>Buka Laporan Lembur</button><button onClick={()=>{setPayrollReport('gaji');setPayrollTab('laporan')}}>Rincian Gaji (terkunci)</button><button onClick={()=>go('employees')}>Input data karyawan</button></div></section>}
     {payrollTab==='proses'&&!isAdmin&&(()=>{const rows=barisGaji.map(r=>({id:r.employeeId,name:r.name,pokok:r.basicSalary,
+        tunjanganProfesi:r.allowances[0]||0,tunjanganPosisi:r.allowances[1]||0,
         tunjangan:r.totalAllowance,lembur:r.allowances[2]||0,potonganTelat:r.deductions[0]||0,
+        bpjsJp:r.deductions[2]||0,bpjsKes:r.deductions[3]||0,bpjsJht:r.deductions[4]||0,
+        // Snapshot impor lama tidak menyimpan iuran perusahaan: hitung 4%
+        // dari gaji pokok (plafon Rp12 jt) untuk informasi slip.
+        bpjsKesPerusahaan:r.bpjsKesPerusahaan??Math.round(Math.min(Math.max(0,r.basicSalary||0),12000000)*0.04),
         bpjs:(r.deductions[2]||0)+(r.deductions[3]||0)+(r.deductions[4]||0),pajak:r.deductions[5]||0,
         potongan:r.totalDeduction,bersih:r.takeHomePay}));
-      return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Potongan telat dihitung dari awal shift, lembur dari clock out user, dan <b>BPJS (Kesehatan/JHT/Pensiun) terhitung otomatis</b> dari upah. Simulasi — bukan hitungan resmi. Isi gaji pokok & tunjangan di Profil Karyawan → Penggajian → Info penggajian.</p></div>
-      <button className="primary" onClick={()=>exportExcel('penggajian-lockin.xlsx',[['Nama','Gaji pokok','Tunjangan+lembur','Potongan telat','BPJS otomatis','PPh 21','Total potongan','Gaji bersih'],...rows.map((r:any)=>[r.name,String(r.pokok),String(r.tunjangan),String(r.potonganTelat),String(r.bpjs),String(r.pajak),String(r.potongan),String(r.bersih)])])}>Ekspor Excel</button></div>
-      <div className="tableWrap"><table><thead><tr><th>Nama</th><th>Gaji pokok</th><th>Tunjangan + lembur</th><th>Potongan telat</th><th>BPJS otomatis</th><th>PPh 21</th><th>Total potongan</th><th>Gaji bersih</th></tr></thead><tbody>
-      {rows.map((r:any)=><tr key={r.id}><td><b>{r.name}</b><small className="cellSub">{r.id}</small></td><td>Rp{Number(r.pokok).toLocaleString('id-ID')}</td><td>Rp{Number(r.tunjangan).toLocaleString('id-ID')}<small className="cellSub">lembur Rp{Number(r.lembur).toLocaleString('id-ID')}</small></td><td>Rp{Number(r.potonganTelat).toLocaleString('id-ID')}</td><td>Rp{Number(r.bpjs).toLocaleString('id-ID')}</td><td>Rp{Number(r.pajak).toLocaleString('id-ID')}</td><td>Rp{Number(r.potongan).toLocaleString('id-ID')}</td><td><b>Rp{Number(r.bersih).toLocaleString('id-ID')}</b></td></tr>)}
+      const barisSlip=(label:string,nilai:number,kelas='')=><div className={'slipRow '+kelas}><span>{label}</span><b>{rp(nilai)}</b></div>;
+      return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Slip Gaji Saya':'Penggajian & Pajak'}</h1><p className="muted">{isKaryawan?'ESS: hanya slip gaji dirimu sendiri. ':'Super Admin: semua karyawan. '}Potongan telat dihitung dari awal shift, lembur dari clock out user, dan <b>BPJS terhitung otomatis hanya dari gaji pokok</b> (tunjangan tidak masuk dasar). BPJS Kesehatan karyawan 1% memotong gaji; perusahaan 4% tampil sebagai informasi dan tidak memotong gaji. Simulasi — bukan hitungan resmi.</p></div>
+      <button className="primary" onClick={()=>exportExcel('penggajian-lockin.xlsx',[['Nama','Gaji pokok','Tunjangan+lembur','Potongan telat','BPJS Kesehatan karyawan 1% gaji pokok','BPJS Kesehatan perusahaan 4% gaji pokok (informasi, tidak memotong gaji)','JHT karyawan 2% gaji pokok','Jaminan Pensiun karyawan 1% gaji pokok','Total BPJS karyawan','PPh 21','Total potongan','Gaji bersih'],...rows.map((r:any)=>[r.name,String(r.pokok),String(r.tunjangan),String(r.potonganTelat),String(r.bpjsKes),String(r.bpjsKesPerusahaan),String(r.bpjsJht),String(r.bpjsJp),String(r.bpjs),String(r.pajak),String(r.potongan),String(r.bersih)])])}>Ekspor Excel</button></div>
+      {isKaryawan?<div className="slipList">{rows.map((r:any)=><article className="slipCard" key={r.id}>
+        <div className="slipHead"><div><b>{r.name}</b><small>{r.id} · Periode {gajiPeriod}</small></div>
+          <div className="slipNet"><small>Gaji bersih</small><b>{rp(r.bersih)}</b></div></div>
+        <h3>Pendapatan</h3>
+        {barisSlip('Gaji pokok',r.pokok)}
+        {barisSlip('Tunjangan Profesi',r.tunjanganProfesi)}
+        {barisSlip('Tunjangan Posisi',r.tunjanganPosisi)}
+        {barisSlip('Lembur',r.lembur)}
+        {barisSlip('Total pendapatan',r.pokok+r.tunjangan,'total')}
+        <h3>Potongan karyawan</h3>
+        {barisSlip('Potongan keterlambatan',r.potonganTelat)}
+        {barisSlip('BPJS Kesehatan karyawan (1% gaji pokok)',r.bpjsKes)}
+        {barisSlip('JHT karyawan (2% gaji pokok)',r.bpjsJht)}
+        {barisSlip('Jaminan Pensiun karyawan (1% gaji pokok)',r.bpjsJp)}
+        {barisSlip('PPh 21',r.pajak)}
+        {barisSlip('Total potongan',r.potongan,'total')}
+        <h3>Iuran perusahaan</h3>
+        {barisSlip('BPJS Kesehatan perusahaan (4% gaji pokok)',r.bpjsKesPerusahaan,'info')}
+        <p className="muted slipNote">Iuran perusahaan hanya informasi dan <b>tidak memotong gaji bersih</b>. Dasar BPJS hanya gaji pokok; tunjangan tidak dihitung. Dasar BPJS Kesehatan dibatasi plafon Rp12.000.000.</p>
+      </article>)}
+      {rows.length===0&&<p className="emptyNote">Belum ada data penggajian periode ini.</p>}</div>
+      :<div className="tableWrap"><table><thead><tr><th>Nama</th><th>Gaji pokok</th><th>Tunjangan + lembur</th><th>Potongan telat</th><th>BPJS dari gaji pokok</th><th>PPh 21</th><th>Total potongan</th><th>Gaji bersih</th></tr></thead><tbody>
+      {rows.map((r:any)=><tr key={r.id}><td><b>{r.name}</b><small className="cellSub">{r.id}</small></td><td>{rp(r.pokok)}</td><td>{rp(r.tunjangan)}<small className="cellSub">lembur {rp(r.lembur)}</small></td><td>{rp(r.potonganTelat)}</td><td><b>{rp(r.bpjs)}</b><small className="cellSub">Kesehatan karyawan 1%: {rp(r.bpjsKes)}</small><small className="cellSub">Kesehatan perusahaan 4%: {rp(r.bpjsKesPerusahaan)} (info)</small><small className="cellSub">JHT 2%: {rp(r.bpjsJht)} · Pensiun 1%: {rp(r.bpjsJp)}</small></td><td>{rp(r.pajak)}</td><td>{rp(r.potongan)}</td><td><b>{rp(r.bersih)}</b></td></tr>)}
       {rows.length===0&&<tr><td colSpan={8}><p className="emptyNote">Belum ada data penggajian periode ini.</p></td></tr>}
-      </tbody></table></div></section>})()}
+      </tbody></table></div>}</section>})()}
   </div>}
 
 
@@ -3992,15 +4024,17 @@ function InfoPenggajian({orang,isKaryawan,say,go}:any){
       ?<div className="detailRow"><span>Potongan Keterlambatan (Rp)</span><NominalRupiah value={d.potonganTelat} onChangeValue={(v:number)=>set('potonganTelat',v)}/></div>
       :<div className="detailRow"><span>Potongan Keterlambatan</span><b>{rp(d.potonganTelat)} <span className="tag">Formula</span></b></div>}
     {teks('komponen','Potongan PPh 21','potonganPph','number')}
-    {(()=>{const upah=(Number(d.gajiPokok)||0)+(Number(d.tunjanganProfesi)||0)+(Number(d.tunjanganPosisi)||0);
-      const bpjs=hitungBpjsKaryawan(upah,d);
+    {(()=>{const gajiPokok=Number(d.gajiPokok)||0;
+      const bpjs=hitungBpjsKaryawan(gajiPokok,d);
+      const persenKesPerusahaan=d.biayaBpjsKes==='Ditanggung perusahaan'?'5%':'4%';
       return <>
-        <div className="payrollDefault">POTONGAN OTOMATIS BPJS (dari upah {rp(upah)})</div>
-        <BarisDetail label="BPJS Kesehatan karyawan (1%, plafon Rp12 jt)" value={rp(bpjs.kes)}/>
-        <BarisDetail label="JHT karyawan (2%)" value={rp(bpjs.jht)}/>
-        <BarisDetail label="Jaminan Pensiun karyawan (1%, plafon Rp10.547.400)" value={rp(bpjs.jp)}/>
-        <BarisDetail label="Total potongan BPJS otomatis" value={rp(bpjs.total)}/>
-        <p className="muted">Terhitung otomatis saat Super Admin mengisi gaji pokok & tunjangan. Komponen yang ditanggung perusahaan tidak memotong gaji. Simulasi — hitungan resmi mengikuti aturan payroll perusahaan.</p>
+        <div className="payrollDefault">BPJS OTOMATIS DARI GAJI POKOK {rp(gajiPokok)} (TUNJANGAN TIDAK DIHITUNG)</div>
+        <BarisDetail label="BPJS Kesehatan karyawan (1% gaji pokok, plafon Rp12 jt)" value={rp(bpjs.kes)}/>
+        <BarisDetail label={`BPJS Kesehatan perusahaan (${persenKesPerusahaan} gaji pokok, tidak memotong gaji)`} value={rp(bpjs.kesPerusahaan)}/>
+        <BarisDetail label="JHT karyawan (2% gaji pokok)" value={rp(bpjs.jht)}/>
+        <BarisDetail label="Jaminan Pensiun karyawan (1% gaji pokok, plafon Rp10.547.400)" value={rp(bpjs.jp)}/>
+        <BarisDetail label="Total potongan BPJS karyawan" value={rp(bpjs.total)}/>
+        <p className="muted">Terhitung otomatis dari gaji pokok saja. BPJS Kesehatan total 5%: karyawan 1% dan perusahaan 4%; iuran perusahaan tampil di slip HP user sebagai informasi, tidak mengurangi gaji bersih. Simulasi — hitungan resmi mengikuti aturan payroll perusahaan.</p>
       </>})()}
     <BarisDetail label="Total tunjangan komponen" value={rp(Number(d.tunjanganProfesi)+Number(d.tunjanganPosisi))}/>
    </div></div>

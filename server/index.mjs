@@ -724,13 +724,18 @@ const lemburDariClockOut = (shift, clockOut) => {
   const m = pulangAbs - akhirAbs;
   return m > 0 && m <= 720 ? m : 0;
 };
-// Iuran karyawan simulasi: Kesehatan 1% plafon Rp12 jt, JHT 2%, JP 1% plafon Rp10.547.400.
-const hitungBpjsKaryawan = (upah) => {
-  const dasar = Math.max(0, Number(upah) || 0);
-  const kes = Math.round(Math.min(dasar, 12000000) * 0.01);
+// BPJS simulasi dasarnya HANYA gaji pokok (tunjangan tidak dihitung):
+// Kesehatan karyawan 1% memotong gaji, perusahaan 4% informasi slip saja
+// (plafon dasar Rp12 jt), JHT karyawan 2%, JP karyawan 1% plafon Rp10.547.400.
+const hitungBpjsKaryawan = (gajiPokok) => {
+  const dasar = Math.max(0, Number(gajiPokok) || 0);
+  const dasarKes = Math.min(dasar, 12000000);
+  const kes = Math.round(dasarKes * 0.01);
+  const kesPerusahaan = Math.round(dasarKes * 0.04);
   const jht = Math.round(dasar * 0.02);
   const jp = Math.round(Math.min(dasar, 10547400) * 0.01);
-  return { bpjs_kes: kes, jht, jaminan_pensiun: jp, bpjs_total: kes + jht + jp };
+  return { dasar_bpjs: dasar, bpjs_kes: kes, bpjs_kes_perusahaan: kesPerusahaan,
+    jht, jaminan_pensiun: jp, bpjs_total: kes + jht + jp };
 };
 
 // ---------- karyawan ----------

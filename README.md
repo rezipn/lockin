@@ -305,7 +305,10 @@ Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Rincian Gaji**.
   Offboarding. Progres + catatan per karyawan; mode lokal tersimpan di
   browser, server/VPS di PostgreSQL (`employee_checklists`, hanya
   Super Admin/Admin; API menolak Onboarding untuk resign dan sebaliknya).
-- **BPJS otomatis:** saat Super Admin input gaji pokok/tunjangan, iuran
-  karyawan terhitung otomatis (Kesehatan 1% plafon Rp12 jt, JHT 2%,
-  Jaminan Pensiun 1% plafon Rp10.547.400; komponen ditanggung perusahaan
-  tidak memotong gaji). Tetap simulasi, bukan payroll resmi.
+- **BPJS otomatis dari gaji pokok saja:** tunjangan tidak masuk dasar BPJS.
+  Kesehatan total 5% dari gaji pokok (plafon dasar Rp12 jt): karyawan 1%
+  memotong gaji dan perusahaan 4% tampil di slip gaji HP user sebagai
+  informasi, tidak mengurangi gaji bersih. JHT karyawan 2% gaji pokok dan
+  Jaminan Pensiun karyawan 1% gaji pokok (plafon Rp10.547.400). Slip ESS
+  menampilkan pendapatan, potongan karyawan, dan iuran perusahaan terpisah.
+  Tetap simulasi, bukan payroll resmi.

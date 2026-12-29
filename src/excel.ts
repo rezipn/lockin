@@ -886,6 +886,9 @@ export type BarisGaji={
   employeeId:string;name:string;position:string;organization:string;level:string;
   basicSalary:number;allowances:number[];totalAllowance:number;
   deductions:number[];totalDeduction:number;takeHomePay:number;
+  // Iuran BPJS Kesehatan perusahaan (4% gaji pokok): informasi slip saja,
+  // tidak masuk deductions/totalDeduction/takeHomePay.
+  bpjsKesPerusahaan?:number;
   bankAccount:string;bankHolder:string;
 };
 export type HasilBacaGaji={
