@@ -65,7 +65,7 @@ type Emp = { id:number; nik:string; name:string; dept:string; level:string; stat
   approvalLine?:string; manager?:string; grade?:string; kelas?:string; photo?:string;
   nikKtp?:string; npwp?:string; ptkp?:string; taxStatus?:string; taxConfig?:string;
   bankName?:string; bankAccount?:string; bankHolder?:string; bpjsTk?:string; bpjsKes?:string;
-  passport?:string; passportExp?:string };
+  passport?:string; passportExp?:string; sourceId?:string };
 type Shift = { id:number; name:string; start:string; end:string; grace:number };
 type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; acc?:number; status:string; selfie?:string; note:string };
 type Req = { id:number; empId:number; kind:string; date:string; reason:string; status:'Menunggu'|'Disetujui'|'Ditolak'|'Dibatalkan'; approverType?:string; approverPosition?:string|null; policy?:string; policyCode?:string; endDate?:string; days?:number; attachment?:boolean; detail?:any };
@@ -92,7 +92,7 @@ const mapEmp=(e:any):Emp=>({id:e.id,nik:e.nik,name:e.name,dept:e.department,leve
   barcode:e.barcode||'',branch:e.branch||'',approvalLine:e.approval_line||'',manager:e.manager||'',grade:e.grade||'',kelas:e.kelas||'',
   nikKtp:e.nik_ktp||'',npwp:e.npwp||'',ptkp:e.ptkp||'',taxStatus:e.tax_status||'',taxConfig:e.tax_config||'',
   bankName:e.bank_name||'',bankAccount:e.bank_account||'',bankHolder:e.bank_holder||'',bpjsTk:e.bpjs_tk||'',bpjsKes:e.bpjs_kes||'',
-  passport:e.passport||'',passportExp:String(e.passport_exp||'').slice(0,10)});
+  passport:e.passport||'',passportExp:String(e.passport_exp||'').slice(0,10),sourceId:e.source_employee_id||''});
 const mapShift=(x:any):Shift=>({id:x.id,name:x.name,start:String(x.start_time).slice(0,5),end:String(x.end_time).slice(0,5),grace:x.grace_minutes});
 const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Date(a.clock_time).toTimeString().slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,acc:a.accuracy_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||''});
 const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null});
@@ -110,6 +110,52 @@ const VERSI_DATA_LOCKIN='kosong-1';
 try{if(localStorage.getItem('lockin-versi-data')!==VERSI_DATA_LOCKIN){
   Object.keys(localStorage).filter(k=>k.startsWith('lockin-')).forEach(k=>localStorage.removeItem(k));
   localStorage.setItem('lockin-versi-data',VERSI_DATA_LOCKIN);}}catch{}
+// ID karyawan Lockin selalu JWN + nomor urut mulai 0: JWN0000, JWN0001, …
+// Nomor dibuat sistem (bukan diketik) dan tidak dipakai ulang setelah karyawan
+// dihapus. ID lama/ID sumber impor disimpan di sourceId agar impor ulang file
+// yang sama memperbarui orang yang sama, bukan membuat duplikat.
+const formatIdKaryawan=(n:number)=>'JWN'+String(Math.max(0,Math.floor(n))).padStart(4,'0');
+const nomorIdKaryawan=(v:any)=>{const m=String(v||'').trim().toUpperCase().match(/^JWN(\d+)$/);return m?Number(m[1]):null};
+const nomorIdBerikutnya=(daftar:any[]=[],mulai=0)=>Math.max(0,Math.floor(mulai)||0,
+  ...daftar.map((e:any)=>{const n=nomorIdKaryawan(e?.nik);return n==null?0:n+1}));
+const bacaNomorIdBerikutnya=()=>{try{return Math.max(0,Math.floor(Number(localStorage.getItem('lockin-employeeCodeNext')||0))||0)}catch{return 0}};
+const simpanNomorIdBerikutnya=(n:number)=>{try{localStorage.setItem('lockin-employeeCodeNext',String(Math.max(0,Math.floor(n))))}catch{}};
+function migrasiIdKaryawanLokal(){
+  try{
+    const emps=load<any[]>('emps',[]); if(!Array.isArray(emps))return;
+    const akun=load<any[]>('accounts',[]);
+    const peringkat=new Map<any,number>();
+    (Array.isArray(akun)?akun:[]).forEach((a:any)=>{const r=a?.role==='super_admin'?0:a?.role==='admin'?1:a?.role==='karyawan'?2:3;
+      if(a?.employee_id!=null&&(!peringkat.has(a.employee_id)||r<peringkat.get(a.employee_id)!))peringkat.set(a.employee_id,r)});
+    const urutan=emps.map((e:any,i:number)=>({e,i})).sort((a,b)=>
+      ((peringkat.get(a.e?.id)??3)-(peringkat.get(b.e?.id)??3))||a.i-b.i);
+    let berikut=nomorIdBerikutnya(emps,bacaNomorIdBerikutnya());
+    const terpakai=new Set<string>(); const pertahankan=new Set<any>();
+    for(const {e} of urutan){const n=nomorIdKaryawan(e?.nik);const kode=n==null?'':formatIdKaryawan(n);
+      if(kode&&e.nik===kode&&!terpakai.has(kode)){terpakai.add(kode);pertahankan.add(e)}}
+    const petaLama=new Map<string,string>(); const lamaAmbigu=new Set<string>(); let berubah=false;
+    for(const {e} of urutan){
+      if(pertahankan.has(e))continue;
+      const lama=String(e?.nik||'').trim(); const baru=formatIdKaryawan(berikut++);
+      if(lama&&!e.sourceId)e.sourceId=lama;
+      e.nik=baru; berubah=true;
+      if(lama){const k=lama.toUpperCase(); if(petaLama.has(k)&&petaLama.get(k)!==baru)lamaAmbigu.add(k); else petaLama.set(k,baru)}
+    }
+    berikut=Math.max(berikut,nomorIdBerikutnya(emps,0));
+    if(berubah){
+      localStorage.setItem('lockin-emps',JSON.stringify(emps));
+      if(Array.isArray(akun)){akun.forEach((a:any)=>{const e=emps.find((x:any)=>x.id===a?.employee_id);if(e)a.employee_code=e.nik});
+        localStorage.setItem('lockin-accounts',JSON.stringify(akun))}
+      // Snapshot laporan lama mengikuti ID baru bila pemetaannya tidak ambigu.
+      ['attendanceSnapshot','overtimeSnapshot'].forEach(k=>{const snap=load<any>(k,null);
+        if(snap?.rows&&Array.isArray(snap.rows)){snap.rows.forEach((r:any)=>{const kunci=String(r?.employeeId||'').toUpperCase();
+          if(petaLama.has(kunci)&&!lamaAmbigu.has(kunci))r.employeeId=petaLama.get(kunci)});
+          localStorage.setItem('lockin-'+k,JSON.stringify(snap))}});
+    }
+    simpanNomorIdBerikutnya(berikut);
+  }catch{}
+}
+migrasiIdKaryawanLokal();
 function distM(a:number,b:number,c:number,d:number){const R=6371000,t=(x:number)=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
 const hashDemo=async(v:string)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
 const tokenAktivasiAwal=()=>{const m=location.hash.match(/^#\/(aktivasi|reset)\?token=([^&]+)/);return m?{purpose:m[1],token:decodeURIComponent(m[2])}:null};
@@ -704,7 +750,7 @@ export default function App(){
  const [snapshotGaji,setSnapshotGaji]=useState<any>(null);
  const [loginPw,setLoginPw]=useState('');
  const [setupServer,setSetupServer]=useState<boolean|null>(null);
- const [setupForm,setSetupForm]=useState({name:'',email:'',nik:'EMP-0001',phone:'',dept:'HR & GA',password:'',confirmation:'',setupToken:''});
+ const [setupForm,setSetupForm]=useState({name:'',email:'',nik:'JWN0000',phone:'',dept:'HR & GA',password:'',confirmation:'',setupToken:''});
  const [setupBusy,setSetupBusy]=useState(false); const [peranWizard,setPeranWizard]=useState('karyawan');
  const server=mode==='server';
  const modeLabel=server?(dbMode==='postgresql-ok'?'Terhubung VPS':'Server lokal (memori)'):'Mode lokal';
@@ -847,7 +893,7 @@ export default function App(){
        const akun=akunLogin.find((a:any)=>a.status==='Aktif'&&(loginMode==='email'
          ?a.email===identifier.toLowerCase()
          :loginMode==='employee'
-           ?String(emps.find(e=>e.id===a.employee_id)?.nik||'').toUpperCase()===identifier.toUpperCase()
+           ?[emps.find(e=>e.id===a.employee_id)?.nik,emps.find(e=>e.id===a.employee_id)?.sourceId].some(v=>String(v||'').toUpperCase()===identifier.toUpperCase())
            :norm(emps.find(e=>e.id===a.employee_id)?.phone||'')===norm(identifier)));
        if(!akun||akun.passwordHash!==await hashDemo(loginPw))throw new Error('Identitas atau kata sandi salah. Akun yang baru diundang harus diaktifkan dulu lewat tautan aktivasi.');
        setUser({name:akun.name,role:ROLE_LABEL[akun.role],roleKey:akun.role,email:akun.email,employeeId:akun.employee_id});
@@ -936,17 +982,16 @@ export default function App(){
    }catch(err){gagal(err)}finally{setAktivasiBusy(false)}
  };
  const buatSuperAdmin=async()=>{
-   const nama=setupForm.name.trim(),email=setupForm.email.trim().toLowerCase(),nik=setupForm.nik.trim().toUpperCase();
+   const nama=setupForm.name.trim(),email=setupForm.email.trim().toLowerCase(),nik=formatIdKaryawan(0);
    if(!nama){setApiError('Nama Super Admin wajib diisi.');tandaiSalah('[data-setup-field="name"]','Nama Super Admin wajib diisi.');return}
    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){setApiError('Format email belum sesuai.');tandaiSalah('[data-setup-field="email"]','Format email belum sesuai.');return}
-   if(!nik){setApiError('ID karyawan wajib diisi.');tandaiSalah('[data-setup-field="nik"]','ID karyawan wajib diisi.');return}
    if(setupForm.password.length<8){setApiError('Kata sandi minimal 8 karakter.');tandaiSalah('[data-setup-field="password"]','Kata sandi minimal 8 karakter.');return}
    if(setupForm.password!==setupForm.confirmation){setApiError('Konfirmasi kata sandi tidak sama.');tandaiSalah('[data-setup-field="confirmation"]','Konfirmasi kata sandi tidak sama.');return}
    if(server&&!captchaOk){setApiError('Centang “Saya bukan robot” dulu.');tandaiSalah('.captchaCheck input, .captchaWidget','Centang “Saya bukan robot” dulu.');return}
    setSetupBusy(true);setApiError('');
    try{
      if(server){
-       const j=await api('/api/auth/setup','',{method:'POST',body:JSON.stringify({name:nama,email,nik,phone:setupForm.phone.trim(),dept:setupForm.dept,password:setupForm.password,password_confirmation:setupForm.confirmation,setup_token:setupForm.setupToken.trim(),captchaToken,captchaSimulation:!captchaCfg?.captcha?.siteKey&&captchaOk})});
+       const j=await api('/api/auth/setup','',{method:'POST',body:JSON.stringify({name:nama,email,phone:setupForm.phone.trim(),dept:setupForm.dept,password:setupForm.password,password_confirmation:setupForm.confirmation,setup_token:setupForm.setupToken.trim(),captchaToken,captchaSimulation:!captchaCfg?.captcha?.siteKey&&captchaOk})});
        setToken(j.token);setSetupServer(false);
        setUser({name:j.user.name,role:ROLE_LABEL[j.user.role]||j.user.role,roleKey:j.user.role,email:j.user.email,employeeId:j.user.employee_id,photo:j.user.photo||''});
        await muatServer(j.token);
@@ -954,7 +999,7 @@ export default function App(){
        if(akunLogin.length)throw new Error('Akun sudah ada. Setup Super Admin hanya untuk Lockin yang masih kosong.');
        const emp:Emp={id:Date.now(),nik,name:nama,dept:setupForm.dept,level:'Manajer',status:'Tetap',gender:'',shift:'Kantor',join:today(),leaveBalance:12,email,phone:setupForm.phone.trim()};
        const akun={id:Date.now()+1,name:nama,email,role:'super_admin',employee_id:emp.id,employee_name:nama,employee_code:nik,status:'Aktif',passwordHash:await hashDemo(setupForm.password),activated_at:new Date().toISOString()};
-       setEmps([emp]);setAkunLogin([akun]);
+       simpanNomorIdBerikutnya(1);setEmps([emp]);setAkunLogin([akun]);
        setUser({name:nama,role:ROLE_LABEL.super_admin,roleKey:'super_admin',email,employeeId:emp.id});
      }
      setSetupForm({...setupForm,password:'',confirmation:'',setupToken:''});
@@ -1017,7 +1062,7 @@ export default function App(){
        <label className="loginField"><span>Nama Super Admin</span><input data-setup-field="name" autoComplete="name" value={setupForm.name} onChange={e=>setSetupForm({...setupForm,name:e.target.value})} placeholder="Nama lengkap"/></label>
        <label className="loginField"><span>Email login</span><input data-setup-field="email" type="email" autoComplete="username" value={setupForm.email} onChange={e=>setSetupForm({...setupForm,email:e.target.value})} placeholder="nama@perusahaan.id"/></label>
        <div className="grid2 mini">
-         <label className="loginField"><span>ID karyawan</span><input data-setup-field="nik" value={setupForm.nik} onChange={e=>setSetupForm({...setupForm,nik:e.target.value})}/></label>
+         <label className="loginField"><span>ID karyawan (otomatis)</span><input data-setup-field="nik" value={setupForm.nik} readOnly aria-readonly="true"/><small className="muted">Super Admin pertama mendapat JWN0000; berikutnya JWN0001, JWN0002, dan seterusnya.</small></label>
          <label className="loginField"><span>Nomor telepon</span><input type="tel" inputMode="tel" autoComplete="tel" value={setupForm.phone} onChange={e=>setSetupForm({...setupForm,phone:e.target.value})} placeholder="08xx-xxxx-xxxx"/></label>
        </div>
        <label className="loginField"><span>Departemen</span><PilihCustom value={setupForm.dept} onChange={e=>setSetupForm({...setupForm,dept:e.target.value})}>{DEPTS.map(x=><option key={x}>{x}</option>)}</PilihCustom></label>
@@ -1147,8 +1192,14 @@ export default function App(){
      await muatServer(token);
      setModal(null);if(!diam)say('Data karyawan tersimpan.');return tersimpan;
    }catch(err){gagal(err);return false} }
-   else setEmps(editId?emps.map(x=>x.id===editId?{...emp,id:editId}:x):[emp,...emps]);
-   setModal(null);if(!diam)say('Data karyawan tersimpan.');return editId?{...emp,id:editId}:emp};
+   else{
+     if(editId){const lama=emps.find(x=>x.id===editId);const tersimpan={...emp,id:editId,nik:lama?.nik||emp.nik,sourceId:lama?.sourceId||emp.sourceId};
+       setEmps(emps.map(x=>x.id===editId?tersimpan:x));setModal(null);if(!diam)say('Data karyawan tersimpan.');return tersimpan}
+     const nomor=nomorIdBerikutnya(emps,bacaNomorIdBerikutnya());
+     const tersimpan={...emp,nik:formatIdKaryawan(nomor)};
+     simpanNomorIdBerikutnya(nomor+1);setEmps([tersimpan,...emps]);
+     setModal(null);if(!diam)say('Data karyawan tersimpan dengan ID '+tersimpan.nik+'.');return tersimpan;
+   }};
  const hapusKaryawan=async(emp:Emp)=>{
    if(server){ try{await api(`/api/employees/${emp.id}`,token,{method:'DELETE'});await muatServer(token)}catch(err){return gagal(err)} }
    else setEmps(emps.filter(x=>x.id!==emp.id));
@@ -1243,7 +1294,7 @@ export default function App(){
    barcode:emp.barcode||'',branch:emp.branch||'',approval_line:emp.approvalLine||'',manager:emp.manager||'',grade:emp.grade||'',kelas:emp.kelas||'',
    nik_ktp:emp.nikKtp||'',npwp:emp.npwp||'',ptkp:emp.ptkp||'',tax_status:emp.taxStatus||'',tax_config:emp.taxConfig||'',
    bank_name:emp.bankName||'',bank_account:emp.bankAccount||'',bank_holder:emp.bankHolder||'',bpjs_tk:emp.bpjsTk||'',bpjs_kes:emp.bpjsKes||'',
-   passport:emp.passport||'',passport_exp:emp.passportExp||null});
+   passport:emp.passport||'',passport_exp:emp.passportExp||null,source_employee_id:emp.sourceId||''});
  // Ekspor karyawan: pilih filter (aktif / aktif+resign / resign) -> Oke ->
  // file .xlsx 54 kolom dibuat, hasilnya muncul di Inbox (Pembuat Laporan)
  // untuk diunduh, sama seperti alur ekspor HRIS.
@@ -1275,7 +1326,11 @@ export default function App(){
  // diperbarui (shift & saldo cuti lama dipertahankan); mode 'tambah': yang
  // sudah ada dilewati. Admin: kolom sensitif tidak disimpan.
  const imporKaryawan=async(rows:Record<string,string>[],modeImpor:string)=>{
-   const masuk=rows.map(r=>barisKeEmp(r,isSuper)).filter((e:any)=>e.nik&&e.name&&e.dept);
+   // Employee ID di file adalah ID sumber. Baris baru diberi ID JWN urut;
+   // ID JWN yang masih bebas dipertahankan (ekspor Lockin), ID sumber lama
+   // disimpan agar impor ulang memperbarui orang yang sama. ID kosong boleh:
+   // tetap diberi JWN baru, tetapi impor ulang file tanpa ID bisa duplikat.
+   const masuk=rows.map(r=>barisKeEmp(r,isSuper)).filter((e:any)=>e.name&&e.dept);
    const dilewati=rows.length-masuk.length;
    if(server){
      try{
@@ -1285,20 +1340,30 @@ export default function App(){
        return true;
      }catch(err){gagal(err);return false}
    }
-   const byNik=new Map(emps.map(e=>[e.nik,e]));let nextId=Math.max(0,...emps.map(e=>e.id))+1;
+   let nextId=Math.max(0,...emps.map(e=>e.id))+1;
+   let nomorBerikut=nomorIdBerikutnya(emps,bacaNomorIdBerikutnya());
    let baru=0,diperbarui=0,lewat=dilewati;const hasil=[...emps];
+   const kunci=(v:any)=>String(v||'').trim().toUpperCase();
    for(const e of masuk){
-     const lama=byNik.get(e.nik);
+     const idSumber=String(e.nik||'').trim();
+     const lama=idSumber?hasil.find(x=>kunci(x.nik)===kunci(idSumber))
+       ||hasil.find(x=>x.sourceId&&kunci(x.sourceId)===kunci(idSumber)):undefined;
      if(lama){
        if(modeImpor!=='perbarui'){lewat++;continue;}
        const i=hasil.findIndex(x=>x.id===lama.id);
-       hasil[i]={...lama,...e,id:lama.id,shift:lama.shift,leaveBalance:lama.leaveBalance};
+       hasil[i]={...lama,...e,id:lama.id,nik:lama.nik,sourceId:lama.sourceId||(kunci(idSumber)!==kunci(lama.nik)?idSumber:''),
+         shift:lama.shift,leaveBalance:lama.leaveBalance};
        diperbarui++;
      }else{
-       const emp:Emp={...e,id:nextId++,shift:'Pagi',leaveBalance:12};
-       hasil.push(emp);byNik.set(e.nik,emp);baru++;
+       const nomorSumber=nomorIdKaryawan(idSumber);
+       const nik=nomorSumber!=null&&!hasil.some(x=>kunci(x.nik)===kunci(idSumber))
+         ?formatIdKaryawan(nomorSumber):formatIdKaryawan(nomorBerikut);
+       nomorBerikut=Math.max(nomorBerikut,(nomorIdKaryawan(nik)??-1)+1);
+       const emp:Emp={...e,id:nextId++,nik,sourceId:kunci(idSumber)!==kunci(nik)?idSumber:'',shift:'Pagi',leaveBalance:12};
+       hasil.push(emp);baru++;
      }
    }
+   simpanNomorIdBerikutnya(nomorBerikut);
    setEmps(hasil);
    say(`Impor selesai: ${baru} baru, ${diperbarui} diperbarui, ${lewat} dilewati.${isAdmin?' Kolom NPWP/bank/BPJS/pajak tidak disimpan (akses Admin).':''}`);
    return true;
@@ -1379,7 +1444,7 @@ export default function App(){
     say(`Ekspor laporan absensi ${terpilih.length} karyawan selesai — hasilnya ada di Inbox (lonceng) untuk diunduh.`);
   };
   const unduhTemplateAbsensi=async()=>{
-    const contoh:BarisAbsensi[]=[{no:1,employeeId:'EMP-1001',name:'Karyawan Contoh',department:'Produksi',branch:settings.company,position:'Operator',level:'Operator',joinDate:`${recapPeriod}-01`,resignDate:'',status:'Probation',codes:Array.from({length:31},(_,i)=>i<5?'H':''),totals:[]}];
+    const contoh:BarisAbsensi[]=[{no:1,employeeId:'JWN0001',name:'Karyawan Contoh',department:'Produksi',branch:settings.company,position:'Operator',level:'Operator',joinDate:`${recapPeriod}-01`,resignDate:'',status:'Probation',codes:Array.from({length:31},(_,i)=>i<5?'H':''),totals:[]}];
     const blob=await buatXlsxAbsensi(contoh,recapPeriod,settings.company,cutoffAbsensi,LIBUR_ABSENSI);
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='template-laporan-absensi-lockin.xlsx';a.click();
     say('Template laporan absensi 60 kolom terunduh (data contoh).');
@@ -1522,7 +1587,7 @@ export default function App(){
     say(`Ekspor laporan lembur ${terpilih.length} karyawan selesai — hasilnya ada di Inbox (lonceng) untuk diunduh.`);
   };
   const unduhTemplateLembur=async()=>{
-    const contoh:BarisLembur[]=[{employeeId:'EMP-1001',name:'Karyawan Contoh',branch:settings.company,position:'Operator',
+    const contoh:BarisLembur[]=[{employeeId:'JWN0001',name:'Karyawan Contoh',branch:settings.company,position:'Operator',
       organization:'Produksi',level:'Operator',status:'Probation',grade:'',
       minutes:Array.from({length:31},(_,i)=>i<5?120:0),totalMinutes:600,totalPayment:isAdmin?0:250000}];
     const blob=await buatXlsxLembur(contoh,lemburPeriod,settings.company,{sembunyikanPembayaran:isAdmin});
@@ -1645,7 +1710,7 @@ export default function App(){
     say(`Ekspor rincian gaji ${terpilih.length} karyawan selesai — hasilnya ada di Inbox (lonceng) untuk diunduh.`);
   };
   const unduhTemplateGaji=async()=>{
-    const contoh:BarisGaji[]=[{employeeId:'EMP-1001',name:'Karyawan Contoh',position:'Operator',
+    const contoh:BarisGaji[]=[{employeeId:'JWN0001',name:'Karyawan Contoh',position:'Operator',
       organization:'Produksi',level:'Operator',basicSalary:4200000,
       allowances:[0,0,250000,0],totalAllowance:250000,
       deductions:[0,0,42000,42000,84000,42000],totalDeduction:210000,takeHomePay:4240000,
@@ -2310,7 +2375,7 @@ export default function App(){
         <th>Nama karyawan</th><th>ID Pengajuan</th><th>Tanggal pengajuan</th><th>Kebijakan</th><th>Tanggal cuti</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
       {rows.map(r=>{const e=emps.find(x=>x.id===r.empId);return <tr key={r.id}>
         <td><input type="checkbox" aria-label={'Pilih pengajuan '+empName(r.empId)} checked={cutiSel.includes(r.id)} onChange={ev=>setCutiSel(ev.target.checked?[...cutiSel,r.id]:cutiSel.filter(x=>x!==r.id))}/></td>
-        <td><span className="empCell"><span className="avatar sm grey">{initials(empName(r.empId))}</span><span><b>{empName(r.empId)}</b><small>{e?.nik||'EMP-0000'} | {(e?.dept||'-').toUpperCase()}</small></span></span></td>
+        <td><span className="empCell"><span className="avatar sm grey">{initials(empName(r.empId))}</span><span><b>{empName(r.empId)}</b><small>{e?.nik||'JWN0000'} | {(e?.dept||'-').toUpperCase()}</small></span></span></td>
         <td>{r.date.replaceAll('-','')}{String(r.id).padStart(4,'0')}</td><td>{fmt(r.date)}</td>
         <td>{pol(r)}<small className="cellSub">{kode(r)}</small></td>
         <td>{fmt(r.endDate||r.date)}<small className="cellSub">{r.days||1} hari</small>{r.attachment&&<button className="link attachLink" onClick={()=>setModal({type:'cutiDetail',req:r})}>Lihat lampiran</button>}</td>
@@ -2333,7 +2398,7 @@ export default function App(){
         <button className="iconBtn" aria-label="Ekspor transaksi cuti" onClick={()=>exportExcel('transaksi-cuti.xlsx',[['Nama','Kebijakan','Jenis','Jumlah (hari)','Tanggal mulai','Tanggal akhir','Catatan'],...txRows.map(t=>[empName(t.empId),t.policy,t.type,String(t.amount),t.start,t.end,t.note])])}><Icon n="external" size={19}/></button></div>
       <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Nama karyawan</th><th>Kebijakan</th><th>Jenis transaksi</th><th>Jumlah</th><th>Tanggal mulai</th><th>Tanggal akhir</th><th>Saldo sekarang</th><th>Aksi</th></tr></thead><tbody>
       {txRows.map(t=>{const e=emps.find(x=>x.id===t.empId);return <tr key={t.id}>
-        <td><span className="empCell"><span className="avatar sm grey">{initials(empName(t.empId))}</span><span><b>{empName(t.empId)}</b><small>{e?.nik||'EMP-0000'} | {(e?.dept||'-').toUpperCase()}</small></span></span></td>
+        <td><span className="empCell"><span className="avatar sm grey">{initials(empName(t.empId))}</span><span><b>{empName(t.empId)}</b><small>{e?.nik||'JWN0000'} | {(e?.dept||'-').toUpperCase()}</small></span></span></td>
         <td>{t.policy}</td><td><span className={'tag '+(t.type==='Penetapan'?'ok':t.type==='Penyesuaian'?'warnTag':'greyTag')}>{t.type}</span></td>
         <td><b className={t.amount<0?'danger':''}>{t.amount>0?'+':''}{t.amount} hari</b></td>
         <td>{fmt(t.start)}</td><td>{fmt(t.end)}</td><td>{e?.leaveBalance??'-'} hari</td>
@@ -2948,10 +3013,10 @@ export default function App(){
       <label>Tanggal<TanggalCustom name="date" defaultValue={today()} required/></label>
       <label>Alasan<textarea name="reason" required placeholder="Tulis alasan…"/></label>
       <button className="primary big">Kirim pengajuan</button></form>}
-    {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={...(modal.emp||{}),id:modal.emp?.id||Date.now(),nik:String(f.get('nik')),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today(),leaveBalance:Number(f.get('leaveBalance')||12)};simpanKaryawan(emp,modal.emp?.id)}}>
+    {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={...(modal.emp||{}),id:modal.emp?.id||Date.now(),nik:modal.emp?.nik||formatIdKaryawan(nomorIdBerikutnya(emps,bacaNomorIdBerikutnya())),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today(),leaveBalance:Number(f.get('leaveBalance')||12)};simpanKaryawan(emp,modal.emp?.id)}}>
       <h2>{modal.emp?'Edit':'Tambah'} karyawan</h2>
       <label>Nama<input name="name" defaultValue={modal.emp?.name||''} required/></label>
-      <label>NIK<input name="nik" defaultValue={modal.emp?.nik||'EMP-'+(1000+emps.length+1)} required/></label>
+      <label>ID karyawan (otomatis)<input name="nik" value={modal.emp?.nik||formatIdKaryawan(nomorIdBerikutnya(emps,bacaNomorIdBerikutnya()))} readOnly aria-readonly="true"/><small className="muted">Format JWN + nomor urut mulai JWN0000. ID tidak bisa diubah manual.</small></label>
       <label>Departemen<PilihCustom name="dept" defaultValue={modal.emp?.dept}>{DEPTS.map(d=><option key={d}>{d}</option>)}</PilihCustom></label>
       <label>Jabatan (job position)<PilihCustom name="level" defaultValue={modal.emp?.level}><option>Operator</option><option>Staf</option><option>Pemimpin</option><option>Manajer</option></PilihCustom></label>
       <label>Status<PilihCustom name="status" defaultValue={modal.emp?.status}><option>Tetap</option><option>Percobaan</option><option>Kontrak</option><option>Pelatihan</option><option>Resign</option></PilihCustom></label>
@@ -3109,10 +3174,10 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,
    catch(e:any){setHasilBaca(null);say(e?.message||'File tidak bisa dibaca.');}
    setSibuk(false);};
  const unduhTemplate=async()=>{
-   const contoh=EMPLOYEE_HEADERS.map(h=>({'Employee ID':'EMP-1001','Full Name':'Contoh Karyawan','Organization':'Produksi','Job Position':'Operator Sewing','Job Level':'Operator','Join Date':'2026-01-05','Status Employee':'Probation','Email':'contoh@contoh.id','Gender':'Female','Marital Status':'Single','Religion':'Islam','Branch Name':'PT Jumpwin Sports Indonesia'} as any)[h]||'');
+   const contoh=EMPLOYEE_HEADERS.map(h=>({'Employee ID':'','Full Name':'Contoh Karyawan','Organization':'Produksi','Job Position':'Operator Sewing','Job Level':'Operator','Join Date':'2026-01-05','Status Employee':'Probation','Email':'contoh@contoh.id','Gender':'Female','Marital Status':'Single','Religion':'Islam','Branch Name':'PT Jumpwin Sports Indonesia'} as any)[h]||'');
    const blob=await buatXlsx(EMPLOYEE_HEADERS,[contoh]);
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='template-impor-karyawan-lockin.xlsx';a.click();
-   say('Template impor .xlsx terunduh (54 kolom, 1 baris contoh).');};
+   say('Template impor .xlsx terunduh (54 kolom, 1 baris contoh). Employee ID boleh dikosongkan; Lockin memberi ID JWN urut otomatis.');};
  return <div className="wizardWrap"><section className="card reveal wizardMain">
   <div className="headRow"><div><h1 className="pageTitle">Karyawan</h1>
    <p className="muted">{rows.length} karyawan ditampilkan · {jumlah.aktif} aktif · {jumlah.resign} resign{server?' · dari server':' · mode lokal'}</p></div>
@@ -3164,13 +3229,13 @@ function Employees({emps,onDelete,server,query,setQuery,say,setModal,go,isSuper,
         {analisis.duplikatId>0&&<li className="warnText">Duplikat Employee ID: {analisis.duplikatId} nilai — baris terakhir yang dipakai saat perbarui.</li>}
         {analisis.duplikatEmail>0&&<li className="warnText">Duplikat email: {analisis.duplikatEmail} nilai — akun login ESS perlu email unik, cek sebelum undang.</li>}
         {analisis.duplikatNikKtp>0&&<li className="warnText">Duplikat NIK KTP: {analisis.duplikatNikKtp} nilai — kemungkinan salah input, perlu dibersihkan di sumber.</li>}
-        {analisis.intiKurang>0&&<li className="warnText">{analisis.intiKurang} baris data inti kurang (ID/nama/organisasi/posisi/tanggal masuk/email) — baris tanpa ID/nama/organisasi dilewati.</li>}
+        {analisis.intiKurang>0&&<li className="warnText">{analisis.intiKurang} baris data inti kurang (ID/nama/organisasi/posisi/tanggal masuk/email) — baris tanpa nama/organisasi dilewati; baris tanpa Employee ID diberi ID JWN baru.</li>}
         {analisis.tanggalRusak>0&&<li className="warnText">{analisis.tanggalRusak} tanggal tidak terbaca — dikosongkan saat impor.</li>}
         {analisis.kolomTakDikenal.length>0&&<li>Kolom tidak dikenal (diabaikan): {analisis.kolomTakDikenal.join(', ')}</li>}
         {analisis.kolomKosong.length>0&&<li>Kolom kosong semua: {analisis.kolomKosong.join(', ')}</li>}
       </ul>
       <div className="row wrap">
-        <label className="check"><input type="radio" name="modeImpor" checked={modeImpor==='perbarui'} onChange={()=>setModeImpor('perbarui')}/> Tambah + perbarui berdasarkan Employee ID</label>
+        <label className="check"><input type="radio" name="modeImpor" checked={modeImpor==='perbarui'} onChange={()=>setModeImpor('perbarui')}/> Tambah + perbarui berdasarkan Employee ID / ID sumber</label>
         <label className="check"><input type="radio" name="modeImpor" checked={modeImpor==='tambah'} onChange={()=>setModeImpor('tambah')}/> Tambah yang baru saja</label>
         <button className="primary" disabled={sibuk} onClick={async()=>{setSibuk(true);
           const ok=await imporKaryawan(hasilBaca.rows,modeImpor);setSibuk(false);
@@ -3375,7 +3440,7 @@ function Kepegawaian({orang,rute,say,bisaUbah}:any){
    <div className="detailSide"><h3>Data kepegawaian</h3><p className="muted">Informasi data terkait perusahaan.</p></div>
    <div className="detailList">
     {field('Nama perusahaan','perusahaan')}
-    <BarisDetail label="ID karyawan (NIK perusahaan)" value={orang?.nik||'-'}/>
+    <BarisDetail label="ID karyawan" value={orang?.nik||'-'}/>
     {field('Barcode','barcode')}
     {field('Nama organisasi / departemen','organisasi')}
     {field('Posisi jabatan (job position)','posisi')}
@@ -3569,7 +3634,7 @@ function ProrataKaryawan({emps,go,say,exportCsv,exportExcel}:any){
   <div className="stat"><span>Prorata {emp?.name||''}</span><b>Rp{hasil.toLocaleString('id-ID')}</b></div>
   <div className="stat"><span>Total baris</span><b>{rows.length} · Rp{rows.reduce((a,r)=>a+r.prorata,0).toLocaleString('id-ID')}</b></div></div>
   <div className="row wrap prorataActions"><button className="primary" onClick={tambah}>Tambah ke daftar prorata</button>
-  <button onClick={()=>exportCsv('template-prorata.csv',[['Nama','NIK','Gaji','HariKerja','HariMasuk'],['Contoh Karyawan','EMP-1001','4500000','26','13']])}>Unduh template CSV</button></div>
+  <button onClick={()=>exportCsv('template-prorata.csv',[['Nama','NIK','Gaji','HariKerja','HariMasuk'],['Contoh Karyawan','JWN0001','4500000','26','13']])}>Unduh template CSV</button></div>
   {rows.length===0?<div className="prorataEmpty"><b>Belum ada baris prorata</b><span>Tambah manual dari form di atas, atau impor CSV dengan template yang tersedia.</span></div>
   :<div className="tableWrap prorataTableWrap"><table className="prorataTable"><thead><tr><th>Nama</th><th>NIK</th><th>Gaji</th><th>Hari</th><th>Prorata</th><th>Aksi</th></tr></thead><tbody>
    {rows.map(r=><tr key={r.id}><td>{r.nama}</td><td>{r.nik}</td><td>Rp{r.gaji.toLocaleString('id-ID')}</td><td>{r.hariMasuk}/{r.hariKerja}</td><td><b>Rp{r.prorata.toLocaleString('id-ID')}</b></td>
@@ -3603,7 +3668,7 @@ function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:a
  const [step,setStep]=useState(1); const [err,setErr]=useState('');
  const [d,setD]=useState<any>({first:'',last:'',email:'',phone:'',phone2:'',birthPlace:'',birthDate:'',gender:'Laki-laki',marital:'',blood:'',religion:'',
   ktp:'',passport:'',passportExpiry:'',postal:'',citizenAddress:'',sameAddress:false,residential:'',
-  nik:'EMP-'+String(emps.length+1).padStart(4,'0'),dept:initialRole==='admin'?'HR & GA':DEPTS[0],level:initialRole==='admin'?'Staf':'Operator',status:'Tetap',join:today(),shift:initialRole==='admin'?'Kantor':(shifts[0]?.name||'Pagi'),leaveBalance:12,location:'',
+  nik:formatIdKaryawan(nomorIdBerikutnya(emps,bacaNomorIdBerikutnya())),dept:initialRole==='admin'?'HR & GA':DEPTS[0],level:initialRole==='admin'?'Staf':'Operator',status:'Tetap',join:today(),shift:initialRole==='admin'?'Kantor':(shifts[0]?.name||'Pagi'),leaveBalance:12,location:'',
   gaji:'',tunjangan:'',bank:'',rekening:'',ptkp:'TK/0',npwp:'',role:initialRole||'karyawan',undang:true,inviteEmail:'',inviteEmailDiubah:false});
  const set=(k:string,v:any)=>setD({...d,[k]:v});
  const langkah=['Data pribadi','Data kepegawaian','Penggajian','Undang karyawan'];
@@ -3616,7 +3681,6 @@ function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:a
    return null};
  const lanjut=()=>{
    const salah=step===1?validStep1()
-     :step===2&&!d.nik.trim()?{field:'nik',msg:'NIK perusahaan wajib diisi.'}
      :step===2&&!d.join?{field:'join',msg:'Tanggal bergabung wajib diisi.'}
      :step===2&&(d.leaveBalance===''||Number(d.leaveBalance)<0||Number(d.leaveBalance)>365)?{field:'leaveBalance',msg:'Saldo cuti harus 0–365 hari.'}
      :null;
@@ -3675,7 +3739,7 @@ function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:a
     {step===2&&<div className="wizardForm">
       <h2>Data kepegawaian</h2><p className="muted">Departemen, jabatan (job position), status, shift, dan saldo cuti.</p>
       <div className="form2">
-        <label>NIK perusahaan<input data-wizard-field="nik" required value={d.nik} onChange={e=>set('nik',e.target.value)}/></label>
+        <label>ID karyawan (otomatis)<input data-wizard-field="nik" value={d.nik} readOnly aria-readonly="true"/><small className="muted">JWN + nomor urut mulai JWN0000, dibuat sistem saat disimpan dan tidak dipakai ulang.</small></label>
         <label>Tanggal bergabung<TanggalCustom data-wizard-field="join" required value={d.join} onChange={e=>set('join',e.target.value)}/></label>
         <label>Departemen<PilihCustom value={d.dept} onChange={e=>set('dept',e.target.value)}>{DEPTS.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom></label>
         <label>Jabatan (job position)<PilihCustom value={d.level} onChange={e=>set('level',e.target.value)}>{JABATAN.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom>
@@ -3709,7 +3773,7 @@ function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:a
         <div className="stat"><span>Email login</span><b>{d.email||'-'}</b></div>
         <div className="stat"><span>Departemen · Jabatan</span><b>{d.dept} · {d.level}</b></div>
         <div className="stat"><span>Status · Shift</span><b>{d.status} · {d.shift}</b></div>
-        <div className="stat"><span>NIK perusahaan</span><b>{d.nik}</b></div>
+        <div className="stat"><span>ID karyawan (otomatis)</span><b>{d.nik}</b></div>
         <div className="stat"><span>Saldo cuti</span><b>{d.leaveBalance} hari</b></div>
       </div>
       <label>Akses yang diberikan<PilihCustom value={d.role} onChange={e=>set('role',e.target.value)}>

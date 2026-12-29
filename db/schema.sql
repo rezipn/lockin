@@ -133,3 +133,32 @@ CREATE INDEX IF NOT EXISTS idx_account_tokens_user
   ON account_tokens(user_id, purpose, created_at DESC);
 ALTER TABLE attendance ADD COLUMN IF NOT EXISTS accuracy_m INT;
 ALTER TABLE attendance ADD COLUMN IF NOT EXISTS gps_time TIMESTAMPTZ;
+
+-- ID karyawan JWN + nomor urut mulai 0 (JWN0000, JWN0001, …).
+-- ID lama/ID sumber impor dipertahankan di source_employee_id agar impor
+-- ulang file lama memperbarui orang yang sama dan login ID lama tetap bisa
+-- dicocokkan. Counter mencegah nomor karyawan terhapus dipakai ulang.
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS source_employee_id TEXT;
+CREATE INDEX IF NOT EXISTS idx_employees_source_employee_id
+  ON employees (upper(source_employee_id));
+WITH basis AS (
+  SELECT COALESCE(MAX(substring(nik FROM 4)::bigint), -1) + 1 AS mulai
+  FROM employees WHERE nik ~ '^JWN[0-9]+$'
+), target AS (
+  SELECT id, row_number() OVER (ORDER BY id) - 1 AS urut
+  FROM employees WHERE nik !~ '^JWN[0-9]+$'
+)
+UPDATE employees e
+SET source_employee_id = COALESCE(NULLIF(e.source_employee_id, ''), e.nik),
+    nik = 'JWN' || CASE WHEN length((basis.mulai + target.urut)::text) < 4
+      THEN lpad((basis.mulai + target.urut)::text, 4, '0')
+      ELSE (basis.mulai + target.urut)::text END
+FROM basis, target
+WHERE e.id = target.id;
+INSERT INTO settings(key, value)
+SELECT 'employee_code_next',
+       to_jsonb(COALESCE(MAX(substring(nik FROM 4)::bigint), -1) + 1)
+FROM employees WHERE nik ~ '^JWN[0-9]+$'
+ON CONFLICT(key) DO UPDATE
+SET value = to_jsonb(GREATEST((settings.value #>> '{}')::bigint,
+                              (EXCLUDED.value #>> '{}')::bigint));

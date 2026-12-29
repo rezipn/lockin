@@ -39,6 +39,9 @@ dan `JWT_SECRET` asli.
    (Tambah karyawan → akses Admin). Admin membuka tautan aktivasi (72 jam),
    membuat kata sandi sendiri, lalu masuk.
 3. Admin/Super Admin membuat user pertama dengan cara yang sama.
+   ID karyawan dibuat sistem otomatis berurutan mulai **JWN0000** untuk Super
+   Admin, lalu JWN0001, JWN0002, dan seterusnya. ID tidak diketik/diubah manual
+   dan nomor karyawan yang dihapus tidak dipakai ulang.
 Di mode lokal/GitHub Pages tautan aktivasi hanya bekerja di browser yang sama
 dan email tidak dikirim; email asli membutuhkan VPS + SMTP.
 
@@ -81,7 +84,8 @@ npm run build && npm start     # http://localhost:3000
   telepon**, **SAML SSO**, dan **Lupa kata sandi**. Footer privasi/ketentuan/
   tentang akun, pilihan Bahasa Indonesia/English, dan branding Lockin terhubung.
 - Login backend menerima `identifierType: email|employee|phone`. ID karyawan
-  dicocokkan ke `employees.nik`; telepon dinormalisasi (`+62` = `0`) ke
+  JWN dicocokkan ke `employees.nik` (ID lama/ID sumber impor juga dicocokkan);
+  telepon dinormalisasi (`+62` = `0`) ke
   `employees.phone`. Bila ID/telepon duplikat, login ditolak agar tidak menebak akun.
 - **Captcha demo jujur:** tanpa konfigurasi, checkbox “Saya bukan robot” hanya
   **simulasi tampilan**, bukan bukti anti-bot. Produksi: buat widget Cloudflare
@@ -172,8 +176,12 @@ Resign Date kosong.
 - **Impor**: Karyawan → Impor → pilih `.xlsx`/`.csv` → pratinjau kualitas
   (baris, aktif/resign, kolom dikenal/kosong, duplikat Employee ID/email/
   NIK KTP, data inti kurang, tanggal rusak) → mode tambah+perbarui
-  berdasarkan Employee ID (shift & saldo cuti lama dipertahankan) atau
-  tambah yang baru saja. Template .xlsx tersedia di panel Impor.
+  berdasarkan Employee ID/ID sumber (shift & saldo cuti lama dipertahankan)
+  atau tambah yang baru saja. Employee ID file lama disimpan sebagai ID sumber
+  dan karyawan baru diberi ID JWN urut berikutnya; ID JWN bebas dari ekspor
+  Lockin dipertahankan. Employee ID boleh kosong (tetap diberi JWN), tetapi
+  impor ulang file tanpa ID tidak bisa dicocokkan dan bisa membuat duplikat.
+  Template .xlsx tersedia di panel Impor.
 - **Kolom sensitif** (NPWP, NIK KTP, bank, BPJS, PTKP/pajak, paspor):
   hanya Super Admin yang mengekspor/mengimpor/melihatnya. Admin mengekspor
   dengan kolom itu kosong dan impor Admin tidak menyimpan/menimpa nilai lama.
