@@ -54,9 +54,14 @@ npm run build && npm start     # http://localhost:3000
    (container app sudah membawa `DATABASE_URL`/`ADMIN_*` dari `.env`).
 6. Buka `https://DOMAIN` — Caddy mengurus sertifikat HTTPS otomatis.
    HTTPS wajib agar kamera + GPS berfungsi di browser HP.
-7. Masuk sebagai admin, atur koordinat/radius kantor di Pengaturan, buat shift,
-   lalu masukkan karyawan pilot. Akun login Admin/User dibuat manual di tabel `users` (role `admin`/`karyawan`)
-   (kolom `employee_id` diisi id karyawan) — pembuatan akun massal belum ada di UI.
+7. Masuk sebagai Super Admin, atur koordinat/radius kantor di Pengaturan, buat shift,
+   lalu masukkan karyawan pilot. Akun login dibuat dari **Pengaturan → Akun Login &
+   Undangan Aktivasi** (atau langkah Undang karyawan): hanya Super Admin/Admin;
+   Admin hanya membuat akun Karyawan, akun Admin/Super Admin hanya oleh Super Admin.
+   User menerima email tautan sekali pakai (72 jam), membuat kata sandi sendiri di HP,
+   lalu langsung masuk. Email benar-benar terkirim hanya bila `APP_URL` + SMTP
+   (`SMTP_HOST/PORT/SECURE/USER/PASS/FROM`) diisi di `.env` VPS; tanpa SMTP akun
+   tetap pending dan UI menyatakan email belum terkirim.
 
 
 ## Login HP, captcha, ID/telepon, SSO, lupa kata sandi
@@ -77,11 +82,11 @@ npm run build && npm start     # http://localhost:3000
   Cloudflare/Google sebelum memeriksa kata sandi. Secret tidak pernah ke browser.
   Bila `CAPTCHA_REQUIRED=true` tetapi key belum lengkap, login produksi ditolak
   (fail-closed), bukan diam-diam memakai simulasi.
-- SAML SSO dan email reset tidak dipalsukan: tombol membuka panel dan memanggil
-  backend, tetapi sampai metadata/sertifikat IdP atau SMTP dikonfigurasi,
-  server menjawab belum dikonfigurasi. Lupa kata sandi selalu menjawab generik
-  agar tidak membocorkan akun terdaftar; reset manual lewat Admin HR sampai
-  layanan email + token sekali pakai aktif.
+- SAML SSO tidak dipalsukan sampai metadata/sertifikat IdP dikonfigurasi.
+  Undangan aktivasi dan lupa kata sandi memakai token sekali pakai yang hanya
+  hash-nya disimpan di database. Email dikirim via SMTP bila dikonfigurasi;
+  tanpa SMTP server/UI jujur menyatakan belum terkirim. Lupa kata sandi selalu
+  menjawab generik agar tidak membocorkan akun terdaftar.
 - Percobaan login/reset dibatasi per IP (login 12/15 menit, reset 5/15 menit).
 
 ## Backup (wajib sebelum data asli)
@@ -102,8 +107,12 @@ npm run build && npm start     # http://localhost:3000
   Pemimpin→Manajer; jabatan tanpa jalur (mis. Manajer) → **Super Admin (default)**.
   Setiap pengajuan menyimpan `approver_type` (`super_admin`/`job_position`) +
   `approver_position`; backend menolak keputusan dari akun yang tidak berhak (403).
-- Di luar radius GPS **tidak ditolak otomatis**: tetap tercatat, masuk persetujuan
-  sesuai jalur di atas.
+- Radius absensi **ketat secara default**: posisi hanya di dalam bila
+  `jarak + akurasi GPS <= radius`; akurasi wajib ≤50 m (diatur Super Admin,
+  10–200 m) dan timestamp GPS tidak boleh basi >60 detik. GPS yang terlalu
+  tidak akurat/basi ditolak agar diulang di area terbuka. Di luar radius ketat
+  tetap tercatat dan masuk persetujuan sesuai jalur di atas. Ini memperketat
+  bukti lokasi, tetapi PWA tetap tidak bisa menjamin bebas fake GPS.
 - Absensi wajib login; karyawan hanya bisa absen & mengajukan untuk dirinya
   (`employee_id` diambil dari token, bukan kiriman HP). Super Admin/Admin boleh
   menginput untuk karyawan lain.
@@ -121,6 +130,7 @@ npm run build && npm start     # http://localhost:3000
 `PUT /api/auth/profile` · `PUT /api/auth/photo` · `POST /api/auth/change-password` ·
 `GET/POST /api/employees` (`?semua=1` Super Admin/Admin: termasuk resign, untuk ekspor) ·
 `PUT/DELETE /api/employees/:id` · `POST /api/employees/import` (massal, maks 5.000 baris) ·
+`GET /api/accounts` · `POST /api/accounts/invite` · `POST /api/accounts/:id/resend` (Super Admin/Admin) · `POST /api/auth/activate` ·
 `GET/POST /api/shifts` · `DELETE /api/shifts/:id` ·
 `POST /api/attendance/clock` · `GET /api/attendance?date=&from=&to=&limit=` ·
 `GET /api/attendance/selfie/:file` (Super Admin/Admin) ·

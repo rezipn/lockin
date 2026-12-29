@@ -12,7 +12,7 @@ if (!pw) { console.error('ADMIN_PASSWORD wajib diset untuk akun Super Admin pert
 const salt = crypto.randomBytes(16).toString('hex');
 const hash = salt + ':' + crypto.scryptSync(pw, salt, 64).toString('hex');
 await pool.query(
-  "INSERT INTO users(email,password_hash,name,role) VALUES($1,$2,'Super Admin','super_admin') ON CONFLICT(email) DO UPDATE SET role='super_admin'",
+  "INSERT INTO users(email,password_hash,name,role,activated_at) VALUES($1,$2,'Super Admin','super_admin',now()) ON CONFLICT(email) DO UPDATE SET role='super_admin',activated_at=COALESCE(users.activated_at,now())",
   [email, hash]);
 console.log('Migrasi selesai. Super Admin:', email);
 await pool.end();

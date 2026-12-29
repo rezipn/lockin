@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import nodemailer from 'nodemailer';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
@@ -120,11 +121,12 @@ const demo = {
     { id: 5, employee_id: 10, kind: 'Cuti', request_date: hariIni(), reason: 'Urusan keluarga di luar kota', status: 'Menunggu', approver_type: 'super_admin', approver_position: null, created_at: new Date().toISOString() },
   ],
   approvalRoutes: { ...RUTE_DEFAULT },
-  settings: { company: 'PT Contoh Manufaktur', lat: -6.9667, lng: 110.4167, radius: 200, selfie: true, gps: true, quota: 'unlimited' },
+  settings: { company: 'PT Contoh Manufaktur', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true, quota: 'unlimited' },
+  accountTokens: [],
   users: [
-    { id: 1, email: 'superadmin@contoh.id', password: 'demo123', name: 'Super Admin', role: 'super_admin', employee_id: 25 },
-    { id: 2, email: 'admin@contoh.id', password: 'demo123', name: 'Admin HR', role: 'admin', employee_id: 26 },
-    { id: 3, email: 'karyawan@contoh.id', password: 'demo123', name: 'Andi Pratama', role: 'karyawan', employee_id: 1, employee_code: 'EMP-1001', phone: '0812-0000-1001' },
+    { id: 1, email: 'superadmin@contoh.id', password: 'demo123', name: 'Super Admin', role: 'super_admin', employee_id: 25, activated_at: new Date().toISOString() },
+    { id: 2, email: 'admin@contoh.id', password: 'demo123', name: 'Admin HR', role: 'admin', employee_id: 26, activated_at: new Date().toISOString() },
+    { id: 3, email: 'karyawan@contoh.id', password: 'demo123', name: 'Andi Pratama', role: 'karyawan', employee_id: 1, employee_code: 'EMP-1001', phone: '0812-0000-1001', activated_at: new Date().toISOString() },
   ],
 };
 demo.employees[9].level = 'Manajer'; // contoh pemohon tanpa jalur jabatan -> approval default Super Admin
@@ -142,7 +144,7 @@ demo.attendance = demo.employees.slice(0, 18).map((e, i) => ({
 
 // ---------- akses data (PostgreSQL / demo) ----------
 const SETTINGS_AWAL = {
-  company: 'PT Contoh Manufaktur', lat: -6.9667, lng: 110.4167, radius: 200, selfie: true, gps: true,
+  company: 'PT Contoh Manufaktur', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true,
   // Info perusahaan: semua dummy/contoh, bukan NPWP/alamat/tanda tangan asli.
   industry: 'Manufaktur garmen (contoh)', company_email: 'hr@contoh.id', company_phone: '0800-0000-0000 (contoh)',
   address: 'Alamat contoh — ganti dengan alamat perusahaan (dummy)',
@@ -185,6 +187,104 @@ async function bolehMemutuskan(user, r) {
   return !!saya && saya.level === r.approver_position;
 }
 
+
+
+// ---------- akun login: undangan aktivasi + reset kata sandi ----------
+// Hanya Super Admin/Admin yang membuat akun. Admin hanya boleh membuat akun
+// Karyawan (tidak bisa menaikkan hak menjadi Admin/Super Admin). User yang
+// diundang membuat kata sandinya sendiri lewat tautan sekali pakai; Admin
+// tidak pernah tahu kata sandi user. Token mentah hanya ada di email/tautan,
+// database hanya menyimpan hash SHA-256 token.
+const emailSiap = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM);
+const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+const buatTokenAkun = () => crypto.randomBytes(32).toString('base64url');
+const emailValid = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+function basisUrl(req) {
+  const dariEnv = (process.env.APP_URL || '').trim().replace(/\/$/, '');
+  if (dariEnv) return dariEnv;
+  if (process.env.DOMAIN) return 'https://' + process.env.DOMAIN.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  return `${req.protocol}://${req.get('host')}`;
+}
+async function kirimEmailAkun({ to, name, purpose, link, expiresAt }) {
+  if (!emailSiap()) return { sent: false, reason: 'SMTP belum dikonfigurasi' };
+  const port = Number(process.env.SMTP_PORT || 587);
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465,
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' } : undefined,
+  });
+  const aktivasi = purpose === 'activation';
+  const subject = aktivasi ? 'Aktifkan akun Lockin Anda' : 'Reset kata sandi Lockin';
+  const batas = new Date(expiresAt).toLocaleString('id-ID', { timeZone: process.env.TZ || 'Asia/Jakarta' });
+  const text = `Halo ${name},\n\n${aktivasi
+    ? 'Akun Lockin Anda sudah dibuat oleh Admin. Buka tautan berikut di HP Anda untuk membuat kata sandi sendiri dan mengaktifkan akun:'
+    : 'Buka tautan berikut untuk membuat kata sandi Lockin baru:'}\n\n${link}\n\nTautan sekali pakai ini berlaku sampai ${batas} WIB. Jangan bagikan tautan ini kepada siapa pun. Jika Anda tidak merasa meminta email ini, abaikan saja.\n\nLockin HRIS & Absensi`;
+  await transporter.sendMail({ from: process.env.SMTP_FROM, to, subject, text });
+  return { sent: true };
+}
+async function pastikanSkemaAkun() {
+  if (!pool) return;
+  await pool.query(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_by INT REFERENCES users(id);
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_at TIMESTAMPTZ;
+    UPDATE users SET activated_at=COALESCE(activated_at, created_at, now())
+      WHERE activated_at IS NULL AND invited_at IS NULL;
+    CREATE TABLE IF NOT EXISTS account_tokens (
+      id BIGSERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      purpose TEXT NOT NULL CHECK (purpose IN ('activation','reset')),
+      token_hash TEXT UNIQUE NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      used_at TIMESTAMPTZ,
+      created_by INT REFERENCES users(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_account_tokens_user ON account_tokens(user_id, purpose, created_at DESC);
+    ALTER TABLE attendance ADD COLUMN IF NOT EXISTS accuracy_m INT;
+    ALTER TABLE attendance ADD COLUMN IF NOT EXISTS gps_time TIMESTAMPTZ;
+  `);
+}
+await pastikanSkemaAkun();
+const akunPublik = (u) => ({
+  id: u.id, name: u.name, role: u.role, email: u.email,
+  employee_id: u.employee_id ?? null, photo: u.photo || null,
+  password_changed_at: u.password_changed_at || null,
+  status: u.activated_at ? 'Aktif' : 'Menunggu aktivasi',
+  activated_at: u.activated_at || null, invited_at: u.invited_at || null,
+});
+async function simpanTokenAkun(userId, purpose, createdBy, jamBerlaku) {
+  const token = buatTokenAkun();
+  const expiresAt = new Date(Date.now() + jamBerlaku * 3600 * 1000);
+  if (!pool) {
+    demo.accountTokens.forEach((t) => {
+      if (t.user_id === userId && t.purpose === purpose && !t.used_at) t.used_at = new Date().toISOString();
+    });
+    demo.accountTokens.push({ id: ++demo.seq, user_id: userId, purpose, token_hash: hashToken(token),
+      expires_at: expiresAt.toISOString(), used_at: null, created_by: createdBy || null, created_at: new Date().toISOString() });
+  } else {
+    await pool.query("UPDATE account_tokens SET used_at=now() WHERE user_id=$1 AND purpose=$2 AND used_at IS NULL", [userId, purpose]);
+    await pool.query(
+      'INSERT INTO account_tokens(user_id,purpose,token_hash,expires_at,created_by) VALUES($1,$2,$3,$4,$5)',
+      [userId, purpose, hashToken(token), expiresAt, createdBy || null]);
+  }
+  return { token, expiresAt };
+}
+async function kirimTautanAkun(req, user, purpose, createdBy) {
+  const jam = purpose === 'activation' ? 72 : 1;
+  const { token, expiresAt } = await simpanTokenAkun(user.id, purpose, createdBy, jam);
+  const link = `${basisUrl(req)}/#/${purpose === 'activation' ? 'aktivasi' : 'reset'}?token=${encodeURIComponent(token)}`;
+  let hasilEmail = { sent: false, reason: 'SMTP belum dikonfigurasi' };
+  try { hasilEmail = await kirimEmailAkun({ to: user.email, name: user.name, purpose, link, expiresAt }); }
+  catch (e) { console.error('Gagal mengirim email akun:', e?.message || e); hasilEmail = { sent: false, reason: 'SMTP gagal mengirim' }; }
+  const tampilkanDemo = !pool && process.env.NODE_ENV !== 'production' && process.env.DEMO_ACTIVATION_LINK === 'true';
+  return { emailSent: hasilEmail.sent, emailConfigured: emailSiap(),
+    message: hasilEmail.sent
+      ? `Email ${purpose === 'activation' ? 'aktivasi' : 'reset'} terkirim ke ${user.email}.`
+      : `Akun tersimpan, tetapi email belum terkirim (${hasilEmail.reason}). Atur SMTP di server lalu kirim ulang undangan.`,
+    expiresAt: expiresAt.toISOString(), ...(tampilkanDemo ? { activationLink: link } : {}) };
+}
 
 // ---------- captcha produksi: Turnstile / reCAPTCHA diverifikasi BACKEND ----------
 // Frontend hanya mengirim token sekali pakai. Secret TIDAK pernah dikirim ke browser.
@@ -273,7 +373,7 @@ app.get('/api/auth/options', (_req, res) => {
   res.json({
     captcha: { provider: CAPTCHA_PROVIDER, siteKey: captchaSiap ? CAPTCHA_SITE_KEY : '', required: captchaWajib, simulation: !captchaSiap },
     ssoConfigured: Boolean(process.env.SAML_IDP_METADATA_URL && process.env.SAML_ENTITY_ID && process.env.SAML_ACS_URL),
-    passwordResetEmailConfigured: Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM),
+    passwordResetEmailConfigured: emailSiap(), emailConfigured: emailSiap(),
   });
 });
 app.post('/api/auth/login', bungkus(async (req, res) => {
@@ -290,7 +390,7 @@ app.post('/api/auth/login', bungkus(async (req, res) => {
       : type === 'employee'
         ? String(x.employee_code || '').toUpperCase() === identifier.toUpperCase()
         : normalTelepon(x.phone) === normalTelepon(identifier));
-    if (cocok.length === 1 && cocok[0].password === password) u = cocok[0];
+    if (cocok.length === 1 && cocok[0].activated_at && cocok[0].password === password) u = cocok[0];
   } else {
     const nilai = type === 'email' ? identifier.toLowerCase() : type === 'employee' ? identifier.toUpperCase() : normalTelepon(identifier);
     const kondisi = type === 'email' ? 'lower(u.email)=$1'
@@ -299,7 +399,7 @@ app.post('/api/auth/login', bungkus(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT u.* FROM users u LEFT JOIN employees e ON e.id=u.employee_id WHERE ${kondisi} LIMIT 2`, [nilai]);
     // Nomor telepon/ID harus unik; bila duplikat, jangan tebak akun mana.
-    if (rows.length === 1 && verifyPw(password, rows[0].password_hash)) u = rows[0];
+    if (rows.length === 1 && rows[0].activated_at && verifyPw(password, rows[0].password_hash)) u = rows[0];
   }
   if (!u) return res.status(401).json({ error: 'Identitas atau kata sandi salah.' });
   const user = { id: u.id, name: u.name, role: u.role, email: u.email, employee_id: u.employee_id ?? null, photo: u.photo || null, password_changed_at: u.password_changed_at || null };
@@ -310,14 +410,146 @@ app.post('/api/auth/forgot', bungkus(async (req, res) => {
   if (!(await verifikasiCaptcha(req, res))) return;
   const identifier = teks(req.body?.identifier, 160);
   if (!identifier) return res.status(400).json({ error: 'Isi email, ID karyawan, atau nomor telepon dulu.' });
-  // Jawaban selalu generik agar tidak membocorkan akun mana yang terdaftar.
-  // Pengiriman tautan sekali pakai baru aktif setelah SMTP + tabel token reset
-  // dikonfigurasi; sampai saat itu jangan berpura-pura email terkirim.
-  const emailSiap = Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM);
-  res.json({ ok: true, message: emailSiap
-    ? 'Jika akun ditemukan, petunjuk reset akan dikirim ke email terdaftar.'
-    : 'Jika akun ditemukan, hubungi Admin HR untuk reset kata sandi. Layanan email reset belum dikonfigurasi di server ini.' });
+  // Cari akun tanpa membocorkan hasil ke peminta. Tautan reset hanya dikirim
+  // bila SMTP benar-benar siap; jawaban tetap generik.
+  let u = null;
+  if (!pool) {
+    const cocok = demo.users.filter((x) => x.email === identifier.toLowerCase()
+      || String(x.employee_code || '').toUpperCase() === identifier.toUpperCase()
+      || (x.phone && normalTelepon(x.phone) === normalTelepon(identifier)));
+    if (cocok.length === 1) u = cocok[0];
+  } else {
+    const { rows } = await pool.query(
+      `SELECT u.* FROM users u LEFT JOIN employees e ON e.id=u.employee_id
+       WHERE lower(u.email)=$1 OR upper(e.nik)=$2
+          OR regexp_replace(regexp_replace(coalesce(e.phone,''),'[^0-9]','','g'),'^62','0')=$3
+       LIMIT 2`,
+      [identifier.toLowerCase(), identifier.toUpperCase(), normalTelepon(identifier)]);
+    if (rows.length === 1) u = rows[0];
+  }
+  if (u && u.activated_at && emailSiap()) await kirimTautanAkun(req, u, 'reset', null);
+  res.json({ ok: true, emailConfigured: emailSiap(), message: emailSiap()
+    ? 'Jika akun ditemukan, tautan reset sekali pakai akan dikirim ke email terdaftar.'
+    : 'Layanan email belum dikonfigurasi di server ini. Hubungi Super Admin/Admin untuk mengirim ulang undangan atau reset manual.' });
 }));
+
+// Aktivasi undangan / reset: user membuat kata sandi sendiri di HP-nya.
+app.post('/api/auth/activate', bungkus(async (req, res) => {
+  if (!batasiPercobaan(req, 'activate', 10)) return res.status(429).json({ error: 'Terlalu banyak percobaan aktivasi. Tunggu 15 menit lalu coba lagi.' });
+  const token = typeof req.body?.token === 'string' ? req.body.token : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const konfirmasi = typeof req.body?.password_confirmation === 'string' ? req.body.password_confirmation : '';
+  if (!token) return res.status(400).json({ error: 'Tautan aktivasi tidak lengkap. Minta Admin mengirim ulang undangan.' });
+  if (password.length < 8) return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
+  if (password !== konfirmasi) return res.status(400).json({ error: 'Konfirmasi kata sandi tidak sama.' });
+  let catatan = null, u = null;
+  if (!pool) {
+    catatan = demo.accountTokens.find((t) => t.token_hash === hashToken(token));
+    if (catatan) u = demo.users.find((x) => x.id === catatan.user_id);
+  } else {
+    const { rows } = await pool.query(
+      `SELECT t.*, u.email, u.name, u.role, u.employee_id, u.photo, u.password_changed_at, u.activated_at
+       FROM account_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=$1`, [hashToken(token)]);
+    if (rows[0]) { catatan = rows[0]; u = { id: rows[0].user_id, email: rows[0].email, name: rows[0].name,
+      role: rows[0].role, employee_id: rows[0].employee_id, photo: rows[0].photo,
+      password_changed_at: rows[0].password_changed_at, activated_at: rows[0].activated_at }; }
+  }
+  if (!catatan || !u || catatan.used_at || new Date(catatan.expires_at).getTime() < Date.now())
+    return res.status(400).json({ error: 'Tautan sudah kedaluwarsa atau sudah dipakai. Minta Super Admin/Admin mengirim ulang undangan.' });
+  if (!pool) {
+    u.password = password; u.activated_at = new Date().toISOString(); u.password_changed_at = u.activated_at;
+    catatan.used_at = new Date().toISOString();
+  } else {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const kunci = await client.query('SELECT used_at, expires_at FROM account_tokens WHERE id=$1 FOR UPDATE', [catatan.id]);
+      if (!kunci.rows[0] || kunci.rows[0].used_at || new Date(kunci.rows[0].expires_at).getTime() < Date.now())
+        throw Object.assign(new Error('Tautan sudah kedaluwarsa atau sudah dipakai.'), { status: 400 });
+      const upd = await client.query(
+        'UPDATE users SET password_hash=$1, activated_at=COALESCE(activated_at,now()), password_changed_at=now() WHERE id=$2 RETURNING activated_at,password_changed_at',
+        [hashPw(password), u.id]);
+      await client.query('UPDATE account_tokens SET used_at=now() WHERE id=$1', [catatan.id]);
+      await client.query('COMMIT');
+      u.activated_at = upd.rows[0].activated_at; u.password_changed_at = upd.rows[0].password_changed_at;
+    } catch (e) { await client.query('ROLLBACK'); if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
+    finally { client.release(); }
+  }
+  const user = akunPublik(u);
+  res.json({ ok: true, message: catatan.purpose === 'activation' ? 'Akun berhasil diaktifkan.' : 'Kata sandi berhasil diganti.',
+    token: sign({ ...user, exp: Date.now() + 864e5 }), user });
+}));
+
+// Daftar akun login — hanya Super Admin/Admin.
+app.get('/api/accounts', auth, hanya('super_admin', 'admin'), bungkus(async (_req, res) => {
+  let rows;
+  if (!pool) rows = demo.users.map((u) => ({ ...akunPublik(u),
+    employee_name: demo.employees.find((e) => e.id === u.employee_id)?.name || '',
+    employee_code: demo.employees.find((e) => e.id === u.employee_id)?.nik || u.employee_code || '' }));
+  else rows = (await pool.query(
+    `SELECT u.id,u.email,u.name,u.role,u.employee_id,u.photo,u.password_changed_at,u.activated_at,u.invited_at,
+            e.name AS employee_name, e.nik AS employee_code
+     FROM users u LEFT JOIN employees e ON e.id=u.employee_id ORDER BY u.name`)).rows
+    .map((u) => ({ ...akunPublik(u), employee_name: u.employee_name || '', employee_code: u.employee_code || '' }));
+  res.json({ emailConfigured: emailSiap(), accounts: rows });
+}));
+
+// Buat akun + kirim undangan aktivasi — hanya Super Admin/Admin.
+app.post('/api/accounts/invite', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {
+  const employeeId = Number(req.body?.employee_id);
+  const email = teks(req.body?.email, 160).toLowerCase();
+  const role = teks(req.body?.role, 30) || 'karyawan';
+  if (!Number.isInteger(employeeId)) return res.status(400).json({ error: 'Pilih karyawan yang akan dibuatkan akun.' });
+  if (!emailValid(email)) return res.status(400).json({ error: 'Email undangan wajib valid.' });
+  if (!ROLE_VALID.includes(role)) return res.status(400).json({ error: 'Akses akun tidak dikenal.' });
+  if (req.user.role === 'admin' && role !== 'karyawan')
+    return res.status(403).json({ error: 'Admin hanya boleh membuat akun Karyawan. Akun Admin/Super Admin hanya dibuat Super Admin.' });
+  const emp = await ambilKaryawan(employeeId);
+  if (!emp) return res.status(404).json({ error: 'Karyawan tidak ditemukan atau sudah tidak aktif.' });
+  let u = null;
+  if (!pool) {
+    const bentrok = demo.users.filter((x) => x.email === email || Number(x.employee_id) === employeeId);
+    if (bentrok.some((x) => x.activated_at)) return res.status(409).json({ error: 'Karyawan/email ini sudah punya akun aktif.' });
+    u = bentrok[0] || null;
+    if (u) Object.assign(u, { email, name: emp.name, role, employee_id: employeeId, invited_by: req.user.id, invited_at: new Date().toISOString() });
+    else { u = { id: ++demo.seq, email, password: null, name: emp.name, role, employee_id: employeeId,
+      employee_code: emp.nik, phone: emp.phone || '', activated_at: null, invited_by: req.user.id, invited_at: new Date().toISOString() };
+      demo.users.push(u); }
+  } else {
+    const { rows: bentrok } = await pool.query(
+      'SELECT * FROM users WHERE lower(email)=$1 OR employee_id=$2 LIMIT 2', [email, employeeId]);
+    if (bentrok.some((x) => x.activated_at)) return res.status(409).json({ error: 'Karyawan/email ini sudah punya akun aktif.' });
+    if (bentrok.length > 1) return res.status(409).json({ error: 'Email dan karyawan terhubung ke akun berbeda. Periksa data akun dulu.' });
+    if (bentrok[0]) {
+      const { rows } = await pool.query(
+        'UPDATE users SET email=$1,name=$2,role=$3,employee_id=$4,invited_by=$5,invited_at=now() WHERE id=$6 RETURNING *',
+        [email, emp.name, role, employeeId, req.user.id, bentrok[0].id]);
+      u = rows[0];
+    } else {
+      const { rows } = await pool.query(
+        `INSERT INTO users(email,password_hash,name,role,employee_id,invited_by,invited_at)
+         VALUES($1,$2,$3,$4,$5,$6,now()) RETURNING *`,
+        [email, hashPw(crypto.randomBytes(32).toString('hex')), emp.name, role, employeeId, req.user.id]);
+      u = rows[0];
+    }
+  }
+  const hasil = await kirimTautanAkun(req, u, 'activation', req.user.id);
+  res.status(201).json({ ok: true, account: akunPublik(u), ...hasil });
+}));
+
+// Kirim ulang undangan untuk akun yang belum aktif.
+app.post('/api/accounts/:id/resend', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {
+  let u = null;
+  if (!pool) u = demo.users.find((x) => x.id === Number(req.params.id));
+  else u = (await pool.query('SELECT * FROM users WHERE id=$1', [req.params.id])).rows[0];
+  if (!u) return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+  if (u.activated_at) return res.status(409).json({ error: 'Akun sudah aktif, undangan tidak perlu dikirim ulang.' });
+  if (req.user.role === 'admin' && u.role !== 'karyawan')
+    return res.status(403).json({ error: 'Admin hanya boleh mengirim ulang undangan akun Karyawan.' });
+  const hasil = await kirimTautanAkun(req, u, 'activation', req.user.id);
+  res.json({ ok: true, account: akunPublik(u), ...hasil });
+}));
+
 app.post('/api/auth/sso/start', bungkus(async (req, res) => {
   const domain = teks(req.body?.domain, 160);
   if (!domain) return res.status(400).json({ error: 'Isi email kerja atau domain perusahaan dulu.' });
@@ -330,7 +562,7 @@ app.post('/api/auth/sso/start', bungkus(async (req, res) => {
 app.get('/api/auth/me', auth, bungkus(async (req, res) => {
   let u = null;
   if (!pool) u = demo.users.find((x) => x.id === req.user.id);
-  else u = (await pool.query('SELECT id,email,name,role,employee_id,photo,password_changed_at FROM users WHERE id=$1', [req.user.id])).rows[0];
+  else u = (await pool.query('SELECT id,email,name,role,employee_id,photo,password_changed_at,activated_at,invited_at FROM users WHERE id=$1', [req.user.id])).rows[0];
   if (!u) return res.status(404).json({ error: 'Akun tidak ditemukan.' });
   res.json({ id: u.id, name: u.name, role: u.role, email: u.email, employee_id: u.employee_id ?? null, photo: u.photo || null, password_changed_at: u.password_changed_at || null });
 }));
@@ -634,8 +866,24 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
   const selfie = typeof req.body?.selfie === 'string' ? req.body.selfie : '';
   // Swafoto opsional seperti Talenta mobile; settings.selfie hanya menampilkan opsinya.
 
+  const accuracy = req.body?.accuracy ?? req.body?.acc ?? null;
+  const gpsTime = req.body?.gps_timestamp ?? req.body?.gpsTimestamp ?? null;
+  const accuracyMax = Math.min(200, Math.max(10, Number(settings.gpsAccuracyMax) || 50));
+  if (settings.gps) {
+    if (typeof accuracy !== 'number' || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 1000)
+      return res.status(400).json({ error: 'Akurasi GPS tidak terbaca. Muat ulang GPS di area terbuka lalu coba lagi.' });
+    if (accuracy > accuracyMax)
+      return res.status(400).json({ error: `GPS belum cukup akurat (±${Math.round(accuracy)} m, batas ±${accuracyMax} m). Pindah ke area terbuka, muat ulang GPS, lalu coba lagi.` });
+    const gpsMs = typeof gpsTime === 'number' ? gpsTime : Date.parse(gpsTime || '');
+    if (!Number.isFinite(gpsMs) || Math.abs(Date.now() - gpsMs) > 60 * 1000)
+      return res.status(400).json({ error: 'Lokasi GPS sudah basi. Muat ulang GPS lalu segera kirim absensi.' });
+  }
   const distance = (lat != null && lng != null) ? distM(settings.lat, settings.lng, lat, lng) : null;
-  const outside = distance != null && distance > settings.radius;
+  // Radius ketat (default): posisi hanya dianggap di dalam bila seluruh
+  // lingkaran ketidakpastian GPS berada di dalam radius kantor.
+  const outside = distance != null && (settings.radiusStrict === false
+    ? distance > settings.radius
+    : distance + Math.ceil(accuracy || 0) > settings.radius);
   let status = 'Tepat waktu';
   if (outside) status = 'Di luar radius';
   else if (type === 'Masuk') {
@@ -668,28 +916,30 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
     record = {
       id: ++demo.seq, employee_id: employeeId, work_date: hariIni(), type,
       clock_time: new Date().toISOString(), latitude: lat, longitude: lng,
-      distance_m: distance, status, selfie_path: selfiePath, note,
+      distance_m: distance, accuracy_m: accuracy == null ? null : Math.round(accuracy),
+      gps_time: gpsTime ? new Date(gpsTime).toISOString() : null, status, selfie_path: selfiePath, note,
     };
     demo.attendance.unshift(record);
     if (outside) demo.requests.unshift({
       id: ++demo.seq, employee_id: employeeId, kind: 'Koreksi Absensi', request_date: hariIni(),
-      reason: `Absen ${type} di luar radius (${distance} m)`, status: 'Menunggu',
+      reason: `Absen ${type} di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)`, status: 'Menunggu',
       ...ruteUntuk(emp.level, await ambilRute()), created_at: new Date().toISOString(),
     });
   } else {
     const { rows } = await pool.query(
-      `INSERT INTO attendance(employee_id,work_date,type,latitude,longitude,distance_m,status,selfie_path,note)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [employeeId, hariIni(), type, lat, lng, distance, status, selfiePath, note]);
+      `INSERT INTO attendance(employee_id,work_date,type,latitude,longitude,distance_m,accuracy_m,gps_time,status,selfie_path,note)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [employeeId, hariIni(), type, lat, lng, distance, accuracy == null ? null : Math.round(accuracy),
+       gpsTime ? new Date(gpsTime) : null, status, selfiePath, note]);
     record = rows[0];
     if (outside) {
       const rute = ruteUntuk(emp.level, await ambilRute());
       await pool.query(
         "INSERT INTO requests(employee_id,kind,request_date,reason,status,approver_type,approver_position) VALUES($1,'Koreksi Absensi',$2,$3,'Menunggu',$4,$5)",
-        [employeeId, hariIni(), `Absen ${type} di luar radius (${distance} m)`, rute.approver_type, rute.approver_position]);
+        [employeeId, hariIni(), `Absen ${type} di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)`, rute.approver_type, rute.approver_position]);
     }
   }
-  res.status(201).json({ ...record, distance });
+  res.status(201).json({ ...record, distance, accuracy: accuracy == null ? null : Math.round(accuracy), radius: settings.radius, radiusStrict: settings.radiusStrict !== false });
 }));
 
 app.get('/api/attendance', auth, bungkus(async (req, res) => {
@@ -813,6 +1063,8 @@ app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) =>
     lat: req.body?.lat == null ? lama.lat : Number(req.body.lat),
     lng: req.body?.lng == null ? lama.lng : Number(req.body.lng),
     radius: req.body?.radius == null ? lama.radius : Number(req.body.radius),
+    gpsAccuracyMax: req.body?.gpsAccuracyMax == null ? (lama.gpsAccuracyMax ?? 50) : Number(req.body.gpsAccuracyMax),
+    radiusStrict: req.body?.radiusStrict == null ? lama.radiusStrict !== false : req.body.radiusStrict !== false,
     selfie: req.body?.selfie == null ? lama.selfie : req.body.selfie !== false,
     gps: req.body?.gps == null ? lama.gps : req.body.gps !== false,
     industry: teks(req.body?.industry, 80) || lama.industry,
@@ -833,6 +1085,9 @@ app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) =>
   if (!Number.isFinite(s.radius) || s.radius < 10 || s.radius > 5000)
     return res.status(400).json({ error: 'Radius GPS harus 10–5000 meter.' });
   s.radius = Math.round(s.radius);
+  if (!Number.isFinite(s.gpsAccuracyMax) || s.gpsAccuracyMax < 10 || s.gpsAccuracyMax > 200)
+    return res.status(400).json({ error: 'Batas akurasi GPS harus 10–200 meter.' });
+  s.gpsAccuracyMax = Math.round(s.gpsAccuracyMax);
   if (!pool) demo.settings = s;
   else await pool.query(
     "INSERT INTO settings(key,value) VALUES('office',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=$1::jsonb",

@@ -2225,3 +2225,11 @@ td .customField{margin:0;min-width:150px}
  .mobileApprovalRow>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.mobileApprovalRow>div button{min-height:46px}
 }
 @media(prefers-reduced-motion:reduce){.mobileInbox{animation:none}}
+
+/* Aktivasi akun + undangan login */
+.activationCard{width:min(520px,100%);margin:24px auto}
+.accountInviteForm{margin:18px 0}
+.accountInviteLink{display:grid;gap:10px;margin:14px 0;padding:14px;border:1px dashed #f79009;border-radius:14px;background:#fff8ec}
+.accountInviteLink label{display:grid;gap:7px;font-weight:700}
+.accountInviteLink input{width:100%}
+@media(max-width:640px){.activationCard{margin:10px auto}.accountInviteLink{padding:12px}}

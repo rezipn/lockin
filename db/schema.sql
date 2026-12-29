@@ -111,3 +111,25 @@ ALTER TABLE employees ADD COLUMN IF NOT EXISTS bpjs_tk TEXT;
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS bpjs_kes TEXT;
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS passport TEXT;
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS passport_exp DATE;
+
+-- Akun login dibuat hanya Super Admin/Admin, lalu user mengaktifkan sendiri
+-- lewat tautan email sekali pakai dan membuat kata sandinya sendiri.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_by INT REFERENCES users(id);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_at TIMESTAMPTZ;
+UPDATE users SET activated_at=COALESCE(activated_at, created_at, now())
+  WHERE activated_at IS NULL AND invited_at IS NULL;
+CREATE TABLE IF NOT EXISTS account_tokens (
+  id BIGSERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  purpose TEXT NOT NULL CHECK (purpose IN ('activation','reset')),
+  token_hash TEXT UNIQUE NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_account_tokens_user
+  ON account_tokens(user_id, purpose, created_at DESC);
+ALTER TABLE attendance ADD COLUMN IF NOT EXISTS accuracy_m INT;
+ALTER TABLE attendance ADD COLUMN IF NOT EXISTS gps_time TIMESTAMPTZ;

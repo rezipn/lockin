@@ -67,7 +67,7 @@ type Emp = { id:number; nik:string; name:string; dept:string; level:string; stat
   bankName?:string; bankAccount?:string; bankHolder?:string; bpjsTk?:string; bpjsKes?:string;
   passport?:string; passportExp?:string };
 type Shift = { id:number; name:string; start:string; end:string; grace:number };
-type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; status:string; selfie?:string; note:string };
+type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; acc?:number; status:string; selfie?:string; note:string };
 type Req = { id:number; empId:number; kind:string; date:string; reason:string; status:'Menunggu'|'Disetujui'|'Ditolak'|'Dibatalkan'; approverType?:string; approverPosition?:string|null; policy?:string; policyCode?:string; endDate?:string; days?:number; attachment?:boolean; detail?:any };
 type Mode = 'memeriksa'|'lokal'|'server';
 // 3 akses: Super Admin (tertinggi, approval default + gaji/pajak),
@@ -94,7 +94,7 @@ const mapEmp=(e:any):Emp=>({id:e.id,nik:e.nik,name:e.name,dept:e.department,leve
   bankName:e.bank_name||'',bankAccount:e.bank_account||'',bankHolder:e.bank_holder||'',bpjsTk:e.bpjs_tk||'',bpjsKes:e.bpjs_kes||'',
   passport:e.passport||'',passportExp:String(e.passport_exp||'').slice(0,10)});
 const mapShift=(x:any):Shift=>({id:x.id,name:x.name,start:String(x.start_time).slice(0,5),end:String(x.end_time).slice(0,5),grace:x.grace_minutes});
-const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Date(a.clock_time).toTimeString().slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||''});
+const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Date(a.clock_time).toTimeString().slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,acc:a.accuracy_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||''});
 const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null});
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
@@ -118,6 +118,8 @@ const seedCutiHist:Req[]=[
 const seedReq:Req[]=[...seedCutiHist,{id:6,empId:1,kind:'Cuti',date:today(),reason:'Keperluan keluarga',status:'Disetujui',approverType:'job_position',approverPosition:'Pemimpin'},{id:7,empId:1,kind:'Lembur',date:today(),reason:'Selesaikan order prioritas',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:1,empId:3,kind:'Cuti',date:today(),reason:'Keperluan keluarga',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:2,empId:5,kind:'Lembur',date:today(),reason:'Selesaikan order prioritas',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:3,empId:8,kind:'Koreksi Absensi',date:today(),reason:'HP mati saat absen masuk',status:'Menunggu',approverType:'job_position',approverPosition:'Pemimpin'},{id:4,empId:2,kind:'Sakit',date:today(),reason:'Surat dokter terlampir',status:'Disetujui',approverType:'job_position',approverPosition:'Pemimpin'},{id:5,empId:10,kind:'Cuti',date:today(),reason:'Urusan keluarga di luar kota',status:'Menunggu',approverType:'super_admin',approverPosition:null}];
 function load<T>(k:string,fallback:T):T{try{const v=localStorage.getItem('lockin-'+k);return v?JSON.parse(v):fallback}catch{return fallback}}
 function distM(a:number,b:number,c:number,d:number){const R=6371000,t=(x:number)=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
+const hashDemo=async(v:string)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const tokenAktivasiAwal=()=>{const m=location.hash.match(/^#\/(aktivasi|reset)\?token=([^&]+)/);return m?{purpose:m[1],token:decodeURIComponent(m[2])}:null};
 const SPONSOR=[
  {nama:'zeerp',tag:'ERP Garmen',judul:'Produksi, inventori & PPIC dalam satu dashboard',cta:'Buka zeerp',url:'https://rezipn.github.io/zeerp/',cls:'spZeerp',metrik:'LIVE EFF 86%',bars:[42,68,55,86,72]},
  {nama:'ZeeCRM',tag:'CRM Demo',judul:'Kelola pelanggan & pipeline penjualan lebih rapi',cta:'Buka ZeeCRM',url:'https://rezipn.github.io/zeecrm/',cls:'spCrm',metrik:'Pipeline aktif',bars:[30,52,44,70,62]},
@@ -665,7 +667,7 @@ export default function App(){
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
  const [flyOpen,setFlyOpen]=useState(''); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [inboxDummyStatus,setInboxDummyStatus]=useState<any>({}); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
- const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
+ const [settings,setSettings]=useState(()=>({company:'PT Contoh Manufaktur',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen (contoh)',company_email:'hr@contoh.id',company_phone:'0800-0000-0000 (contoh)',address:'Alamat contoh — ganti dengan alamat perusahaan (dummy)',npwp:'00.000.000.0-000.000 (dummy)',signature:'',quota:'unlimited',...load('settings',{})}));
  const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('demo');
  const [mode,setMode]=useState<Mode>(forceLocal?'lokal':'memeriksa');
@@ -675,6 +677,12 @@ export default function App(){
  const [recapApi,setRecapApi]=useState<any[]|null>(null);
  const [loginEmail,setLoginEmail]=useState(''); const [loginMode,setLoginMode]=useState<'email'|'employee'|'phone'|'sso'|'forgot'>('email'); const [loginId,setLoginId]=useState(''); const [loginPhone,setLoginPhone]=useState(''); const [loginSso,setLoginSso]=useState(''); const [showPw,setShowPw]=useState(false); const [captchaOk,setCaptchaOk]=useState(false); const [captchaToken,setCaptchaToken]=useState(''); const [captchaCfg,setCaptchaCfg]=useState<any>(null); const [loginLang,setLoginLang]=useState<'id'|'en'>('id'); const [loginInfo,setLoginInfo]=useState(''); const [loginBusy,setLoginBusy]=useState(false); const captchaRef=useRef<HTMLDivElement>(null);
  const [rute,setRute]=useState<any>(()=>load('rute',RUTE_AWAL));
+ const [akunLogin,setAkunLogin]=useState<any[]>(()=>load('accounts',[]));
+ const [akunEmailSiap,setAkunEmailSiap]=useState<boolean|null>(null);
+ const [akunPesan,setAkunPesan]=useState(''); const [akunTautanDemo,setAkunTautanDemo]=useState('');
+ const [akunForm,setAkunForm]=useState({empId:0,email:'',role:'karyawan'});
+ const [aktivasi,setAktivasi]=useState<any>(()=>tokenAktivasiAwal());
+ const [aktivasiPw,setAktivasiPw]=useState(''); const [aktivasiPw2,setAktivasiPw2]=useState(''); const [aktivasiBusy,setAktivasiBusy]=useState(false);
  const [profileTab,setProfileTab]=useState(()=>new URLSearchParams(location.search).get('tab')||'umum'); const [umumTab,setUmumTab]=useState(()=>new URLSearchParams(location.search).get('sub')||'pribadi'); const [waktuTab,setWaktuTab]=useState('cuti'); const [profilEmpId,setProfilEmpId]=useState(1); const [profileOpenGroup,setProfileOpenGroup]=useState(()=>{const t=new URLSearchParams(location.search).get('tab')||'umum';return ['umum','waktu','penggajian','keuangan','riwayat'].includes(t)?t:''});
  const [profAttMonth,setProfAttMonth]=useState(()=>today().slice(0,7)); const [profAttStatus,setProfAttStatus]=useState<string[]>([]); const [profAttStatusOpen,setProfAttStatusOpen]=useState(false); const [profAttSel,setProfAttSel]=useState<string[]>([]); const [profAttDetail,setProfAttDetail]=useState<any>(null); const [profAttAction,setProfAttAction]=useState(''); const [profAttRows,setProfAttRows]=useState(10); const [profAttPage,setProfAttPage]=useState(1); const [profAttShowMore,setProfAttShowMore]=useState(false);
  const [profOtMonth,setProfOtMonth]=useState(()=>today().slice(0,7)); const [profOtStatus,setProfOtStatus]=useState('Semua status');
@@ -724,6 +732,7 @@ export default function App(){
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-reqs',JSON.stringify(reqs))},[reqs,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-settings',JSON.stringify(settings))},[settings,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-rute',JSON.stringify(rute))},[rute,mode]);
+ useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-accounts',JSON.stringify(akunLogin))},[akunLogin,mode]);
   useEffect(()=>{localStorage.setItem('lockin-dataChanges',JSON.stringify(dataChanges))},[dataChanges]);
  useEffect(()=>{localStorage.setItem('lockin-transfers',JSON.stringify(transfers))},[transfers]);
  useEffect(()=>{localStorage.setItem('lockin-leaveTx',JSON.stringify(leaveTx))},[leaveTx]);
@@ -814,6 +823,7 @@ export default function App(){
    setEmps(e.map(mapEmp));setShifts(sh.map(mapShift));setAtts(attList);setReqs(rq.map(mapReq));
    setSettings((lama:any)=>({...lama,...st,selfie:st.selfie!==false,gps:st.gps!==false,quota:'unlimited'}));
    setRecapApi(rc);setApiError('');
+   try{const ak=await api('/api/accounts',tk);setAkunLogin(ak.accounts||[]);setAkunEmailSiap(!!ak.emailConfigured)}catch{setAkunLogin([]);setAkunEmailSiap(null)}
  };
  useEffect(()=>{ if(forceLocal)return; let hidup=true;
    (async()=>{ try{
@@ -855,8 +865,17 @@ export default function App(){
        if(loginMode==='email')rk=identifier.toLowerCase()==='admin@contoh.id'?'admin':identifier.toLowerCase()==='karyawan@contoh.id'?'karyawan':identifier.toLowerCase()==='superadmin@contoh.id'?'super_admin':'';
        else if(loginMode==='employee')rk=identifier.toUpperCase()==='EMP-1001'?'karyawan':'';
        else if(loginMode==='phone')rk=norm(identifier)==='081200001001'?'karyawan':'';
-       if(!rk||loginPw!=='demo123')throw new Error('Identitas atau kata sandi demo salah. Gunakan tombol akses demo di bawah bila ragu.');
-       setUser({name:rk==='admin'?'Admin HR':rk==='karyawan'?'Andi Pratama':'Super Admin',role:ROLE_LABEL[rk],roleKey:rk,email:rk==='admin'?'admin@contoh.id':rk==='karyawan'?'karyawan@contoh.id':'superadmin@contoh.id',employeeId:rk==='karyawan'?1:rk==='admin'?26:25});
+       if(rk&&loginPw==='demo123'){
+         setUser({name:rk==='admin'?'Admin HR':rk==='karyawan'?'Andi Pratama':'Super Admin',role:ROLE_LABEL[rk],roleKey:rk,email:rk==='admin'?'admin@contoh.id':rk==='karyawan'?'karyawan@contoh.id':'superadmin@contoh.id',employeeId:rk==='karyawan'?1:rk==='admin'?26:25});
+         return;
+       }
+       const akun=akunLogin.find((a:any)=>a.status==='Aktif'&&(loginMode==='email'
+         ?a.email===identifier.toLowerCase()
+         :loginMode==='employee'
+           ?String(emps.find(e=>e.id===a.employee_id)?.nik||'').toUpperCase()===identifier.toUpperCase()
+           :norm(emps.find(e=>e.id===a.employee_id)?.phone||'')===norm(identifier)));
+       if(!akun||akun.passwordHash!==await hashDemo(loginPw))throw new Error('Identitas atau kata sandi salah. Akun yang baru diundang harus diaktifkan dulu lewat tautan email.');
+       setUser({name:akun.name,role:ROLE_LABEL[akun.role],roleKey:akun.role,email:akun.email,employeeId:akun.employee_id});
        return;
      }
      const j=await api('/api/auth/login','',{method:'POST',body:JSON.stringify({identifierType:loginMode,identifier,email:loginEmail,password:loginPw,captchaToken,captchaSimulation:!captchaCfg?.captcha?.siteKey&&captchaOk})});
@@ -885,6 +904,61 @@ export default function App(){
      const j=await api('/api/auth/sso/start','',{method:'POST',body:JSON.stringify({domain})});
      if(j.redirectUrl)location.href=j.redirectUrl; else setLoginInfo(j.message||'SSO belum dikonfigurasi.');
    }catch(e){gagal(e)}finally{setLoginBusy(false)}
+ };
+ const undangAkun=async(emp:Emp,email:string,role:string)=>{
+   const bersih=email.trim().toLowerCase();
+   if(server){
+     const j=await api('/api/accounts/invite',token,{method:'POST',body:JSON.stringify({employee_id:emp.id,email:bersih,role})});
+     setAkunEmailSiap(!!j.emailConfigured);setAkunPesan(j.message||'');
+     if(j.activationLink)setAkunTautanDemo(j.activationLink);
+     try{const ak=await api('/api/accounts',token);setAkunLogin(ak.accounts||[])}catch{}
+     return j;
+   }
+   // Demo lokal/GitHub Pages tidak punya SMTP: jangan pura-pura email terkirim.
+   // Tautan aktivasi ditampilkan hanya di browser demo ini agar alurnya bisa diuji.
+   const lama=akunLogin.find((a:any)=>a.email===bersih||a.employee_id===emp.id);
+   if(lama?.status==='Aktif')throw new Error('Karyawan/email ini sudah punya akun aktif.');
+   const tokenDemo=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
+   const akun={id:lama?.id||Date.now(),name:emp.name,email:bersih,role,employee_id:emp.id,employee_name:emp.name,
+     employee_code:emp.nik,status:'Menunggu aktivasi',token:tokenDemo,expiresAt:new Date(Date.now()+72*3600*1000).toISOString()};
+   setAkunLogin(lama?akunLogin.map((a:any)=>a.id===lama.id?akun:a):[akun,...akunLogin]);
+   const link=`${location.origin}${location.pathname}?demo=1#/aktivasi?token=${tokenDemo}`;
+   setAkunEmailSiap(false);setAkunTautanDemo(link);
+   const message='SIMULASI DEMO: email tidak dikirim karena belum ada VPS/SMTP. Akun pending dibuat; tautan aktivasi demo ada di Pengaturan → Akun Login.';
+   setAkunPesan(message);
+   return {ok:true,emailSent:false,emailConfigured:false,message,activationLink:link,account:akun};
+ };
+ const kirimUlangUndangan=async(akun:any)=>{
+   const emp=emps.find(e=>e.id===akun.employee_id);
+   if(!emp)return say('Data karyawan akun ini tidak ditemukan.');
+   try{
+     if(server){const j=await api(`/api/accounts/${akun.id}/resend`,token,{method:'POST',body:'{}'});
+       setAkunEmailSiap(!!j.emailConfigured);setAkunPesan(j.message||'');if(j.activationLink)setAkunTautanDemo(j.activationLink);
+       const ak=await api('/api/accounts',token);setAkunLogin(ak.accounts||[]);say(j.message||'Undangan dikirim ulang.');}
+     else{const j=await undangAkun(emp,akun.email,akun.role);say(j.message)}
+   }catch(err){gagal(err)}
+ };
+ const aktifkanAkun=async()=>{
+   if(!aktivasi||aktivasiBusy)return;
+   if(aktivasiPw.length<8){setApiError('Kata sandi minimal 8 karakter.');tandaiSalah('[data-aktivasi-field="password"]','Kata sandi minimal 8 karakter.');return}
+   if(aktivasiPw!==aktivasiPw2){setApiError('Konfirmasi kata sandi tidak sama.');tandaiSalah('[data-aktivasi-field="confirmation"]','Konfirmasi kata sandi tidak sama.');return}
+   setAktivasiBusy(true);setApiError('');
+   try{
+     if(server){
+       const j=await api('/api/auth/activate','',{method:'POST',body:JSON.stringify({token:aktivasi.token,password:aktivasiPw,password_confirmation:aktivasiPw2})});
+       setToken(j.token);setUser({name:j.user.name,role:ROLE_LABEL[j.user.role]||j.user.role,roleKey:j.user.role,email:j.user.email,employeeId:j.user.employee_id,photo:j.user.photo||''});
+       history.replaceState(null,'',location.pathname+location.search);setAktivasi(null);
+       await muatServer(j.token);say(j.message||'Akun berhasil diaktifkan.');
+     }else{
+       const akun=akunLogin.find((a:any)=>a.token===aktivasi.token&&a.status!=='Aktif'&&new Date(a.expiresAt).getTime()>Date.now());
+       if(!akun)throw new Error('Tautan sudah kedaluwarsa atau sudah dipakai. Minta Super Admin/Admin mengirim ulang undangan.');
+       const aktif={...akun,status:'Aktif',token:'',passwordHash:await hashDemo(aktivasiPw),activated_at:new Date().toISOString()};
+       setAkunLogin(akunLogin.map((a:any)=>a.id===akun.id?aktif:a));
+       setUser({name:akun.name,role:ROLE_LABEL[akun.role],roleKey:akun.role,email:akun.email,employeeId:akun.employee_id});
+       history.replaceState(null,'',location.pathname+location.search);setAktivasi(null);
+       say('Akun demo berhasil diaktifkan. Kamu sudah masuk.');
+     }
+   }catch(err){gagal(err)}finally{setAktivasiBusy(false)}
  };
  const keluar=()=>{setToken('');setUser(null);setRecapApi(null);setPayrollApi(null)};
  const kompresFoto=(f:File,ukuran:number,cb:(d:string)=>void)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=ukuran;c.height=ukuran;const sisi=Math.min(img.width,img.height);c.getContext('2d')?.drawImage(img,(img.width-sisi)/2,(img.height-sisi)/2,sisi,sisi,0,0,ukuran,ukuran);cb(c.toDataURL('image/jpeg',0.82))};img.src=URL.createObjectURL(f)};
@@ -915,6 +989,20 @@ export default function App(){
        <div className="captchaMark"><Icon n="check" size={25}/><b>Lockin Verify</b><small>{en?'Demo simulation':'Simulasi demo'}</small></div></>}
    </div>;
    const passwordField=<label className="loginField"><span>{en?'Password':'Kata sandi'}</span><span className="pwWrap"><input data-login-field="password" type={showPw?'text':'password'} autoComplete="current-password" value={loginPw} onChange={e=>setLoginPw(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/><button type="button" aria-label={showPw?(en?'Hide password':'Sembunyikan kata sandi'):(en?'Show password':'Tampilkan kata sandi')} onClick={()=>setShowPw(!showPw)}><Icon n="eye" size={21}/></button></span></label>;
+   if(aktivasi){
+     return <div className="loginPage"><main className="loginMain"><section className="loginCard activationCard reveal" aria-label="Aktivasi akun Lockin">
+       <div className="loginBrand"><div className="brandLockin"><img className="lockinLogo" src="lockin-logo.svg" alt="Logo Lockin"/><div><span>lockin</span><b>account</b></div></div></div>
+       <div className="loginHero"><div className="loginAppIcon"><img src="lockin-logo.svg" alt="Logo Lockin"/></div>
+       <h1>{aktivasi.purpose==='reset'?'Buat kata sandi baru':'Aktifkan akun Lockin'}</h1>
+       <p>Buat kata sandi sendiri untuk masuk dari HP kamu. Admin tidak mengetahui kata sandi ini.</p></div>
+       <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?'Memeriksa server…':modeLabel}</span>{!server&&<small>DEMO · EMAIL TIDAK DIKIRIM</small>}</p>
+       {apiError&&<div className="banner error" role="alert">{apiError}</div>}
+       <label className="loginField"><span>Kata sandi baru</span><input data-aktivasi-field="password" type="password" autoComplete="new-password" minLength={8} value={aktivasiPw} onChange={e=>setAktivasiPw(e.target.value)} placeholder="Minimal 8 karakter"/></label>
+       <label className="loginField"><span>Konfirmasi kata sandi</span><input data-aktivasi-field="confirmation" type="password" autoComplete="new-password" minLength={8} value={aktivasiPw2} onChange={e=>setAktivasiPw2(e.target.value)} onKeyDown={e=>e.key==='Enter'&&aktifkanAkun()}/></label>
+       <button className="loginSubmit" disabled={aktivasiBusy||mode==='memeriksa'} onClick={aktifkanAkun}>{aktivasiBusy?'Mengaktifkan…':mode==='memeriksa'?'Memeriksa server…':'Aktifkan & masuk'}</button>
+       <button className="loginForgot" onClick={()=>{history.replaceState(null,'',location.pathname+location.search);setAktivasi(null);setApiError('')}}>Kembali ke halaman masuk</button>
+     </section></main>{toast&&<div className="toast">{toast}</div>}</div>;
+   }
    const loginStatusCards=[
      {title:en?'GPS + selfie attendance':'Absensi GPS + selfie',detail:en?'Ready for today':'Siap untuk hari ini',state:en?'Active':'Aktif'},
      {title:en?'Approval workflow':'Alur persetujuan',detail:en?'Leave, overtime & corrections':'Cuti, lembur & koreksi',state:en?'Done':'Selesai'},
@@ -1032,12 +1120,14 @@ export default function App(){
  const simpanKaryawan=async(emp:Emp,editId?:number,diam=false)=>{
    if(server){ try{
      const body={...empKeBody(emp)};
-     if(editId)await api(`/api/employees/${editId}`,token,{method:'PUT',body:JSON.stringify(body)});
-     else await api('/api/employees',token,{method:'POST',body:JSON.stringify(body)});
+     let tersimpan=emp;
+     if(editId){const j=await api(`/api/employees/${editId}`,token,{method:'PUT',body:JSON.stringify(body)});tersimpan={...emp,...(j?.id?mapEmp(j):{})};}
+     else{const j=await api('/api/employees',token,{method:'POST',body:JSON.stringify(body)});tersimpan=j?.id?mapEmp(j):emp;}
      await muatServer(token);
+     setModal(null);if(!diam)say('Data karyawan tersimpan.');return tersimpan;
    }catch(err){gagal(err);return false} }
    else setEmps(editId?emps.map(x=>x.id===editId?{...emp,id:editId}:x):[emp,...emps]);
-   setModal(null);if(!diam)say('Data karyawan tersimpan.');return true};
+   setModal(null);if(!diam)say('Data karyawan tersimpan.');return editId?{...emp,id:editId}:emp};
  const hapusKaryawan=async(emp:Emp)=>{
    if(server){ try{await api(`/api/employees/${emp.id}`,token,{method:'DELETE'});await muatServer(token)}catch(err){return gagal(err)} }
    else setEmps(emps.filter(x=>x.id!==emp.id));
@@ -1063,7 +1153,33 @@ export default function App(){
    else setShifts(shifts.filter(x=>x.id!==s.id));
    say('Shift '+s.name+' dihapus.')};;
 
- const getGps=(diam=false)=>{if(!navigator.geolocation){say('GPS tidak didukung browser ini.');return}setGpsBusy(true);navigator.geolocation.getCurrentPosition(p=>{const d=distM(settings.lat,settings.lng,p.coords.latitude,p.coords.longitude);setGps({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),dist:d});setGpsBusy(false);if(!diam)say(d<=settings.radius?'Lokasi di dalam radius kantor.':'Di luar radius — clock tetap bisa, masuk persetujuan.')},()=>{setGpsBusy(false);say('Izin lokasi ditolak. Aktifkan GPS lalu coba lagi.')},{enableHighAccuracy:true,timeout:10000,maximumAge:30000})};
+ const getGps=(diam=false)=>{
+   if(!navigator.geolocation){say('GPS tidak didukung browser ini.');return}
+   setGpsBusy(true);
+   let terbaik:any=null;let selesai=false;
+   const baca=(p:GeolocationPosition)=>{
+     const d=distM(settings.lat,settings.lng,p.coords.latitude,p.coords.longitude);
+     const hasil={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),dist:d,timestamp:p.timestamp};
+     if(!terbaik||hasil.acc<terbaik.acc)terbaik=hasil;
+     return hasil;
+   };
+   const akhir=(hasil:any)=>{
+     if(selesai)return;selesai=true;navigator.geolocation.clearWatch(watchId);setGpsBusy(false);
+     if(!hasil){say('Izin lokasi ditolak atau GPS belum terbaca. Aktifkan GPS di area terbuka lalu coba lagi.');return}
+     setGps(hasil);
+     if(!diam){
+       const batas=settings.gpsAccuracyMax??50;
+       const dalam=settings.radiusStrict===false?hasil.dist<=settings.radius:hasil.dist+hasil.acc<=settings.radius;
+       say(hasil.acc>batas?`GPS belum cukup akurat (±${hasil.acc} m, batas ±${batas} m). Pindah ke area terbuka lalu muat ulang.`
+         :dalam?'Lokasi terbukti di dalam radius ketat kantor.':'Di luar radius ketat — clock tetap tercatat dan masuk persetujuan.');
+     }
+   };
+   const watchId=navigator.geolocation.watchPosition(p=>{
+     const hasil=baca(p);setGps(hasil);
+     if(hasil.acc<=20)akhir(hasil);
+   },()=>akhir(terbaik),{enableHighAccuracy:true,timeout:10000,maximumAge:0});
+   window.setTimeout(()=>akhir(terbaik),6500);
+ };
  const startCam=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});streamRef.current=s;setCamOn(true);setTimeout(()=>{if(videoRef.current)videoRef.current.srcObject=s},50)}catch{say('Kamera tidak bisa dibuka. Pakai tombol upload foto.')}};
  const stopCam=()=>{streamRef.current?.getTracks().forEach(t=>t.stop());setCamOn(false)};
  const capture=()=>{const v=videoRef.current;if(!v)return;const c=document.createElement('canvas');const w=640;c.width=w;c.height=Math.round(w*v.videoHeight/Math.max(1,v.videoWidth));c.getContext('2d')?.drawImage(v,0,0,c.width,c.height);setSelfie(c.toDataURL('image/jpeg',0.72));stopCam();say('Selfie terambil & terkompres (±80–120 KB).')};
@@ -1072,7 +1188,12 @@ export default function App(){
     if(settings.gps&&!gps){tandaiSalah('[data-validasi="gps"]','Ambil lokasi GPS dulu.');say('Ambil lokasi GPS dulu.');return null}
     // Swafoto opsional seperti Talenta mobile; GPS tetap mengikuti pengaturan Super Admin.
     const now=new Date();const time=now.toTimeString().slice(0,5);
-    const outside=!!(gps&&gps.dist>settings.radius);
+    if(settings.gps&&gps&&(gps.acc>(settings.gpsAccuracyMax??50)||Math.abs(Date.now()-(gps.timestamp||0))>60000)){
+      tandaiSalah('[data-validasi="gps"]','GPS belum cukup akurat atau sudah basi. Muat ulang GPS di area terbuka.');
+      say(`GPS belum cukup akurat (±${gps.acc} m, batas ±${settings.gpsAccuracyMax??50} m) atau sudah basi. Muat ulang GPS lalu segera kirim.`);
+      return null;
+    }
+    const outside=!!(gps&&(settings.radiusStrict===false?gps.dist>settings.radius:gps.dist+gps.acc>settings.radius));
     const menit=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3,5));
     let selisih=menit(time)-menit(ownShift.start); if(selisih<-720)selisih+=1440;
     const telat=type==='Masuk'&&selisih>(ownShift.grace||0);
@@ -1080,14 +1201,14 @@ export default function App(){
     const note=catatan.trim()||(outside?'Menunggu persetujuan':selfie?'GPS + swafoto':'GPS · swafoto opsional tidak diambil');
     if(server){
       try{
-        const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:ownEmpId,type,lat:gps?.lat,lng:gps?.lng,selfie,note:catatan.trim()})});
+        const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:ownEmpId,type,lat:gps?.lat,lng:gps?.lng,accuracy:gps?.acc,gps_timestamp:gps?.timestamp,selfie,note:catatan.trim()})});
         await muatServer(token); setSelfie('');
         return {type,time,status:j.status||status,outside:j.status==='Di luar radius',telat:(j.status||status)==='Telat',dist:j.distance??gps?.dist};
       }catch(err){gagal(err);return null}
     }
-    const rec:Att={id:Date.now(),empId:ownEmpId,date:today(),type,time,lat:gps?.lat,lng:gps?.lng,dist:gps?.dist,status,selfie,note};
+    const rec:Att={id:Date.now(),empId:ownEmpId,date:today(),type,time,lat:gps?.lat,lng:gps?.lng,dist:gps?.dist,acc:gps?.acc,status,selfie,note};
     setAtts([rec,...atts]);
-    if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius (${gps.dist} m)`,status:'Menunggu',...ruteUntuk(ownEmp?.level||'',rute)},...reqs]);
+    if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius ketat (${gps.dist} m, akurasi ±${gps.acc} m, radius ${settings.radius} m)`,status:'Menunggu',...ruteUntuk(ownEmp?.level||'',rute)},...reqs]);
     setSelfie('');
     return {type,time,status,outside,telat,dist:gps?.dist};
   };
@@ -1667,7 +1788,7 @@ export default function App(){
      <div className="clockShiftChip"><span>{ownShiftName}</span><b><Icon n="calendar" size={18}/>{tanggalJadwal} ({ownShift.start} - {ownShift.end})</b></div>
      <div className="clockMap"><PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={430}/></div>
      <section className="clockSheet">
-       <div className="clockGpsStatus" data-validasi="gps" tabIndex={-1}>{gps?<><Icon n="pin" size={20}/><span><b>{gps.dist<=settings.radius?'Di dalam radius kantor':'Di luar radius kantor'}</b><small>{gps.dist} m dari kantor · akurasi ±{gps.acc} m{gps.dist>settings.radius?' · tetap tercatat, masuk persetujuan':''}</small></span></>:<><Icon n="pin" size={20}/><span><b>{gpsBusy?'Mencari lokasi GPS…':'Lokasi belum terdeteksi'}</b><small>Aktifkan izin lokasi, lalu muat ulang GPS.</small></span><button onClick={()=>getGps()}>Ambil GPS</button></>}</div>
+       <div className="clockGpsStatus" data-validasi="gps" tabIndex={-1}>{gps?<><Icon n="pin" size={20}/><span><b>{(settings.radiusStrict===false?gps.dist<=settings.radius:gps.dist+gps.acc<=settings.radius)?'Di dalam radius ketat kantor':'Di luar radius ketat kantor'}</b><small>{gps.dist} m dari kantor · akurasi ±{gps.acc} m · batas akurasi ±{settings.gpsAccuracyMax??50} m{(settings.radiusStrict===false?gps.dist>settings.radius:gps.dist+gps.acc>settings.radius)?' · tetap tercatat, masuk persetujuan':''}</small></span></>:<><Icon n="pin" size={20}/><span><b>{gpsBusy?'Mencari lokasi GPS…':'Lokasi belum terdeteksi'}</b><small>Aktifkan izin lokasi, lalu muat ulang GPS.</small></span><button onClick={()=>getGps()}>Ambil GPS</button></>}</div>
        <label className="clockNote"><Icon n="form" size={21}/><input value={clockNote} onChange={e=>setClockNote(e.target.value)} placeholder="Catatan (opsional)"/></label>
        <div className="clockSelfie">
          {camOn?<><video ref={videoRef} autoPlay playsInline muted/><div><button className="primary" onClick={capture}>Ambil swafoto</button><button onClick={stopCam}>Tutup kamera</button></div></>
@@ -1675,7 +1796,7 @@ export default function App(){
          :<button className="clockSelfieBtn" onClick={startCam}><span><Icon n="camera" size={22}/>Ambil swafoto (opsional)</span><Icon n="chevR" size={20}/></button>}
          {!camOn&&!selfie&&<label className="clockUpload">Unggah foto<input type="file" accept="image/*" capture="user" hidden onChange={e=>e.target.files?.[0]&&uploadSelfie(e.target.files[0])}/></label>}
        </div>
-       <button className="clockSubmit" disabled={clockBusy||(settings.gps&&!gps)} onClick={submitClock}>{clockBusy?'Mengirim…':'Kirim'}</button>
+       <button className="clockSubmit" disabled={clockBusy||gpsBusy||(settings.gps&&(!gps||gps.acc>(settings.gpsAccuracyMax??50)))} onClick={submitClock}>{clockBusy?'Mengirim…':'Kirim'}</button>
      </section>
    </>:<>
      <header className="clockSuccessHead"><button aria-label="Tutup" onClick={()=>setClockFlow(null)}><Icon n="x" size={28}/></button></header>
@@ -1990,6 +2111,8 @@ export default function App(){
       {attTab==='pengaturan'&&<section className="card reveal attCard"><h3>Pengaturan Absensi</h3>
         <div className="kv"><span>Titik kantor</span><b>{settings.lat.toFixed(5)}, {settings.lng.toFixed(5)}</b></div>
         <div className="kv"><span>Radius GPS</span><b>{settings.radius} meter</b></div>
+        <div className="kv"><span>Mode radius</span><b>{settings.radiusStrict===false?'Biasa':'Ketat (jarak + akurasi ≤ radius)'}</b></div>
+        <div className="kv"><span>Batas akurasi GPS</span><b>±{settings.gpsAccuracyMax??50} meter</b></div>
         <div className="kv"><span>Swafoto opsional</span><b>{settings.selfie?'Ya':'Tidak'}</b></div>
         <div className="kv"><span>Wajib GPS</span><b>{settings.gps?'Ya':'Tidak'}</b></div>
         <p className="muted">Hanya <b>Super Admin</b> yang dapat mengubah titik dan radius, melalui menu Pengaturan atau Perusahaan. Admin dan Karyawan hanya melihat (read-only), termasuk di menu Absensi ini.</p>
@@ -2103,10 +2226,15 @@ export default function App(){
   {view==='addEmployee'&&(isKaryawan
     ?<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Menambah karyawan dilakukan Super Admin/Admin. Sebagai User (Employee), gunakan ESS.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>
     :<WizardTambah shifts={shifts} emps={emps} isSuper={isSuper} say={say} go={go} onCancel={()=>go('employees')}
-      onSave={async(emp:Emp,undang:boolean,email:string)=>{
-        const ok=await simpanKaryawan(emp,undefined,true);
-        if(ok){go('employees');say(undang?`Karyawan ${emp.name} tersimpan. Undangan ESS dikirim ke ${email} (demo).`:`Karyawan ${emp.name} tersimpan tanpa undangan.`)}
-        return ok;}}/>)}
+      onSave={async(emp:Emp,undang:boolean,email:string,role:string)=>{
+        const tersimpan=await simpanKaryawan(emp,undefined,true);
+        if(tersimpan){
+          if(undang){
+            try{const j=await undangAkun(tersimpan,email,role);go('settings');say(`Karyawan ${emp.name} tersimpan. ${j.message}`)}
+            catch(err){go('settings');gagal(err)}
+          }else{go('employees');say(`Karyawan ${emp.name} tersimpan tanpa undangan.`)}
+        }
+        return tersimpan;}}/>)}
   {view==='transfer'&&(isKaryawan
     ?<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Pindah karyawan diatur Super Admin/Admin.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>
     :<PindahKaryawan emps={emps} shifts={shifts} transfers={transfers} say={say} go={go} exportCsv={exportCsv} exportExcel={exportExcel}
@@ -2722,7 +2850,7 @@ export default function App(){
 
   {view==='settings'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan</h1>
     {!isSuper&&<div className="banner warn">Pengaturan perusahaan & jalur approval hanya diubah Super Admin. {isAdmin?'Admin tetap bisa input karyawan, saldo cuti, absensi, dan jadwal.':''}</div>}
-    <form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),selfie:f.get('selfie')==='on',gps:f.get('gps')==='on'};
+    <form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on'};
       if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
       else setSettings(baru);
       say('Pengaturan tersimpan.')}}>
@@ -2731,6 +2859,8 @@ export default function App(){
       <label>Garis lintang kantor<input name="lat" type="number" step="any" min="-90" max="90" defaultValue={settings.lat} required/></label>
       <label>Garis bujur kantor<input name="lng" type="number" step="any" min="-180" max="180" defaultValue={settings.lng} required/></label>
       <label>Radius GPS (meter)<input name="radius" type="number" min="10" max="5000" defaultValue={settings.radius} required/></label>
+      <label>Batas akurasi GPS (meter)<input name="gpsAccuracyMax" type="number" min="10" max="200" defaultValue={settings.gpsAccuracyMax??50} required/><small className="muted">Absensi ditolak bila akurasi GPS lebih buruk dari batas ini. Default ketat: 50 m.</small></label>
+      <label className="check"><input name="radiusStrict" type="checkbox" defaultChecked={settings.radiusStrict!==false}/> Radius ketat: jarak + akurasi GPS harus ≤ radius</label>
       <label className="check"><input name="selfie" type="checkbox" defaultChecked={settings.selfie}/> Tampilkan swafoto opsional</label>
       <label className="check"><input name="gps" type="checkbox" defaultChecked={settings.gps}/> Wajib GPS</label>
       </fieldset>
@@ -2741,7 +2871,37 @@ export default function App(){
     <h3 className="appsTitle">Peta Radius GPS Kantor</h3>
     <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={320}
       editable={isSuper} onPick={(la,ln)=>simpanInfoPerusahaan({...settings,lat:la,lng:ln})}/>
-    <p className="muted">Lingkaran hijau = area absensi dalam radius {settings.radius} m. Di luar radius tetap tercatat dan masuk persetujuan sesuai jalur approval.</p>
+    <p className="muted">Lingkaran hijau = radius {settings.radius} m. Mode ketat: jarak + akurasi GPS harus ≤ radius; akurasi wajib ≤ ±{settings.gpsAccuracyMax??50} m dan lokasi tidak boleh basi. Di luar radius tetap tercatat dan masuk persetujuan.</p>
+
+    {bisaInput&&<><h3 className="appsTitle">Akun Login & Undangan Aktivasi</h3>
+    <p className="muted">Hanya <b>Super Admin</b> dan <b>Admin</b> yang bisa membuat akun. Admin hanya membuat akun Karyawan; akun Admin/Super Admin hanya oleh Super Admin. User menerima tautan email sekali pakai, membuat kata sandi sendiri di HP, lalu langsung masuk.</p>
+    {(!server||akunEmailSiap===false)&&<div className="banner warn"><Icon n="warn" size={17}/><span>{server?'SMTP belum dikonfigurasi di VPS, jadi email aktivasi belum benar-benar terkirim. Akun tetap pending; atur SMTP lalu kirim ulang undangan.':'Demo lokal/GitHub Pages belum punya VPS/SMTP, jadi email tidak dikirim. Tautan aktivasi demo ditampilkan di bawah hanya untuk menguji alur.'}</span></div>}
+    {akunEmailSiap===true&&<div className="banner info"><Icon n="check" size={17}/><span>SMTP server terkonfigurasi. Undangan aktivasi dikirim ke email user dan berlaku 72 jam.</span></div>}
+    {akunPesan&&<div className="banner info" role="status">{akunPesan}</div>}
+    {akunTautanDemo&&<div className="accountInviteLink"><label>Tautan aktivasi demo (jangan bagikan)<input readOnly value={akunTautanDemo} onFocus={e=>e.currentTarget.select()}/></label>
+      <div className="row wrap"><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(akunTautanDemo);say('Tautan aktivasi demo disalin.')}catch{say('Salin tautan secara manual.')}}}>Salin tautan</button>
+      <a className="fileBtn" href={akunTautanDemo}>Buka aktivasi</a></div></div>}
+    <form className="formGrid accountInviteForm" onSubmit={async e=>{e.preventDefault();
+      const emp=emps.find(x=>x.id===Number(akunForm.empId))||emps[0];
+      if(!emp)return say('Pilih karyawan dulu.');
+      try{const j=await undangAkun(emp,akunForm.email||emp.email||'',akunForm.role);say(j.message)}catch(err){gagal(err)}}}>
+      <label>Karyawan<PilihCustom value={akunForm.empId||emps[0]?.id||''} onChange={e=>{const emp=emps.find(x=>x.id===Number(e.target.value));setAkunForm({empId:Number(e.target.value),email:emp?.email||'',role:akunForm.role})}}>
+        {emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.nik} · {e.dept}</option>)}</PilihCustom></label>
+      <label>Email undangan<input type="email" required value={akunForm.email||emps.find(x=>x.id===Number(akunForm.empId||emps[0]?.id))?.email||''} onChange={e=>setAkunForm({...akunForm,email:e.target.value})} placeholder="nama@perusahaan.id"/></label>
+      <label>Akses akun<PilihCustom value={akunForm.role} onChange={e=>setAkunForm({...akunForm,role:e.target.value})}>
+        <option value="karyawan">User (Employee) · ESS</option>
+        {isSuper&&<option value="admin">Admin</option>}
+        {isSuper&&<option value="super_admin">Super Admin</option>}
+      </PilihCustom></label>
+      <button className="primary">Buat akun & kirim undangan</button>
+    </form>
+    <div className="tableWrap"><table><thead><tr><th>Nama</th><th>Email</th><th>Akses</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+      {akunLogin.map((a:any)=><tr key={a.id}><td><b>{a.name}</b><small className="cellSub">{a.employee_code||''} {a.employee_name&&a.employee_name!==a.name?'· '+a.employee_name:''}</small></td>
+        <td>{a.email}</td><td>{ROLE_LABEL[a.role]||a.role}</td>
+        <td><span className={'tag '+(a.status==='Aktif'?'ok':'warnTag')}>{a.status||'Menunggu aktivasi'}</span></td>
+        <td>{a.status!=='Aktif'&&(isSuper||a.role==='karyawan')?<button className="small" onClick={()=>kirimUlangUndangan(a)}>Kirim ulang</button>:'-'}</td></tr>)}
+    </tbody></table>{akunLogin.length===0&&<p className="emptyNote">Belum ada akun login yang ditampilkan.</p>}</div>
+    </>}
     <h3 className="appsTitle">Jalur Approval Berdasarkan Job Position</h3>
     <p className="muted">Secara default semua request karyawan diteruskan ke <b>Super Admin</b>. Bila jabatan pemohon punya jalur di bawah, request diteruskan ke jabatan tersebut (Super Admin tetap bisa memutuskan).</p>
     <form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah jalur approval.');const f=new FormData(e.currentTarget);const baru:any={};
@@ -3476,7 +3636,7 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
      gender:d.gender,shift:d.shift,join:d.join,leaveBalance:Number(d.leaveBalance||12),
      email:d.email,phone:d.phone,birthPlace:d.birthPlace,birthDate:d.birthDate,marital:d.marital,religion:d.religion,blood:d.blood,
      address:d.sameAddress?d.citizenAddress:d.residential};
-   await onSave(emp,!!d.undang,d.email);};
+   await onSave(emp,!!d.undang,d.email,d.role);};
  return <div className="wizardWrap">
   <section className="card reveal wizardMain">
     <button className="link" onClick={onCancel}>Daftar karyawan</button>
@@ -3563,7 +3723,7 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
         {isSuper&&<option value="admin">Admin (input data, tanpa gaji/pajak)</option>}
       </PilihCustom></label>
       <label className="check"><input type="checkbox" checked={d.undang} onChange={e=>set('undang',e.target.checked)}/>
-        Kirim undangan login ke {d.email||'email karyawan'} (demo)</label>
+        Kirim undangan aktivasi ke {d.email||'email karyawan'} — user membuat kata sandi sendiri</label>
     </div>}
     <div className="wizardFoot">
       <button onClick={step===1?onCancel:()=>setStep(step-1)}>{step===1?'Batal':'Kembali'}</button>
