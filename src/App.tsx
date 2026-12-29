@@ -394,6 +394,7 @@ function TanggalCustom(props:KontrolProps){
   const awal=nilai?nilai.split('-').map(Number):null;
   const[lihat,setLihat]=useState(()=>{const d=new Date();
     return{y:awal?awal[0]:d.getFullYear(),m:awal?awal[1]-1:d.getMonth()}});
+  const[mode,setMode]=useState<'hari'|'bulan'|'tahun'>('hari');
   const atur=(v:string)=>{
     if(!terkendali)setNilaiDalam(v);
     if(wrapRef.current)bersihkanSalah(wrapRef.current.querySelector('.customTrigger') as HTMLElement);
@@ -406,6 +407,19 @@ function TanggalCustom(props:KontrolProps){
   const sel=[];
   for(let i=0;i<hariPertama;i++)sel.push(null);
   for(let d=1;d<=jumlahHari;d++)sel.push(d);
+  const tahunAwal=lihat.y-5;
+  const bulanMati=(y:number,m:number)=>{
+    const awalBulan=isoTanggal(y,m,1);
+    const akhirBulan=isoTanggal(y,m,new Date(y,m+1,0).getDate());
+    return !!((min&&akhirBulan<min)||(max&&awalBulan>max));
+  };
+  const tahunMati=(y:number)=>!!((min&&y<Number(min.slice(0,4)))||(max&&y>Number(max.slice(0,4))));
+  const judul=mode==='hari'?NAMA_BULAN[lihat.m]+' '+lihat.y:mode==='bulan'?String(lihat.y):tahunAwal+' – '+(tahunAwal+11);
+  const geserJudul=(arah:number)=>{
+    if(mode==='hari')geser(arah);
+    else if(mode==='bulan')setLihat(s=>({...s,y:s.y+arah}));
+    else setLihat(s=>({...s,y:s.y+arah*12}));
+  };
   return <div ref={wrapRef} className={'customField '+(className||'')}>
     {name&&<input type="hidden" name={name} value={nilai}/>}
     <button type="button" {...data} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
@@ -413,27 +427,44 @@ function TanggalCustom(props:KontrolProps){
       className={'customTrigger'+(open?' open':'')+(!nilai?' placeholder':'')}
       onClick={e=>{e.preventDefault();if(disabled)return;
         if(!open){const a=nilai?nilai.split('-').map(Number):null;const d=new Date();
-          setLihat({y:a?a[0]:d.getFullYear(),m:a?a[1]-1:d.getMonth()});buka()}else setOpen(false)}}>
+          setLihat({y:a?a[0]:d.getFullYear(),m:a?a[1]-1:d.getMonth()});setMode('hari');buka()}else setOpen(false)}}>
       <span className="customTriggerText">{nilai?labelTanggal(nilai):'Pilih tanggal'}</span>
       <span className="customChev"><Icon n="calendar" size={17}/></span>
     </button>
     {open&&<div className="customPop customPopTanggal" style={pos?{...pos,width:Math.min(Math.max(pos.width,300),340),left:Math.min(pos.left,window.innerWidth-348)}:undefined}>
       <div className="kalHead">
-        <button type="button" aria-label="Bulan sebelumnya" onClick={e=>{e.preventDefault();e.stopPropagation();geser(-1)}}><Icon n="chevL" size={16}/></button>
-        <b>{NAMA_BULAN[lihat.m]} {lihat.y}</b>
-        <button type="button" aria-label="Bulan berikutnya" onClick={e=>{e.preventDefault();e.stopPropagation();geser(1)}}><Icon n="chevR" size={16}/></button>
+        <button type="button" aria-label={mode==='hari'?'Bulan sebelumnya':mode==='bulan'?'Tahun sebelumnya':'12 tahun sebelumnya'} onClick={e=>{e.preventDefault();e.stopPropagation();geserJudul(-1)}}><Icon n="chevL" size={16}/></button>
+        {mode==='tahun'
+          ?<b>{judul}</b>
+          :<button type="button" className="kalJudulBtn" aria-label={mode==='hari'?'Pilih bulan dan tahun':'Pilih tahun'}
+            onClick={e=>{e.preventDefault();e.stopPropagation();setMode(mode==='hari'?'bulan':'tahun')}}>
+            <b>{judul}</b><Icon n="chevD" size={15}/>
+          </button>}
+        <button type="button" aria-label={mode==='hari'?'Bulan berikutnya':mode==='bulan'?'Tahun berikutnya':'12 tahun berikutnya'} onClick={e=>{e.preventDefault();e.stopPropagation();geserJudul(1)}}><Icon n="chevR" size={16}/></button>
       </div>
-      <div className="kalGrid kalHari">{NAMA_HARI.map(h=><span key={h}>{h}</span>)}</div>
-      <div className="kalGrid">
-        {sel.map((d,i)=>{
-          if(!d)return <span key={'k'+i}/>;
-          const iso=isoTanggal(lihat.y,lihat.m,d);
-          const mati=(min&&iso<min)||(max&&iso>max);
-          return <button key={iso} type="button" disabled={!!mati}
-            className={'kalHariBtn'+(iso===nilai?' selected':'')+(iso===hariIni?' hariIni':'')}
-            onClick={e=>{e.preventDefault();e.stopPropagation();atur(iso);setOpen(false)}}>{d}</button>;
-        })}
-      </div>
+      {mode==='hari'&&<>
+        <div className="kalGrid kalHari">{NAMA_HARI.map(h=><span key={h}>{h}</span>)}</div>
+        <div className="kalGrid">
+          {sel.map((d,i)=>{
+            if(!d)return <span key={'k'+i}/>;
+            const iso=isoTanggal(lihat.y,lihat.m,d);
+            const mati=(min&&iso<min)||(max&&iso>max);
+            return <button key={iso} type="button" disabled={!!mati}
+              className={'kalHariBtn'+(iso===nilai?' selected':'')+(iso===hariIni?' hariIni':'')}
+              onClick={e=>{e.preventDefault();e.stopPropagation();atur(iso);setOpen(false)}}>{d}</button>;
+          })}
+        </div>
+      </>}
+      {mode==='bulan'&&<div className="bulanGrid kalPilihGrid">
+        {NAMA_BULAN.map((b,i)=><button key={b} type="button" disabled={bulanMati(lihat.y,i)}
+          className={'bulanBtn'+(i===lihat.m?' selected':'')}
+          onClick={e=>{e.preventDefault();e.stopPropagation();setLihat(s=>({...s,m:i}));setMode('hari')}}>{b.slice(0,3)}</button>)}
+      </div>}
+      {mode==='tahun'&&<div className="bulanGrid kalPilihGrid">
+        {Array.from({length:12},(_,i)=>tahunAwal+i).map(y=><button key={y} type="button" disabled={tahunMati(y)}
+          className={'bulanBtn'+(y===lihat.y?' selected':'')}
+          onClick={e=>{e.preventDefault();e.stopPropagation();setLihat(s=>({...s,y}));setMode('bulan')}}>{y}</button>)}
+      </div>}
       <div className="customPopFoot">
         {!required&&<button type="button" className="link dangerLink" onClick={e=>{e.preventDefault();e.stopPropagation();atur('');setOpen(false)}}>Hapus</button>}
         <button type="button" className="link" onClick={e=>{e.preventDefault();e.stopPropagation();atur(hariIni);setOpen(false)}}>Hari ini</button>
@@ -449,35 +480,48 @@ function BulanCustom(props:KontrolProps){
   const nilai=String(terkendali?value:nilaiDalam);
   const{open,setOpen,pos,wrapRef,toggle,buka}=usePopover();
   const[tahun,setTahun]=useState(()=>nilai?Number(nilai.split('-')[0]):new Date().getFullYear());
+  const[mode,setMode]=useState<'bulan'|'tahun'>('bulan');
   const atur=(v:string)=>{
     if(!terkendali)setNilaiDalam(v);
     if(wrapRef.current)bersihkanSalah(wrapRef.current.querySelector('.customTrigger') as HTMLElement);
     onChange?.({target:{value:v,name},currentTarget:{value:v,name}});
   };
   const label=nilai?NAMA_BULAN[Number(nilai.split('-')[1])-1]+' '+nilai.split('-')[0]:'Pilih bulan';
+  const tahunAwal=tahun-5;
   return <div ref={wrapRef} className={'customField '+(className||'')}>
     {name&&<input type="hidden" name={name} value={nilai}/>}
     <button type="button" {...data} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
       aria-label={props['aria-label']} aria-required={required||undefined}
       className={'customTrigger'+(open?' open':'')+(!nilai?' placeholder':'')}
       onClick={e=>{e.preventDefault();if(disabled)return;
-        if(!open){setTahun(nilai?Number(nilai.split('-')[0]):new Date().getFullYear());buka()}else setOpen(false)}}>
+        if(!open){setTahun(nilai?Number(nilai.split('-')[0]):new Date().getFullYear());setMode('bulan');buka()}else setOpen(false)}}>
       <span className="customTriggerText">{label}</span>
       <span className="customChev"><Icon n="calendar" size={17}/></span>
     </button>
     {open&&<div className="customPop customPopTanggal" style={pos?{...pos,width:Math.min(Math.max(pos.width,280),340),left:Math.min(pos.left,window.innerWidth-348)}:undefined}>
       <div className="kalHead">
-        <button type="button" aria-label="Tahun sebelumnya" onClick={e=>{e.preventDefault();e.stopPropagation();setTahun(t=>t-1)}}><Icon n="chevL" size={16}/></button>
-        <b>{tahun}</b>
-        <button type="button" aria-label="Tahun berikutnya" onClick={e=>{e.preventDefault();e.stopPropagation();setTahun(t=>t+1)}}><Icon n="chevR" size={16}/></button>
+        <button type="button" aria-label={mode==='bulan'?'Tahun sebelumnya':'12 tahun sebelumnya'} onClick={e=>{e.preventDefault();e.stopPropagation();setTahun(t=>t+(mode==='bulan'?-1:-12))}}><Icon n="chevL" size={16}/></button>
+        {mode==='bulan'
+          ?<button type="button" className="kalJudulBtn" aria-label="Pilih tahun"
+            onClick={e=>{e.preventDefault();e.stopPropagation();setMode('tahun')}}>
+            <b>{tahun}</b><Icon n="chevD" size={15}/>
+          </button>
+          :<b>{tahunAwal} – {tahunAwal+11}</b>}
+        <button type="button" aria-label={mode==='bulan'?'Tahun berikutnya':'12 tahun berikutnya'} onClick={e=>{e.preventDefault();e.stopPropagation();setTahun(t=>t+(mode==='bulan'?1:12))}}><Icon n="chevR" size={16}/></button>
       </div>
-      <div className="bulanGrid">
-        {NAMA_BULAN.map((b,i)=>{
-          const v=tahun+'-'+String(i+1).padStart(2,'0');
-          return <button key={b} type="button" className={'bulanBtn'+(v===nilai?' selected':'')}
-            onClick={e=>{e.preventDefault();e.stopPropagation();atur(v);setOpen(false)}}>{b.slice(0,3)}</button>;
-        })}
-      </div>
+      {mode==='bulan'
+        ?<div className="bulanGrid">
+          {NAMA_BULAN.map((b,i)=>{
+            const v=tahun+'-'+String(i+1).padStart(2,'0');
+            return <button key={b} type="button" className={'bulanBtn'+(v===nilai?' selected':'')}
+              onClick={e=>{e.preventDefault();e.stopPropagation();atur(v);setOpen(false)}}>{b.slice(0,3)}</button>;
+          })}
+        </div>
+        :<div className="bulanGrid kalPilihGrid">
+          {Array.from({length:12},(_,i)=>tahunAwal+i).map(y=><button key={y} type="button"
+            className={'bulanBtn'+(y===tahun?' selected':'')}
+            onClick={e=>{e.preventDefault();e.stopPropagation();setTahun(y);setMode('bulan')}}>{y}</button>)}
+        </div>}
     </div>}
   </div>;
 }
