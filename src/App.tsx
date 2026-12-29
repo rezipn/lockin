@@ -680,7 +680,7 @@ export default function App(){
  const [akunLogin,setAkunLogin]=useState<any[]>(()=>load('accounts',[]));
  const [akunEmailSiap,setAkunEmailSiap]=useState<boolean|null>(null);
  const [akunPesan,setAkunPesan]=useState(''); const [akunTautanDemo,setAkunTautanDemo]=useState('');
- const [akunForm,setAkunForm]=useState({empId:0,email:'',role:'karyawan'});
+ const [akunForm,setAkunForm]=useState({empId:0,email:'',emailDiubah:false,role:'karyawan'});
  const [aktivasi,setAktivasi]=useState<any>(()=>tokenAktivasiAwal());
  const [aktivasiPw,setAktivasiPw]=useState(''); const [aktivasiPw2,setAktivasiPw2]=useState(''); const [aktivasiBusy,setAktivasiBusy]=useState(false);
  const [profileTab,setProfileTab]=useState(()=>new URLSearchParams(location.search).get('tab')||'umum'); const [umumTab,setUmumTab]=useState(()=>new URLSearchParams(location.search).get('sub')||'pribadi'); const [waktuTab,setWaktuTab]=useState('cuti'); const [profilEmpId,setProfilEmpId]=useState(1); const [profileOpenGroup,setProfileOpenGroup]=useState(()=>{const t=new URLSearchParams(location.search).get('tab')||'umum';return ['umum','waktu','penggajian','keuangan','riwayat'].includes(t)?t:''});
@@ -2893,10 +2893,10 @@ export default function App(){
     <form className="formGrid accountInviteForm" onSubmit={async e=>{e.preventDefault();
       const emp=emps.find(x=>x.id===Number(akunForm.empId))||emps[0];
       if(!emp)return say('Pilih karyawan dulu.');
-      try{const j=await undangAkun(emp,akunForm.email||emp.email||'',akunForm.role);say(j.message)}catch(err){gagal(err)}}}>
-      <label>Karyawan<PilihCustom value={akunForm.empId||emps[0]?.id||''} onChange={e=>{const emp=emps.find(x=>x.id===Number(e.target.value));setAkunForm({empId:Number(e.target.value),email:emp?.email||'',role:akunForm.role})}}>
+      try{const j=await undangAkun(emp,(akunForm.emailDiubah?akunForm.email:emp.email||'').trim(),akunForm.role);say(j.message)}catch(err){gagal(err)}}}>
+      <label>Karyawan<PilihCustom value={akunForm.empId||emps[0]?.id||''} onChange={e=>{const emp=emps.find(x=>x.id===Number(e.target.value));setAkunForm({empId:Number(e.target.value),email:emp?.email||'',emailDiubah:false,role:akunForm.role})}}>
         {emps.map(e=><option key={e.id} value={e.id}>{e.name} — {e.nik} · {e.dept}</option>)}</PilihCustom></label>
-      <label>Email undangan<input type="email" required value={akunForm.email||emps.find(x=>x.id===Number(akunForm.empId||emps[0]?.id))?.email||''} onChange={e=>setAkunForm({...akunForm,email:e.target.value})} placeholder="nama@perusahaan.id"/></label>
+      <label>Email undangan<input type="email" required value={akunForm.emailDiubah?akunForm.email:(emps.find(x=>x.id===Number(akunForm.empId||emps[0]?.id))?.email||'')} onChange={e=>setAkunForm({...akunForm,email:e.target.value,emailDiubah:true})} placeholder="nama@perusahaan.id"/><small className="muted">Otomatis dari email karyawan yang didaftarkan; bisa diubah sebelum undangan dikirim.</small></label>
       <label>Akses akun<PilihCustom value={akunForm.role} onChange={e=>setAkunForm({...akunForm,role:e.target.value})}>
         <option value="karyawan">User (Employee) · ESS</option>
         {isSuper&&<option value="admin">Admin</option>}
@@ -3622,7 +3622,7 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
  const [d,setD]=useState<any>({first:'',last:'',email:'',phone:'',phone2:'',birthPlace:'',birthDate:'',gender:'Laki-laki',marital:'',blood:'',religion:'',
   ktp:'',passport:'',passportExpiry:'',postal:'',citizenAddress:'',sameAddress:false,residential:'',
   nik:'EMP-'+(1000+emps.length+1),dept:DEPTS[0],level:'Operator',status:'Tetap',join:today(),shift:shifts[0]?.name||'Pagi',leaveBalance:12,location:'Pabrik (contoh)',
-  gaji:'',tunjangan:'',bank:'',rekening:'',ptkp:'TK/0',npwp:'',role:'karyawan',undang:true});
+  gaji:'',tunjangan:'',bank:'',rekening:'',ptkp:'TK/0',npwp:'',role:'karyawan',undang:true,inviteEmail:'',inviteEmailDiubah:false});
  const set=(k:string,v:any)=>setD({...d,[k]:v});
  const langkah=['Data pribadi','Data kepegawaian','Penggajian','Undang karyawan'];
  const validStep1=()=>{
@@ -3646,7 +3646,9 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
      gender:d.gender,shift:d.shift,join:d.join,leaveBalance:Number(d.leaveBalance||12),
      email:d.email,phone:d.phone,birthPlace:d.birthPlace,birthDate:d.birthDate,marital:d.marital,religion:d.religion,blood:d.blood,
      address:d.sameAddress?d.citizenAddress:d.residential};
-   await onSave(emp,!!d.undang,d.email,d.role);};
+   const emailUndangan=(d.inviteEmailDiubah?d.inviteEmail:d.email).trim();
+   if(d.undang&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailUndangan)){setErr('Email undangan wajib valid.');window.setTimeout(()=>tandaiSalah('[data-wizard-field="inviteEmail"]','Email undangan wajib valid.'),0);return}
+   await onSave(emp,!!d.undang,emailUndangan,d.role);};
  return <div className="wizardWrap">
   <section className="card reveal wizardMain">
     <button className="link" onClick={onCancel}>Daftar karyawan</button>
@@ -3732,8 +3734,9 @@ function WizardTambah({shifts,emps,isSuper,say,go,onCancel,onSave}:any){
         <option value="karyawan">User (Employee) · ESS</option>
         {isSuper&&<option value="admin">Admin (input data, tanpa gaji/pajak)</option>}
       </PilihCustom></label>
+      <label>Email undangan<input data-wizard-field="inviteEmail" type="email" required={!!d.undang} value={d.inviteEmailDiubah?d.inviteEmail:d.email} onChange={e=>setD({...d,inviteEmail:e.target.value,inviteEmailDiubah:true})} placeholder="nama@perusahaan.id"/><small className="muted">Otomatis dari email yang diisi saat mendaftarkan karyawan; bisa diubah sebelum undangan dikirim.</small></label>
       <label className="check"><input type="checkbox" checked={d.undang} onChange={e=>set('undang',e.target.checked)}/>
-        Kirim undangan aktivasi ke {d.email||'email karyawan'} — user membuat kata sandi sendiri</label>
+        Kirim undangan aktivasi ke {(d.inviteEmailDiubah?d.inviteEmail:d.email)||'email karyawan'} — user membuat kata sandi sendiri</label>
     </div>}
     <div className="wizardFoot">
       <button onClick={step===1?onCancel:()=>setStep(step-1)}>{step===1?'Batal':'Kembali'}</button>
