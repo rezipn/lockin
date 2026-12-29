@@ -2261,3 +2261,43 @@ td .customField{margin:0;min-width:150px}
 .sampleLogin button:hover{background:#e3efff}
 .sampleLogin small{font-size:12px;line-height:1.5;color:#5b7a99}
 @media(max-width:640px){.sampleLogin{padding:12px}.sampleLogin button{min-height:44px}}
+
+/* ===== Footer login rapi: tetap di kolom form, baseline & hover konsisten ===== */
+@media(min-width:761px){
+ .loginCard{padding-bottom:118px}
+ .loginFooter{left:calc(22px + clamp(42px,6vw,92px));right:auto;bottom:34px;width:calc((100% - 44px)*.51 - clamp(42px,6vw,92px)*2);display:flex;align-items:center;justify-content:space-between;gap:16px}
+ .loginLegal{flex:1 1 auto;min-width:0;display:flex;align-items:center;align-content:center;flex-wrap:wrap;gap:2px 8px;line-height:1}
+ .loginLegal button{min-height:30px;height:30px;padding:0 7px;display:inline-flex;align-items:center;line-height:1;border-radius:8px;font-size:12.5px;white-space:nowrap}
+ .loginLegal button:hover{color:#175cd3;background:#eff4ff;text-decoration:underline;text-underline-offset:3px;transform:none;box-shadow:none}
+ .loginLegal span{display:none}
+ .loginLang{flex:0 0 178px;width:178px;margin:0;display:block}
+ .loginLang .customField{margin:0;height:38px}
+ .loginLang .customTrigger{height:38px;min-height:38px;padding:0 12px 0 16px;border-radius:10px;font-size:13.5px;line-height:1;align-items:center;justify-content:space-between}
+ .loginLang .customTrigger:hover{border-color:#84adff;background:#fbfdff;box-shadow:0 6px 16px rgba(23,92,211,.10);transform:none}
+ .loginLang .customTrigger:hover .customChev{color:#175cd3}
+ .loginLang .customTriggerText{flex:1;text-align:left;line-height:1}
+}
+@media(max-width:1100px) and (min-width:761px){
+ .loginFooter{left:calc(22px + clamp(42px,6vw,92px));right:auto;gap:12px}
+ .loginLegal{gap:2px 5px}
+ .loginLegal button{font-size:11.5px;padding-inline:3px}
+ .loginLegal span{display:none}
+ .loginLang{flex-basis:152px;width:152px}
+}
+@media(max-width:900px) and (min-width:761px){
+ .loginFooter{left:calc(22px + clamp(28px,8vw,72px));width:calc(100% - 44px - clamp(28px,8vw,72px)*2);justify-content:space-between}
+ .loginLegal{justify-content:flex-start}
+}
+@media(max-width:760px){
+ .loginFooter{padding:16px 22px 30px;text-align:center}
+ .loginLegal{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 10px;line-height:1}
+ .loginLegal button{min-height:34px;height:34px;padding:0 7px;display:inline-flex;align-items:center;line-height:1;border-radius:8px;font-size:12.5px;white-space:nowrap}
+ .loginLegal button:hover,.loginLegal button:active{color:#175cd3;background:#eff4ff;text-decoration:underline;text-underline-offset:3px;transform:none;box-shadow:none}
+ .loginLegal span{display:none}
+ .loginLang{width:min(260px,100%);margin:12px auto 16px;display:block}
+ .loginLang .customField{margin:0;height:46px}
+ .loginLang .customTrigger{height:46px;min-height:46px;padding:0 14px 0 18px;border-radius:12px;font-size:14.5px;line-height:1;align-items:center;justify-content:space-between}
+ .loginLang .customTrigger:hover,.loginLang .customTrigger:active{border-color:#84adff;background:#fbfdff;box-shadow:0 6px 16px rgba(23,92,211,.10);transform:none}
+ .loginLang .customTriggerText{flex:1;text-align:left;line-height:1}
+}
+@media(prefers-reduced-motion:reduce){.loginLegal button,.loginLang .customTrigger{transition:none}}
