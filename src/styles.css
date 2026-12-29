@@ -2013,7 +2013,7 @@ td .customField{margin:0;min-width:150px}
 .clockSuccess .clockSubmit{margin-top:26px}.clockListLink{font-size:17px}
 @media(max-width:760px){
  .homeShell .topbar{display:none}
- .homeShell .main{padding-top:18px}
+ .homeShell .main{margin-top:0;padding-top:max(10px,env(safe-area-inset-top))}
  .mobileHome{display:grid;gap:14px;margin-bottom:18px;animation:clockIn .6s var(--easeSoft)}
  .homeShell .main>.banner,.homeShell .heroCard{display:none!important}
  .mobileGreet{display:flex;align-items:center;gap:10px;padding:2px 2px 0;min-height:42px}
