@@ -2250,3 +2250,14 @@ td .customField{margin:0;min-width:150px}
 .setupChecklist li small{color:#667085;overflow-wrap:anywhere}
 .setupChecklist .muted{margin:10px 0 0}
 @media(max-width:640px){.setupChecklist li{align-items:flex-start;flex-wrap:wrap}.setupChecklist li button{margin-left:42px}}
+
+/* Data contoh lokal: Rezi + Redo + 5 karyawan dummy, tanpa absensi */
+.sampleLogin{display:grid;gap:8px;margin:0 0 16px;padding:14px;border:1px solid #b9d6fe;border-radius:14px;background:linear-gradient(180deg,#eff6ff,#f8fbff);color:#18406b;text-align:left}
+.sampleLogin>b{font-size:15px;color:#0b4f8a}
+.sampleLogin p{margin:0;font-size:13px;line-height:1.55;color:#315b82}
+.sampleLogin code{padding:2px 7px;border-radius:7px;background:#fff;border:1px solid #c7ddf7;color:#0b4f8a;font-weight:800}
+.sampleLogin>div{display:grid;gap:8px}
+.sampleLogin button{width:100%;min-height:42px;justify-content:flex-start;padding:9px 12px;border:1px solid #b9d6fe;border-radius:10px;background:#fff;color:#0b5cad;font-weight:750;box-shadow:none;text-align:left}
+.sampleLogin button:hover{background:#e3efff}
+.sampleLogin small{font-size:12px;line-height:1.5;color:#5b7a99}
+@media(max-width:640px){.sampleLogin{padding:12px}.sampleLogin button{min-height:44px}}

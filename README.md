@@ -4,7 +4,9 @@ Absensi seperti HRIS pada umumnya: dashboard, karyawan, absensi **GPS + selfie**
 shift/roster fleksibel, persetujuan (cuti/lembur/sakit/koreksi/luar radius), rekap + ekspor CSV,
 penggajian simulasi, pengaturan akun (foto profil + ganti kata sandi + slip gaji),
 info perusahaan (kuota karyawan **unlimited**, logo Jumpwin), dan peta radius GPS kantor.
-Lockin mulai **kosong**: tidak ada karyawan, absensi, atau akun dummy/demo.
+Mode lokal/GitHub Pages berisi **data contoh presentasi**: Rezi (Super Admin),
+Redo (Admin), dan 5 karyawan dummy, semuanya sudah aktif dan **tanpa data
+absensi/pengajuan**. Server/VPS production tetap mulai kosong.
 Seluruh tampilan dan status memakai Bahasa Indonesia (Tetap/Percobaan/Kontrak,
 Menunggu/Disetujui/Ditolak, Tepat waktu/Telat/Di luar radius).
 
@@ -19,18 +21,27 @@ Menunggu/Disetujui/Ditolak, Tepat waktu/Telat/Di luar radius).
 ## Dua mode — baca ini dulu (jujur)
 | Mode | Kapan | Data |
 |---|---|---|
-| **Mode lokal** | Dibuka statis / `npm run dev`, backend tidak terdeteksi | Mulai kosong di `localStorage` browser itu saja. Antar HP **tidak** berbagi data. |
+| **Mode lokal** | Dibuka statis / `npm run dev`, backend tidak terdeteksi | Data contoh Rezi + Redo + 5 karyawan dummy di `localStorage` browser itu saja, tanpa absensi. Antar HP **tidak** berbagi data. |
 | **Terhubung VPS** | Dibuka dari domain VPS (backend + PostgreSQL jalan) | Bersama: login lewat API, semua karyawan/shift/absensi/pengajuan/pengaturan/rekap dari server. |
 
 Indikator mode tampil di halaman masuk dan bilah atas. Di mode VPS, kalau API gagal
 tampil pesan error Bahasa Indonesia — aplikasi **tidak** diam-diam jatuh ke data lokal.
 
 Ada juga mode uji backend tanpa database (`npm run build && npm start` tanpa `DATABASE_URL`):
-data kosong in-memory di server (hilang saat restart). Tidak ada akun bawaan di mode mana pun;
+data kosong in-memory di server (hilang saat restart). Akun contoh hanya ada di
+mode lokal/GitHub Pages; server/VPS tidak punya akun bawaan.
 di production (`NODE_ENV=production`) server menolak jalan tanpa `DATABASE_URL`
 dan `JWT_SECRET` asli.
 
-## Setup pertama (Super Admin → Admin → user)
+## Data contoh lokal + setup pertama VPS
+Di GitHub Pages/mode lokal, layar masuk menampilkan akun contoh yang sudah
+aktif: Rezi `rezi@contoh.id` (Super Admin, JWN0000), Redo `redo@contoh.id`
+(Admin, JWN0001), dan 5 karyawan dummy JWN0002–JWN0006. Kata sandi semua
+akun contoh adalah `lockin123`; klik nama di panel data contoh untuk mengisi
+email + kata sandi, centang “Saya bukan robot”, lalu Masuk. Tidak perlu
+aktivasi email dan belum ada data absensi.
+
+Di VPS production tidak ada data contoh:
 1. Buka Lockin saat belum ada akun: layar **Buat Super Admin pertama** tampil.
    Di VPS production, isi juga kode `SETUP_TOKEN` dari `.env` (minimal 16 karakter acak)
    agar pengunjung pertama tidak bisa merebut Super Admin. Setelah satu akun ada,
@@ -48,7 +59,7 @@ dan email tidak dikirim; email asli membutuhkan VPS + SMTP.
 ## Jalan lokal (uji)
 ```bash
 npm install
-npm run dev                    # frontend mode lokal, mulai kosong di browser
+npm run dev                    # frontend mode lokal, data contoh Rezi/Redo/5 dummy
 # atau full-stack in-memory (mulai kosong):
 npm run build && npm start     # http://localhost:3000
 ```

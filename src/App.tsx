@@ -98,17 +98,46 @@ const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date)
 const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null});
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
-// Lockin mulai KOSONG: tidak ada karyawan, absensi, pengajuan, atau akun
-// bawaan. Akun pertama dibuat lewat layar setup Super Admin (first-run),
-// lalu Super Admin mengundang Admin, dan Admin/Super Admin mengundang user.
 const SHIFT_AWAL:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
 const today=()=>new Date().toISOString().slice(0,10);
 function load<T>(k:string,fallback:T):T{try{const v=localStorage.getItem('lockin-'+k);return v?JSON.parse(v):fallback}catch{return fallback}}
-// Migrasi sekali: hapus seluruh data dummy lama di browser ini agar Lockin
-// benar-benar mulai kosong dan layar setup Super Admin muncul.
-const VERSI_DATA_LOCKIN='kosong-1';
-try{if(localStorage.getItem('lockin-versi-data')!==VERSI_DATA_LOCKIN){
+// Data contoh HANYA untuk mode lokal/GitHub Pages agar presentasi tidak mulai
+// dari layar kosong: Rezi (Super Admin), Redo (Admin), dan 5 karyawan dummy.
+// Semua akun contoh sudah Aktif (tidak perlu aktivasi email) dengan kata sandi
+// contoh yang ditampilkan di layar masuk. Absensi dan pengajuan sengaja kosong.
+// Server/VPS tidak diisi data ini: production tetap mulai kosong dan Super
+// Admin pertama dibuat lewat setup + SETUP_TOKEN.
+const KATA_SANDI_CONTOH='lockin123';
+const HASH_KATA_SANDI_CONTOH='34be7df3d760a4a47943d08a3129a6bd41dd518628da91140e6edfa3166d712b';
+const KARYAWAN_CONTOH:Emp[]=[
+ {id:1,nik:'JWN0000',name:'Rezi Palifta Nadaredo',dept:'HR & GA',level:'Manajer',status:'Tetap',gender:'Laki-laki',shift:'Kantor',join:'2026-05-01',leaveBalance:12,email:'rezi@contoh.id',position:'Super Admin'},
+ {id:2,nik:'JWN0001',name:'Redo',dept:'HR & GA',level:'Staf',status:'Tetap',gender:'',shift:'Kantor',join:'2026-05-01',leaveBalance:12,email:'redo@contoh.id',position:'Admin'},
+ {id:3,nik:'JWN0002',name:'Andi Pratama',dept:'Produksi',level:'Operator',status:'Tetap',gender:'Laki-laki',shift:'Pagi',join:'2026-01-05',leaveBalance:12,email:'andi.pratama@contoh.id',position:'Operator Produksi'},
+ {id:4,nik:'JWN0003',name:'Budi Santoso',dept:'Cutting',level:'Operator',status:'Kontrak',gender:'Laki-laki',shift:'Pagi',join:'2026-02-02',leaveBalance:12,email:'budi.santoso@contoh.id',position:'Operator Cutting'},
+ {id:5,nik:'JWN0004',name:'Citra Lestari',dept:'QC',level:'Staf',status:'Tetap',gender:'Perempuan',shift:'Siang',join:'2026-03-02',leaveBalance:12,email:'citra.lestari@contoh.id',position:'Staf QC'},
+ {id:6,nik:'JWN0005',name:'Dewi Anggraini',dept:'Gudang',level:'Staf',status:'Percobaan',gender:'Perempuan',shift:'Pagi',join:'2026-06-01',leaveBalance:12,email:'dewi.anggraini@contoh.id',position:'Staf Gudang'},
+ {id:7,nik:'JWN0006',name:'Eko Prasetyo',dept:'PPIC',level:'Pemimpin',status:'Tetap',gender:'Laki-laki',shift:'Kantor',join:'2026-01-12',leaveBalance:12,email:'eko.prasetyo@contoh.id',position:'Pemimpin PPIC'},
+];
+const AKUN_CONTOH=KARYAWAN_CONTOH.map((e,i)=>({id:101+i,name:e.name,email:e.email,
+  role:i===0?'super_admin':i===1?'admin':'karyawan',employee_id:e.id,employee_name:e.name,
+  employee_code:e.nik,status:'Aktif',passwordHash:HASH_KATA_SANDI_CONTOH,
+  activated_at:'2026-12-29T00:00:00.000Z'}));
+const hostContoh=(()=>{try{const h=location.hostname.toLowerCase();
+  return h.endsWith('.github.io')||h==='localhost'||h==='127.0.0.1'||location.protocol==='file:'||
+    new URLSearchParams(location.search).has('demo')}catch{return false}})();
+// Migrasi sekali ke data contoh lokal. Ini mengganti data lokal lama di
+// browser presentasi (termasuk akun setup percobaan) agar Rezi/Redo/5 dummy
+// langsung tampil. Tombol "Kosongkan data lokal" tetap bisa mengosongkannya
+// lagi tanpa data contoh muncul kembali.
+const VERSI_DATA_LOCKIN='contoh-rezi-redo-1';
+try{if(hostContoh&&localStorage.getItem('lockin-versi-data')!==VERSI_DATA_LOCKIN){
   Object.keys(localStorage).filter(k=>k.startsWith('lockin-')).forEach(k=>localStorage.removeItem(k));
+  localStorage.setItem('lockin-emps',JSON.stringify(KARYAWAN_CONTOH));
+  localStorage.setItem('lockin-accounts',JSON.stringify(AKUN_CONTOH));
+  localStorage.setItem('lockin-atts','[]');
+  localStorage.setItem('lockin-reqs','[]');
+  localStorage.setItem('lockin-shifts',JSON.stringify(SHIFT_AWAL));
+  localStorage.setItem('lockin-employeeCodeNext',String(KARYAWAN_CONTOH.length));
   localStorage.setItem('lockin-versi-data',VERSI_DATA_LOCKIN);}}catch{}
 // ID karyawan Lockin selalu JWN + nomor urut mulai 0: JWN0000, JWN0001, …
 // Nomor dibuat sistem (bukan diketik) dan tidak dipakai ulang setelah karyawan
@@ -776,7 +805,7 @@ export default function App(){
    return lama});
  const [view,setView]=useState<View>(()=>(new URLSearchParams(location.search).get('view') as View)||'home');
  const [navFx,setNavFx]=useState(0); const [navDir,setNavDir]=useState<'next'|'prev'>('next');
- const [emps,setEmps]=useState<Emp[]>(()=>load<Emp[]>('emps',[]));
+ const [emps,setEmps]=useState<Emp[]>(()=>load<Emp[]>('emps',hostContoh?KARYAWAN_CONTOH:[]));
  const [shifts,setShifts]=useState<Shift[]>(()=>load('shifts',SHIFT_AWAL));
  const [atts,setAtts]=useState<Att[]>(()=>load('atts',[]));
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',[]));
@@ -793,7 +822,7 @@ export default function App(){
  const [recapApi,setRecapApi]=useState<any[]|null>(null);
  const [loginEmail,setLoginEmail]=useState(''); const [loginMode,setLoginMode]=useState<'email'|'employee'|'phone'|'sso'|'forgot'>('email'); const [loginId,setLoginId]=useState(''); const [loginPhone,setLoginPhone]=useState(''); const [loginSso,setLoginSso]=useState(''); const [showPw,setShowPw]=useState(false); const [captchaOk,setCaptchaOk]=useState(false); const [captchaToken,setCaptchaToken]=useState(''); const [captchaCfg,setCaptchaCfg]=useState<any>(null); const [loginLang,setLoginLang]=useState<'id'|'en'>('id'); const [loginInfo,setLoginInfo]=useState(''); const [loginBusy,setLoginBusy]=useState(false); const captchaRef=useRef<HTMLDivElement>(null);
  const [rute,setRute]=useState<any>(()=>load('rute',RUTE_AWAL));
- const [akunLogin,setAkunLogin]=useState<any[]>(()=>load('accounts',[]));
+ const [akunLogin,setAkunLogin]=useState<any[]>(()=>load('accounts',hostContoh?AKUN_CONTOH:[]));
  const [akunEmailSiap,setAkunEmailSiap]=useState<boolean|null>(null);
  const [akunPesan,setAkunPesan]=useState(''); const [akunTautanDemo,setAkunTautanDemo]=useState('');
  const [akunForm,setAkunForm]=useState({empId:0,email:'',emailDiubah:false,role:'karyawan'});
@@ -970,7 +999,7 @@ export default function App(){
    setLoginBusy(true);setApiError('');setLoginInfo('');
    try{
      if(!server){
-       // Mode lokal: hanya akun yang dibuat lewat setup/undangan di browser ini.
+       // Mode lokal: akun contoh aktif di browser ini, atau akun setup/undangan yang dibuat di sini.
        const norm=(v:string)=>v.replace(/\D/g,'').replace(/^62/,'0');
        const akun=akunLogin.find((a:any)=>a.status==='Aktif'&&(loginMode==='email'
          ?a.email===identifier.toLowerCase()
@@ -1172,6 +1201,15 @@ export default function App(){
          <h1>{loginMode==='forgot'?(en?'Forgot password':'Lupa kata sandi'):loginMode==='sso'?'SAML SSO':en?'Welcome back!':'Selamat datang kembali!'}</h1>
          <p>{en?'Sign in to Lockin HRIS and Attendance':'Masuk ke Lockin HRIS dan Absensi'}</p></div>
          <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?(en?'Checking server…':'Memeriksa server…'):modeLabel}</span>{!server&&<small>MODE LOKAL · BROWSER INI</small>}</p>
+         {mode==='lokal'&&<section className="sampleLogin" aria-label="Akun data contoh">
+           <b>Data contoh sudah aktif</b>
+           <p>Rezi = Super Admin (JWN0000) · Redo = Admin (JWN0001) · 5 karyawan dummy (JWN0002–JWN0006). Belum ada data absensi. Semua akun sudah aktif, jadi tidak perlu aktivasi email.</p>
+           <p>Kata sandi semua akun contoh: <code>{KATA_SANDI_CONTOH}</code></p>
+           <div>
+             {AKUN_CONTOH.slice(0,3).map(a=><button type="button" key={a.id} onClick={()=>{setLoginMode('email');setLoginEmail(a.email||'');setLoginPw(KATA_SANDI_CONTOH);setApiError('');setLoginInfo('Akun contoh '+a.name+' terisi. Centang “Saya bukan robot”, lalu klik Masuk.')}}>{a.name} · {ROLE_LABEL[a.role]}</button>)}
+           </div>
+           <small>Klik nama untuk mengisi email + kata sandi. Akun karyawan lain memakai email @contoh.id masing-masing dengan kata sandi yang sama.</small>
+         </section>}
          {apiError&&<div className="banner error" role="alert">{apiError}</div>}
          {loginInfo&&<div className="banner info" role="status">{loginInfo}</div>}
          {loginMode==='email'&&<label className="loginField"><span>Email</span><input data-login-field="identifier" type="email" autoComplete="username" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/></label>}
