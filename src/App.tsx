@@ -68,7 +68,7 @@ type Emp = { id:number; nik:string; name:string; dept:string; level:string; stat
   bankName?:string; bankAccount?:string; bankHolder?:string; bpjsTk?:string; bpjsKes?:string;
   passport?:string; passportExp?:string; sourceId?:string };
 type Shift = { id:number; name:string; start:string|null; end:string|null; grace:number; isOff?:boolean };
-type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; acc?:number; status:string; selfie?:string; note:string };
+type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; acc?:number; status:string; selfie?:string; note:string; detail?:any };
 type Req = { id:number; empId:number; kind:string; date:string; reason:string; status:'Menunggu'|'Disetujui'|'Ditolak'|'Dibatalkan'; approverType?:string; approverPosition?:string|null; policy?:string; policyCode?:string; endDate?:string; days?:number; attachment?:boolean; detail?:any };
 type Mode = 'memeriksa'|'lokal'|'server';
 // 3 akses: Super Admin (tertinggi, approval default + gaji/pajak),
@@ -107,7 +107,7 @@ const pastikanShiftOff=(daftar:Shift[]=[]):Shift[]=>{
 };
 const opsiShift=(daftar:Shift[]=[],tanpaOff=false)=>(tanpaOff?daftar.filter(x=>!shiftOff(x)):daftar)
   .map(x=><option key={x.id} value={x.name} className={shiftOff(x)?'shiftOffOption':undefined}>{labelShift(x)}</option>);
-const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(a.clock_time)).slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,acc:a.accuracy_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||''});
+const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(a.clock_time)).slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,acc:a.accuracy_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||'',detail:a.detail||{}});
 const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),endDate:r.end_date?String(r.end_date).slice(0,10):undefined,days:r.days?Number(r.days):undefined,policy:r.policy||undefined,reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null,detail:r.detail||{},attachment:!!(r.detail?.attachments?.length||r.detail?.files?.length)});
 // ---------- aturan telat, lembur otomatis, BPJS (simulasi payroll) ----------
 // Telat: toleransi keterlambatan perusahaan diatur Super Admin di
@@ -134,6 +134,17 @@ const lemburDariClockOut=(sh:any,clockOut?:string)=>{
   const menit=pulangAbs-akhirAbs;
   return menit>0&&menit<=720?menit:0; // batas wajar 12 jam, di atas itu cek koreksi absensi
 };
+const pulangLebihAwalMenit=(sh:any,clockOut?:string)=>{
+  if(shiftOff(sh))return 0;
+  const pulang=menitDariJam(clockOut),awal=menitDariJam(sh?.start),akhir=menitDariJam(sh?.end);
+  if(pulang==null||awal==null||akhir==null)return 0;
+  const akhirAbs=akhir<=awal?akhir+1440:akhir;
+  let pulangAbs=pulang; if(pulangAbs<awal)pulangAbs+=1440;
+  const m=akhirAbs-pulangAbs;
+  return m>0&&m<=1440?m:0;
+};
+const labelPulangAwal=(d:any)=>d?.earlyClockOut
+  ?`Pulang lebih awal ${d.earlyMinutes} menit · shift ${d.shiftName||'-'} ${d.shiftStart||'-'}–${d.shiftEnd||'-'} · clock out ${d.clockOut||'-'} · alasan: ${d.earlyReason||'-'}`:'';
 const toleransiTelatMenit=(settings:any)=>{if(settings?.toleransiTelatMenit==null)return 5;const n=Number(settings.toleransiTelatMenit);
   return Number.isFinite(n)?Math.min(240,Math.max(0,Math.round(n))):5};
 const menitPotonganTelat=(sh:any,clockIn:string|undefined,toleransi:number)=>{
@@ -1533,6 +1544,8 @@ export default function App(){
    if(server){ try{await api(`/api/requests/${r.id}/decide`,token,{method:'POST',body:JSON.stringify({decision:keputusan})});await muatServer(token)}catch(err){return gagal(err)} }
    else{
      setReqs(reqs.map(x=>x.id===r.id?{...x,status:keputusan}:x));
+     if(r.detail?.earlyClockOut)catatAttLog(r.empId,r.date,keputusan==='Disetujui'?'Pulang awal disetujui':'Pulang awal ditolak',
+       labelPulangAwal(r.detail)+' · diputuskan oleh '+(user?.name||roleKey)+'.');
      if(keputusan==='Disetujui'&&r.kind==='Ganti Shift'&&r.detail?.shiftBaru&&pemohon){
        if(r.detail.shiftBaru===pemohon.shift)setRosterShifts((lama:any)=>{const baru={...lama};delete baru[pemohon.id+'|'+r.date];return baru});
        else setRosterShifts((lama:any)=>({...lama,[pemohon.id+'|'+r.date]:r.detail.shiftBaru}));
@@ -1710,20 +1723,31 @@ export default function App(){
     const menit=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3,5));
     let selisih=ownShift.start?menit(time)-menit(ownShift.start):0; if(selisih<-720)selisih+=1440;
     const telat=!ownOff&&type==='Masuk'&&selisih>toleransiTelatMenit(settings);
-    const status=outside?'Di luar radius':telat?'Telat':'Tepat waktu';
+    const awalMenit=!ownOff&&type==='Pulang'?pulangLebihAwalMenit(ownShift,time):0;
+    if(awalMenit>0&&!catatan.trim()){
+      tandaiSalah('[data-validasi="alasan-pulang-awal"]','Alasan pulang lebih awal wajib diisi.');
+      say(`Clock out ${awalMenit} menit sebelum jam selesai shift (${ownShift.end}). Isi alasan pulang lebih awal dulu; clock out akan masuk persetujuan atasan/Super Admin.`);
+      return null;
+    }
+    const detailAwal=awalMenit>0?{earlyClockOut:true,shiftName:ownShiftName,shiftStart:ownShift.start,shiftEnd:ownShift.end,clockOut:time,earlyMinutes:awalMenit,earlyReason:catatan.trim(),outsideRadius:outside}:outside?{outsideRadius:true}:{};
+    const status=outside?'Di luar radius':awalMenit>0?'Pulang lebih awal':telat?'Telat':'Tepat waktu';
     const note=catatan.trim()||(outside?'Menunggu persetujuan':selfie?'GPS + swafoto':'GPS · swafoto opsional tidak diambil');
     if(server){
       try{
-        const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:ownEmpId,type,lat:gpsTerkini?.lat,lng:gpsTerkini?.lng,accuracy:gpsTerkini?.acc,gps_timestamp:gpsTerkini?.timestamp,selfie,note:catatan.trim(),idempotency_key:ownEmpId+'-'+today()+'-'+type})});
+        const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:ownEmpId,type,lat:gpsTerkini?.lat,lng:gpsTerkini?.lng,accuracy:gpsTerkini?.acc,gps_timestamp:gpsTerkini?.timestamp,selfie,note:catatan.trim(),early_reason:awalMenit>0?catatan.trim():'',idempotency_key:ownEmpId+'-'+today()+'-'+type})});
         await muatServer(token); setSelfie('');
-        return {type,time,status:j.status||status,outside:j.status==='Di luar radius',telat:(j.status||status)==='Telat',dist:j.distance??gpsTerkini?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0};
+        return {type,time,status:j.status||status,outside:j.status==='Di luar radius'||!!j.detail?.outsideRadius,telat:(j.status||status)==='Telat',dist:j.distance??gpsTerkini?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0,awalMenit:j.earlyMinutes??awalMenit,alasanAwal:catatan.trim()};
       }catch(err){gagal(err);return null}
     }
-    const rec:Att={id:Date.now(),empId:ownEmpId,date:today(),type,time,lat:gpsTerkini?.lat,lng:gpsTerkini?.lng,dist:gpsTerkini?.dist,acc:gpsTerkini?.acc,status,selfie,note};
+    const rec:Att={id:Date.now(),empId:ownEmpId,date:today(),type,time,lat:gpsTerkini?.lat,lng:gpsTerkini?.lng,dist:gpsTerkini?.dist,acc:gpsTerkini?.acc,status,selfie,note,detail:detailAwal};
     setAtts([rec,...atts]);
-    if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius ketat (${gpsTerkini.dist} m, akurasi ±${gpsTerkini.acc} m, radius ${settings.radius} m)`,status:'Menunggu',...ruteUntuk(ownEmp?.level||'',rute)},...reqs]);
+    if(outside||awalMenit>0)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),
+      reason:awalMenit>0?`Pulang lebih awal ${awalMenit} menit (shift ${ownShiftName} ${ownShift.start}–${ownShift.end}, clock out ${time}): ${catatan.trim()}${outside?` · juga di luar radius ketat (${gpsTerkini.dist} m, akurasi ±${gpsTerkini.acc} m, radius ${settings.radius} m)`:''}`
+        :`Absen ${type} di luar radius ketat (${gpsTerkini.dist} m, akurasi ±${gpsTerkini.acc} m, radius ${settings.radius} m)`,
+      status:'Menunggu',detail:{...detailAwal,attendance_id:rec.id,distance:gpsTerkini.dist,accuracy:gpsTerkini.acc},...ruteUntuk(ownEmp?.level||'',rute)},...reqs]);
+    if(awalMenit>0)catatAttLog(rec.empId,today(),'Pulang lebih awal',labelPulangAwal(detailAwal)+' · menunggu persetujuan.');
     setSelfie('');
-    return {type,time,status,outside,telat,dist:gpsTerkini?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0};
+    return {type,time,status,outside,telat,dist:gpsTerkini?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0,awalMenit,alasanAwal:catatan.trim()};
   };
  const openClock=(type:'Masuk'|'Pulang')=>{
    const sudahMasuk=atts.some(a=>a.empId===ownEmpId&&a.date===today()&&a.type==='Masuk');
@@ -2328,7 +2352,9 @@ export default function App(){
        {gpsSangatTidakPresisi&&<div className="banner warn" role="alert"><Icon n="warn" size={17}/><span>{peringatanGpsTidakPresisi}</span></div>}
        {peringatanTitikLokal&&<div className="banner info"><Icon n="info" size={17}/><span>{peringatanTitikLokal}</span></div>}
        {bisaJalanPintasKalibrasi&&<div className="banner warn"><Icon n="target" size={17}/><span>GPS HP sudah akurat tetapi titik kantor masih jauh. Bila kamu sedang berdiri di titik kantor sebenarnya, kalibrasi ulang titiknya.</span><button type="button" onClick={bukaKalibrasiGps}>Kalibrasi titik kantor</button></div>}
-       <label className="clockNote"><Icon n="form" size={21}/><input value={clockNote} onChange={e=>setClockNote(e.target.value)} placeholder="Catatan (opsional)"/></label>
+       {(()=>{const awal=clockFlow.type==='Pulang'&&!ownOff?pulangLebihAwalMenit(ownShift,new Date().toTimeString().slice(0,5)):0;
+         return awal>0?<div className="banner warn" role="alert"><Icon n="warn" size={17}/><span>Clock out sekarang <b>{awal} menit lebih awal</b> dari jam selesai shift {ownShiftName} ({jamShift(ownShift)}). Alasan wajib diisi dan clock out masuk persetujuan atasan/Super Admin sesuai jalur approval.</span></div>:null})()}
+       <label className="clockNote"><Icon n="form" size={21}/><input data-validasi={clockFlow.type==='Pulang'&&!ownOff&&pulangLebihAwalMenit(ownShift,new Date().toTimeString().slice(0,5))>0?'alasan-pulang-awal':undefined} aria-required={clockFlow.type==='Pulang'&&!ownOff&&pulangLebihAwalMenit(ownShift,new Date().toTimeString().slice(0,5))>0} value={clockNote} onChange={e=>setClockNote(e.target.value)} placeholder={clockFlow.type==='Pulang'&&!ownOff&&pulangLebihAwalMenit(ownShift,new Date().toTimeString().slice(0,5))>0?'Alasan pulang lebih awal (wajib)':'Catatan (opsional)'}/></label>
        <div className="clockSelfie">
          {camOn?<><video ref={videoRef} autoPlay playsInline muted/><div><button className="primary" onClick={capture}>Ambil swafoto</button><button onClick={stopCam}>Tutup kamera</button></div></>
          :selfie?<><img src={selfie} alt="Swafoto absensi"/><div><b>Swafoto siap</b><button onClick={()=>setSelfie('')}>Hapus</button></div></>
@@ -2344,7 +2370,8 @@ export default function App(){
        <h1>Jam {clockFlow.type==='Masuk'?'masuk':'pulang'} berhasil</h1>
        <p>Jadwal: {tanggalJadwal}<br/><b className={ownOff?'offText':''}>{ownOff?'OFF — Libur':ownShiftName}</b><br/>{jamShift(ownShift)}</p>
        <strong className={clockFlow.hasil.telat||clockFlow.hasil.outside?'late':''}>{clockFlow.hasil.time}</strong>
-       <span className={'clockSuccessStatus '+(clockFlow.hasil.telat||clockFlow.hasil.outside?'late':'ok')}>{clockFlow.hasil.outside?'Di luar radius · menunggu persetujuan':clockFlow.hasil.telat?'Terlambat hadir':clockFlow.type==='Masuk'?'Tepat waktu':'Clock out tercatat'}</span>
+       <span className={'clockSuccessStatus '+(clockFlow.hasil.telat||clockFlow.hasil.outside||clockFlow.hasil.awalMenit?'late':'ok')}>{clockFlow.hasil.awalMenit?`Pulang lebih awal ${clockFlow.hasil.awalMenit} menit · menunggu persetujuan${clockFlow.hasil.outside?' · juga di luar radius':''}`:clockFlow.hasil.outside?'Di luar radius · menunggu persetujuan':clockFlow.hasil.telat?'Terlambat hadir':clockFlow.type==='Masuk'?'Tepat waktu':'Clock out tercatat'}</span>
+       {clockFlow.hasil.awalMenit>0&&<p>Alasan: {clockFlow.hasil.alasanAwal}</p>}
        {clockFlow.type==='Pulang'&&clockFlow.hasil.lemburMenit>0&&<span className="clockSuccessStatus ok">Lembur otomatis {formatDurasiMenit(clockFlow.hasil.lemburMenit)} dari clock out kamu</span>}
        <p>Presensi Anda berhasil terkirim. Data akan muncul di log dalam beberapa saat.</p>
        <button className="clockSubmit" onClick={()=>{setClockFlow(null);go('home')}}>Kembali ke beranda</button>
@@ -2567,8 +2594,10 @@ export default function App(){
       const telatHitung=!off&&!!(masuk&&telatDariAwalShift(sh,masuk.time)>toleransiTelatMenit(settings));
       if(masuk)masuk={...masuk,status:telatHitung?'Telat':'Tepat waktu'};
       const otMenit=lemburDariClockOut(sh,pulang?.time); // otomatis dari clock out user
+      const reqAwal=reqs.find(r=>r.empId===e.id&&r.date===attDate&&r.detail?.earlyClockOut);
+      const awalMenit=pulang?.detail?.earlyMinutes||reqAwal?.detail?.earlyMinutes||pulangLebihAwalMenit(sh,pulang?.time);
       const kode=off?'OFF':ed?.hapus?'-':ed?.timeOff?kodeCuti(ed.timeOff):masuk?(telatHitung?'LI':'H')+(pulang?'':'/NCO'):(attDate<today()?'A':attDate===today()?'NCI':'-');
-      return {e,masuk:off?undefined:masuk,pulang:off?undefined:pulang,masukMentah:masuk,pulangMentah:pulang,sh,kode,ed,shiftNama,otMenit:off?0:otMenit,off};
+      return {e,masuk:off?undefined:masuk,pulang:off?undefined:pulang,masukMentah:masuk,pulangMentah:pulang,sh,kode,ed,shiftNama,otMenit:off?0:otMenit,off,reqAwal,awalMenit:off?0:awalMenit};
     }).filter(({e,shiftNama})=>(e.name+' '+e.nik+' '+e.dept+' '+e.shift+' '+shiftNama).toLowerCase().includes(attQ.toLowerCase()));
     const hadir=baris.filter(b=>b.masuk).length;
     const telat=baris.filter(b=>b.masuk?.status==='Telat'&&!b.ed?.timeOff).length;
@@ -2608,12 +2637,12 @@ export default function App(){
           <div className="tableWrap"><table className="attTable"><thead><tr>
             {!isKaryawan&&<th><input type="checkbox" aria-label="Pilih semua karyawan tampil" checked={baris.length>0&&attSel.length===baris.length} onChange={e=>setAttSel(e.target.checked?baris.map(b=>b.e.id):[])}/></th>}
             <th>Karyawan</th><th>Shift</th><th>Jadwal</th><th>Clock In</th><th>Clock Out</th><th>Kode</th><th>Kode Cuti</th><th>Total Lembur</th><th>Status</th><th>Aksi</th></tr></thead>
-            <tbody>{barisTampil.map(({e,masuk,pulang,sh,kode,ed,shiftNama,otMenit,off})=><tr key={e.id} className={attAksi===e.id?'attRowOpen':''}>
+            <tbody>{barisTampil.map(({e,masuk,pulang,sh,kode,ed,shiftNama,otMenit,off,reqAwal,awalMenit})=><tr key={e.id} className={attAksi===e.id?'attRowOpen':''}>
               {!isKaryawan&&<td><input type="checkbox" aria-label={'Pilih '+e.name} checked={attSel.includes(e.id)} onChange={ev=>setAttSel(ev.target.checked?[...attSel,e.id]:attSel.filter(x=>x!==e.id))}/></td>}
               <td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td>
               <td>{off?<span className="offBadge">OFF</span>:shiftNama}{ed&&!ed.hapus&&<small className="cellSub">diedit manual</small>}{!ed&&rosterShifts[e.id+'|'+attDate]&&<small className="cellSub">roster tanggal ini</small>}</td><td>{jamShift(sh)}</td>
               <td>{masuk?masuk.time:'-'}{masuk?.dist!=null&&<small className="cellSub">{masuk.dist} m dari kantor</small>}</td>
-              <td>{pulang?pulang.time:'-'}</td>
+              <td>{pulang?pulang.time:'-'}{awalMenit>0&&<small className="cellSub">Pulang awal {awalMenit} menit{reqAwal?' · '+reqAwal.status:''}</small>}</td>
               <td><span className={'attCode'+(off?' offCode':'')}>{kode}</span></td>
               <td>{ed?.timeOff?kodeCuti(ed.timeOff):'-'}</td>
               <td>{fmtDurasi(otMenit)}</td>
@@ -2623,7 +2652,7 @@ export default function App(){
                 :<><button className="aksiBtn" aria-haspopup="menu" aria-expanded={attAksi===e.id} onClick={()=>setAttAksi(attAksi===e.id?0:e.id)}>Aksi <Icon n="chevD" size={14}/></button>
                 {attAksi===e.id&&<div className="aksiMenu" role="menu">
                   <button disabled={attLock} onClick={()=>{setAttAksi(0);setModal({type:'attEdit',emp:e,tanggal:attDate,masuk,pulang,sh,shiftNama,ed})}}>Edit absensi</button>
-                  <button onClick={()=>{setAttAksi(0);setModal({type:'attHistory',emp:e,tanggal:attDate,shiftNama,sh,masuk})}}>Lihat riwayat</button>
+                  <button onClick={()=>{setAttAksi(0);setModal({type:'attHistory',emp:e,tanggal:attDate,shiftNama,sh,masuk,pulang,reqAwal,awalMenit})}}>Lihat riwayat</button>
                   <button disabled={attLock||ed?.hapus} onClick={async()=>{setAttAksi(0);if(confirm('Hapus data absensi '+e.name+' tanggal '+attDate+'? Tindakan ini tercatat di riwayat.')){const baru={...(ed||{}),hapus:true};if(server){try{await api('/api/attendance/edit',token,{method:'PUT',body:JSON.stringify({employee_id:e.id,date:attDate,edit:baru})})}catch(err){return gagal(err)}}setAttEdits({...attEdits,[e.id+'|'+attDate]:baru});catatAttLog(e.id,attDate,'Hapus','Data absensi dihapus manual.');say('Absensi '+e.name+' dihapus dan tercatat di riwayat.')}}}>Hapus</button>
                 </div>}</>}</td>
             </tr>)}
@@ -2740,7 +2769,7 @@ export default function App(){
         {approvalRows(inboxApprovalCat).map((r:any)=><article className="mobileApprovalRow" key={r.id}>
           <button onClick={()=>setModal({type:'reqDetail',req:r})}>
             <span className="mobileNotifAvatar">{initials(empName(r.empId))}</span>
-            <span><b>{empName(r.empId)}</b><small>{r.kind} · {labelTanggal(r.date)}</small><small>{r.reason}</small></span>
+            <span><b>{empName(r.empId)}</b><small>{r.detail?.earlyClockOut?'Pulang lebih awal':r.kind} · {labelTanggal(r.date)}</small><small>{r.reason}</small>{r.detail?.earlyClockOut&&<small>{labelPulangAwal(r.detail)}</small>}</span>
             <em className={r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':''}>{r.status}</em>
           </button>
           {r.status==='Menunggu'&&bisaMemutuskan(r)&&<div><button className="primary" onClick={()=>putuskan(r,'Disetujui')}>Setujui</button><button onClick={()=>putuskan(r,'Ditolak')}>Tolak</button></div>}
@@ -2829,7 +2858,7 @@ export default function App(){
       :isAdmin?'Admin menginput & memantau data. Keputusan persetujuan oleh Super Admin, kecuali jalur approval berdasarkan job position pemohon.'
       :'Pengajuanmu diteruskan ke Super Admin, kecuali ada jalur approval berdasarkan jabatanmu. Kamu hanya bisa memutuskan pengajuan yang diteruskan ke jabatanmu.'}</p>
     <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Jenis</th><th>Tanggal</th><th>Alasan</th><th>Diteruskan ke</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
-    {reqTampil.map(r=><tr key={r.id}><td>{empName(r.empId)}{r.empId===user.employeeId?' (saya)':''}</td><td>{r.kind}</td><td>{r.date}</td><td>{r.reason}</td><td><span className="tag">{labelApprover(r)}</span></td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td>
+    {reqTampil.map(r=><tr key={r.id}><td>{empName(r.empId)}{r.empId===user.employeeId?' (saya)':''}</td><td>{r.detail?.earlyClockOut?'Pulang lebih awal':r.kind}</td><td>{r.date}</td><td>{r.reason}{r.detail?.earlyClockOut&&<small className="cellSub">{labelPulangAwal(r.detail)}</small>}</td><td><span className="tag">{labelApprover(r)}</span></td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status}</span></td>
     <td>{r.status==='Menunggu'?(bisaMemutuskan(r)?<span className="row"><button className="primary small" onClick={()=>putuskan(r,'Disetujui')}>Setujui</button><button className="small" onClick={()=>putuskan(r,'Ditolak')}>Tolak</button></span>:<span className="muted">Menunggu {labelApprover(r)}</span>):'-'}</td></tr>)}
     </tbody></table></div>
     {reqTampil.length===0&&<p className="emptyNote">Belum ada pengajuan.</p>}</section>}
@@ -3076,9 +3105,9 @@ export default function App(){
       ...Object.entries(attEdits).filter(([k,v]:any)=>k.startsWith(orang.id+'|')&&v?.shift==='OFF').map(([k])=>k.split('|')[1]),
     ])]:[];
     const attRowsAll=[
-      ...attOrang.filter(a=>!orang||namaShiftEfektif(orang,a.date)!=='OFF').map(a=>({id:'att-'+a.id,requestDate:a.date,attDate:a.date,clock:(a.type==='Masuk'?'Clock masuk':'Clock pulang')+': '+a.time,status:a.status==='Di luar radius'?'Menunggu':'Disetujui',attachment:true,reason:a.note||'GPS + swafoto',approver:'Super Admin / jalur approval',approvedAt:a.date+' '+a.time,selfie:a.selfie,shiftNama:orang?namaShiftEfektif(orang,a.date):''})),
+      ...attOrang.filter(a=>!orang||namaShiftEfektif(orang,a.date)!=='OFF').map(a=>{const rq=reqOrang.find(r=>r.date===a.date&&r.detail?.earlyClockOut);return {id:'att-'+a.id,requestDate:a.date,attDate:a.date,clock:(a.detail?.earlyClockOut?'Pulang lebih awal · clock pulang':a.type==='Masuk'?'Clock masuk':'Clock pulang')+': '+a.time,status:rq?rq.status:(a.status==='Di luar radius'||a.status==='Pulang lebih awal')?'Menunggu':'Disetujui',attachment:true,reason:a.detail?.earlyClockOut?labelPulangAwal(a.detail):a.note||'GPS + swafoto',approver:rq?labelApprover(rq):'Super Admin / jalur approval',approvedAt:a.date+' '+a.time,selfie:a.selfie,shiftNama:orang?namaShiftEfektif(orang,a.date):'',detail:a.detail}}),
       ...tanggalOffProfil.map(date=>({id:'off-'+date,requestDate:date,attDate:date,clock:'OFF — Libur / ganti hari',status:'OFF',attachment:false,reason:'Tidak dihitung telat, alpha, atau lembur',approver:'Roster / Edit Absensi',approvedAt:date,shiftNama:'OFF'})),
-      ...reqOrang.filter(r=>r.kind==='Koreksi Absensi').map(r=>({id:'req-'+r.id,requestDate:r.date,attDate:r.date,clock:'Koreksi absensi',status:r.status,attachment:!!r.attachment,reason:r.reason,approver:labelApprover(r),approvedAt:r.date,shiftNama:orang?namaShiftEfektif(orang,r.date):''}))]
+      ...reqOrang.filter(r=>r.kind==='Koreksi Absensi').map(r=>({id:'req-'+r.id,requestDate:r.date,attDate:r.date,clock:r.detail?.earlyClockOut?'Pulang lebih awal · clock pulang: '+r.detail.clockOut:'Koreksi absensi',status:r.status,attachment:!!r.attachment,reason:r.detail?.earlyClockOut?labelPulangAwal(r.detail):r.reason,approver:labelApprover(r),approvedAt:r.date,shiftNama:orang?namaShiftEfektif(orang,r.date):'',detail:r.detail}))]
       .filter((r,i,arr)=>arr.findIndex(x=>x.attDate===r.attDate&&x.clock===r.clock)===i)
       .sort((a,b)=>b.attDate.localeCompare(a.attDate));
     const attRows=attRowsAll.filter(r=>r.requestDate.startsWith(profAttMonth)&&(!profAttStatus.length||profAttStatus.includes(r.status)));
@@ -3709,6 +3738,10 @@ export default function App(){
       <div className="kv"><span>Tanggal</span><b>{labelTanggal(r.date)}{r.endDate&&r.endDate!==r.date?' – '+labelTanggal(r.endDate):''}</b></div>
       {r.policy&&<div className="kv"><span>Kebijakan / jenis</span><b>{r.policy}</b></div>}
       <div className="kv"><span>Alasan / deskripsi</span><b>{r.reason||'-'}</b></div>
+      {r.detail?.earlyClockOut&&<><div className="kv"><span>Pulang lebih awal</span><b>{r.detail.earlyMinutes} menit</b></div>
+      <div className="kv"><span>Shift</span><b>{r.detail.shiftName} ({r.detail.shiftStart}–{r.detail.shiftEnd})</b></div>
+      <div className="kv"><span>Jam clock out</span><b>{r.detail.clockOut}</b></div>
+      <div className="kv"><span>Alasan pulang awal</span><b>{r.detail.earlyReason}</b></div></>}
       {r.detail?.total!=null&&<div className="kv"><span>Total pengajuan</span><b>{rpMobile(r.detail.total)}</b></div>}
       {r.detail?.shiftBaru&&<div className="kv"><span>Perubahan shift</span><b>{namaShiftTampil(r.detail.shiftLama)} → <span className={r.detail.shiftBaru==='OFF'?'offText':''}>{namaShiftTampil(r.detail.shiftBaru)}</span></b></div>}
       {r.detail?.field&&<div className="kv"><span>Perubahan data</span><b>{r.detail.field}: {r.detail.oldValue||'-'} → {r.detail.newValue}</b></div>}
@@ -3808,8 +3841,9 @@ export default function App(){
       <div className="kv"><span>Shift</span><b className={shiftOff(modal.sh)?'offText':''}>{shiftOff(modal.sh)?'OFF — Libur / ganti hari':modal.shiftNama+' ('+jamShift(modal.sh)+')'}</b></div>
       <h3>Detail log</h3>
       {modal.masuk&&<div className="attLogItem"><span className="avatar sm">{initials(e.name)}</span><div><b>{e.name}</b><small>{e.nik} · {e.dept} — {modal.tanggal}, {modal.masuk.time} WIB</small><p>Clock in dari absensi langsung pukul <b>{modal.masuk.time}</b> (Asia/Jakarta UTC+07:00){modal.masuk.dist!=null?` · ${modal.masuk.dist} m dari kantor`:''}.</p></div></div>}
+      {modal.pulang&&<div className="attLogItem"><span className="avatar sm">{initials(e.name)}</span><div><b>{e.name}</b><small>{e.nik} · {e.dept} — {modal.tanggal}, {modal.pulang.time} WIB</small><p>Clock out pukul <b>{modal.pulang.time}</b> · status <b>{modal.pulang.status}</b>{modal.awalMenit>0?<> · pulang lebih awal <b>{modal.awalMenit} menit</b> dari jam selesai shift {modal.sh?.end} · alasan: <b>{modal.reqAwal?.detail?.earlyReason||modal.pulang.detail?.earlyReason||modal.pulang.note}</b> · persetujuan: <b>{modal.reqAwal?.status||'Menunggu'}</b></>:''}.</p></div></div>}
       {logs.map((l:any)=><div className="attLogItem" key={l.id}><span className="avatar sm">{initials(l.oleh)}</span><div><b>{l.oleh}</b><small>{l.role} — {fmtWaktu(l.waktu)} WIB</small><p><span className={'tag '+(l.aksi==='Hapus'?'badTag':'warnTag')}>{l.aksi}</span> {l.detail}</p></div></div>)}
-      {!modal.masuk&&logs.length===0&&<p className="emptyNote">Belum ada clock in dan belum ada perubahan manual pada tanggal ini.</p>}
+      {!modal.masuk&&!modal.pulang&&logs.length===0&&<p className="emptyNote">Belum ada clock in dan belum ada perubahan manual pada tanggal ini.</p>}
       <button className="primary big" onClick={()=>setModal(null)}>Tutup</button></div>})()}
     {modal.type==='announce'&&<form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
       const a={id:Date.now(),title:String(f.get('title')),body:String(f.get('body')),by:user.name,date:today()};

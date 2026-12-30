@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS attendance (
   id BIGSERIAL PRIMARY KEY, employee_id INT REFERENCES employees(id), work_date DATE NOT NULL,
   type TEXT NOT NULL CHECK (type IN ('Masuk','Pulang')), clock_time TIMESTAMPTZ NOT NULL DEFAULT now(),
   latitude DOUBLE PRECISION, longitude DOUBLE PRECISION, distance_m INT,
-  status TEXT NOT NULL CHECK (status IN ('Tepat waktu','Telat','Di luar radius')),
+  status TEXT NOT NULL CHECK (status IN ('Tepat waktu','Telat','Di luar radius','Pulang lebih awal')),
   selfie_path TEXT, note TEXT, created_at TIMESTAMPTZ DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(work_date, employee_id);
@@ -263,3 +263,11 @@ ALTER TABLE shifts ADD CONSTRAINT shifts_off_times_check CHECK (
 CREATE INDEX IF NOT EXISTS idx_lockin_records_roster
   ON lockin_records(domain, employee_id, updated_at DESC)
   WHERE domain='roster_shifts';
+
+-- Pulang lebih awal: alasan wajib + persetujuan jalur approval. Detail
+-- absensi menyimpan shift/jam/selisih/alasan agar riwayat tetap terbaca
+-- setelah pengajuan diputuskan; pengajuan Koreksi Absensi detail.earlyClockOut.
+ALTER TABLE attendance ADD COLUMN IF NOT EXISTS detail JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE attendance DROP CONSTRAINT IF EXISTS attendance_status_check;
+ALTER TABLE attendance ADD CONSTRAINT attendance_status_check
+  CHECK (status IN ('Tepat waktu','Telat','Di luar radius','Pulang lebih awal'));

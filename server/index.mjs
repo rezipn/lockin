@@ -880,6 +880,18 @@ const lemburDariClockOut = (shift, clockOut) => {
   const m = pulangAbs - akhirAbs;
   return m > 0 && m <= 720 ? m : 0;
 };
+// Pulang sebelum jam selesai shift (termasuk shift malam lewat tengah
+// malam): selisih menit wajib alasan + persetujuan jalur approval.
+const pulangLebihAwalMenit = (shift, clockOut) => {
+  if (shiftOff(shift)) return 0;
+  const pulang = menitJam(clockOut), awal = menitJam(shift?.start_time ?? shift?.start),
+    akhir = menitJam(shift?.end_time ?? shift?.end);
+  if (pulang == null || awal == null || akhir == null) return 0;
+  const akhirAbs = akhir <= awal ? akhir + 1440 : akhir;
+  let pulangAbs = pulang; if (pulangAbs < awal) pulangAbs += 1440;
+  const m = akhirAbs - pulangAbs;
+  return m > 0 && m <= 1440 ? m : 0;
+};
 // BPJS simulasi dasarnya HANYA gaji pokok (tunjangan tidak dihitung):
 // Kesehatan karyawan 1% memotong gaji, perusahaan 4% informasi slip saja
 // (plafon dasar Rp12 jt), JHT karyawan 2%, JP karyawan 1% plafon Rp10.547.400.
@@ -1356,6 +1368,25 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
     }
   }
 
+  const jamSekarang = jamZona(new Date());
+  const awalMenit = type === 'Pulang' ? pulangLebihAwalMenit(shiftHariIni, jamSekarang) : 0;
+  const alasanPulangAwal = teks(req.body?.early_reason ?? req.body?.earlyReason ?? req.body?.note, 500);
+  if (awalMenit > 0 && !alasanPulangAwal)
+    return res.status(400).json({
+      error: `Clock out ${awalMenit} menit sebelum jam selesai shift (${String(shiftHariIni.end_time).slice(0,5)}). Alasan pulang lebih awal wajib diisi dan akan masuk persetujuan atasan/Super Admin.`,
+      earlyClockOut: true, earlyMinutes: awalMenit,
+      shiftName: shiftHariIni.name, shiftStart: String(shiftHariIni.start_time).slice(0,5),
+      shiftEnd: String(shiftHariIni.end_time).slice(0,5), clockOut: jamSekarang,
+    });
+  if (awalMenit > 0 && !outside) status = 'Pulang lebih awal';
+  const detailAbsensi = awalMenit > 0 ? {
+    earlyClockOut: true, shiftName: shiftHariIni.name,
+    shiftStart: String(shiftHariIni.start_time).slice(0,5),
+    shiftEnd: String(shiftHariIni.end_time).slice(0,5),
+    clockOut: jamSekarang, earlyMinutes: awalMenit,
+    earlyReason: alasanPulangAwal, outsideRadius: outside,
+  } : (outside ? { outsideRadius: true } : {});
+
   let selfiePath = null;
   if (selfie) {
     if (!selfie.startsWith('data:image/jpeg;base64,'))
@@ -1368,7 +1399,7 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
     await fs.promises.writeFile(path.join(UPLOAD_DIR, selfiePath), buf);
   }
 
-  const catatan = teks(req.body?.note, 500);
+  const catatan = awalMenit > 0 ? alasanPulangAwal : teks(req.body?.note, 500);
   const note = catatan || (outside ? 'Menunggu persetujuan' : selfie ? 'GPS + swafoto' : 'GPS · swafoto opsional tidak diambil');
   const idempotencyKey = teks(req.get('idempotency-key') || req.body?.idempotency_key, 100) || null;
   if (!pool) {
@@ -1383,13 +1414,19 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
       clock_time: new Date().toISOString(), latitude: lat, longitude: lng,
       distance_m: distance, accuracy_m: accuracy == null ? null : Math.round(accuracy),
       gps_time: gpsTime ? new Date(gpsTime).toISOString() : null, status, selfie_path: selfiePath, note, idempotency_key:idempotencyKey,
+      detail: detailAbsensi,
     };
     demo.attendance.unshift(record);
-    if (outside) demo.requests.unshift({
+    if (outside || awalMenit > 0) demo.requests.unshift({
       id: ++demo.seq, employee_id: employeeId, kind: 'Koreksi Absensi', request_date: hariIni(),
-      reason: `Absen ${type} di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)`, status: 'Menunggu',
+      reason: awalMenit > 0
+        ? `Pulang lebih awal ${awalMenit} menit (shift ${detailAbsensi.shiftName} ${detailAbsensi.shiftStart}–${detailAbsensi.shiftEnd}, clock out ${jamSekarang}): ${alasanPulangAwal}${outside ? ` · juga di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)` : ''}`
+        : `Absen ${type} di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)`,
+      status: 'Menunggu', detail: { ...detailAbsensi, attendance_id: record.id, distance, accuracy: Math.round(accuracy || 0) },
       ...ruteUntuk(emp.level, await ambilRute()), created_at: new Date().toISOString(),
     });
+    if (awalMenit > 0) await catatAudit(req.user, 'attendance.early_clock_out', 'attendance',
+      `${employeeId}|${hariIni()}`, employeeId, detailAbsensi);
   } else {
     const client = await pool.connect();
     try {
@@ -1402,21 +1439,28 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
       if (lama) { await client.query('ROLLBACK');
         return res.status(409).json({ error:`Absen ${type} hari ini sudah tercatat. Bila jamnya salah, ajukan koreksi absensi.`, record:lama }); }
       const { rows } = await client.query(
-        `INSERT INTO attendance(employee_id,work_date,type,latitude,longitude,distance_m,accuracy_m,gps_time,status,selfie_path,note,idempotency_key)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        `INSERT INTO attendance(employee_id,work_date,type,latitude,longitude,distance_m,accuracy_m,gps_time,status,selfie_path,note,idempotency_key,detail)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb) RETURNING *`,
         [employeeId, hariIni(), type, lat, lng, distance, accuracy == null ? null : Math.round(accuracy),
-         gpsTime ? new Date(gpsTime) : null, status, selfiePath, note, idempotencyKey]);
+         gpsTime ? new Date(gpsTime) : null, status, selfiePath, note, idempotencyKey, JSON.stringify(detailAbsensi)]);
       record = rows[0];
-      if (outside) {
+      if (outside || awalMenit > 0) {
         const rute = ruteUntuk(emp.level, await ambilRute());
         await client.query(
           "INSERT INTO requests(employee_id,kind,request_date,reason,status,approver_type,approver_position,detail) VALUES($1,'Koreksi Absensi',$2,$3,'Menunggu',$4,$5,$6::jsonb)",
-          [employeeId, hariIni(), `Absen ${type} di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)`, rute.approver_type, rute.approver_position, JSON.stringify({attendance_id:record.id,distance,accuracy:Math.round(accuracy||0)})]);
+          [employeeId, hariIni(),
+           awalMenit > 0
+             ? `Pulang lebih awal ${awalMenit} menit (shift ${detailAbsensi.shiftName} ${detailAbsensi.shiftStart}–${detailAbsensi.shiftEnd}, clock out ${jamSekarang}): ${alasanPulangAwal}${outside ? ` · juga di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)` : ''}`
+             : `Absen ${type} di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)`,
+           rute.approver_type, rute.approver_position,
+           JSON.stringify({ ...detailAbsensi, attendance_id: record.id, distance, accuracy: Math.round(accuracy || 0) })]);
       }
+      if (awalMenit > 0) await catatAudit(req.user, 'attendance.early_clock_out', 'attendance',
+        `${employeeId}|${hariIni()}`, employeeId, detailAbsensi, client);
       await client.query('COMMIT');
     } catch(e){ await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
   }
-  res.status(201).json({ ...record, distance, accuracy: accuracy == null ? null : Math.round(accuracy), radius: settings.radius, radiusStrict: settings.radiusStrict !== false });
+  res.status(201).json({ ...record, detail: detailAbsensi, earlyClockOut: awalMenit > 0, earlyMinutes: awalMenit, distance, accuracy: accuracy == null ? null : Math.round(accuracy), radius: settings.radius, radiusStrict: settings.radiusStrict !== false });
 }));
 
 app.get('/api/attendance', auth, bungkus(async (req, res) => {
@@ -1666,7 +1710,7 @@ app.post('/api/requests/:id/decide', auth, bungkus(async (req, res) => {
         {id:'req-'+r.id,empId:r.employee_id,policy:'Cuti Tahunan',type:'Pemakaian',amount:-hari,start:String(r.request_date).slice(0,10),end:String(r.end_date||r.request_date).slice(0,10),note:'Pengajuan cuti tahunan disetujui',created:hariIni()}, req.user);
     }
     if (decision === 'Disetujui') await terapkanGantiShift(r, req.user);
-    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind,shiftBaru:r.detail?.shiftBaru||null});
+    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind,shiftBaru:r.detail?.shiftBaru||null,earlyClockOut:!!r.detail?.earlyClockOut,earlyMinutes:r.detail?.earlyMinutes||0,earlyReason:r.detail?.earlyReason||null,shiftName:r.detail?.shiftName||null,shiftStart:r.detail?.shiftStart||null,shiftEnd:r.detail?.shiftEnd||null,clockOut:r.detail?.clockOut||null});
     return res.json(r);
   }
   const client = await pool.connect();
@@ -1687,7 +1731,7 @@ app.post('/api/requests/:id/decide', auth, bungkus(async (req, res) => {
          note:'Pengajuan cuti tahunan disetujui',created:hariIni()},req.user,client);
     }
     if (decision === 'Disetujui') await terapkanGantiShift(r, req.user, client);
-    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind,shiftBaru:r.detail?.shiftBaru||null},client);
+    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind,shiftBaru:r.detail?.shiftBaru||null,earlyClockOut:!!r.detail?.earlyClockOut,earlyMinutes:r.detail?.earlyMinutes||0,earlyReason:r.detail?.earlyReason||null,shiftName:r.detail?.shiftName||null,shiftStart:r.detail?.shiftStart||null,shiftEnd:r.detail?.shiftEnd||null,clockOut:r.detail?.clockOut||null},client);
     await client.query('COMMIT');
     res.json(rows[0]);
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; }
