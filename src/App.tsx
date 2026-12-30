@@ -241,7 +241,9 @@ const hostContoh=(()=>{try{const h=location.hostname.toLowerCase();
 // lagi tanpa data contoh muncul kembali.
 const VERSI_DATA_LOCKIN='contoh-rezi-redo-1';
 try{if(hostContoh&&localStorage.getItem('lockin-versi-data')!==VERSI_DATA_LOCKIN){
+  const settingsLama=localStorage.getItem('lockin-settings');
   Object.keys(localStorage).filter(k=>k.startsWith('lockin-')).forEach(k=>localStorage.removeItem(k));
+  if(settingsLama)localStorage.setItem('lockin-settings',settingsLama);
   localStorage.setItem('lockin-emps',JSON.stringify(KARYAWAN_CONTOH));
   localStorage.setItem('lockin-accounts',JSON.stringify(AKUN_CONTOH));
   localStorage.setItem('lockin-atts','[]');
@@ -917,7 +919,11 @@ export default function App(){
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
  const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attStatFilter,setAttStatFilter]=useState(''); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
- const [settings,setSettings]=useState(()=>({company:'PT Jumpwin Sports Indonesia',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',toleransiTelatMenit:5,tarifLemburPerJam:25000,potonganTelatPerMenit:1000,cutiTahunanPerTahun:12,...load('settings',{})}));
+ const [settings,setSettings]=useState(()=>{const tersimpan:any=load('settings',{});const lat=Number(tersimpan?.lat),lng=Number(tersimpan?.lng),radius=Number(tersimpan?.radius);
+  return {company:'PT Jumpwin Sports Indonesia',gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',toleransiTelatMenit:5,tarifLemburPerJam:25000,potonganTelatPerMenit:1000,cutiTahunanPerTahun:12,...tersimpan,
+    lat:Number.isFinite(lat)&&lat>=-90&&lat<=90?lat:-6.9667,
+    lng:Number.isFinite(lng)&&lng>=-180&&lng<=180?lng:110.4167,
+    radius:Number.isFinite(radius)&&radius>=10&&radius<=5000?radius:200}});
  const [gps,setGps]=useState<any>(null); const [kalibrasiGps,setKalibrasiGps]=useState<any>(null); const [kalibrasiBusy,setKalibrasiBusy]=useState(false); const [kalibrasiProgres,setKalibrasiProgres]=useState(''); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('lokal')||new URLSearchParams(location.search).has('demo');
  const [mode,setMode]=useState<Mode>(forceLocal?'lokal':'memeriksa');
@@ -971,6 +977,19 @@ export default function App(){
  const [setupBusy,setSetupBusy]=useState(false); const [peranWizard,setPeranWizard]=useState('karyawan');
  const server=mode==='server';
  const modeLabel=server?(dbMode==='postgresql-ok'?'Terhubung VPS':'Server lokal (memori)'):'Mode lokal';
+ const simpanSettingsLokal=(baru:any)=>{try{localStorage.setItem('lockin-settings',JSON.stringify(baru))}catch{}};
+ // Jarak GPS SELALU dihitung ulang dari titik kantor aktif. Jangan memakai
+ // gps.dist lama: setelah kalibrasi/manual pindah titik, jarak lama membuat
+ // UI/clock-in terlihat "masih sama saja" padahal titik sudah berubah.
+ const gpsTerkini=gps&&Number.isFinite(gps.lat)&&Number.isFinite(gps.lng)
+   ?{...gps,dist:distM(settings.lat,settings.lng,gps.lat,gps.lng)}:gps;
+ const gpsSangatTidakPresisi=!!gpsTerkini&&Number(gpsTerkini.acc)>1000;
+ const peringatanGpsTidakPresisi=gpsSangatTidakPresisi
+   ?`Perangkat/browser ini tidak memberi GPS presisi (akurasi ±${Number(gpsTerkini.acc).toLocaleString('id-ID')} m). Ini biasanya lokasi perkiraan PC/jaringan, bukan GPS HP. Buka Lockin dari HP, aktifkan Lokasi presisi, lalu ambil GPS ulang.`:'';
+ const peringatanTitikLokal=!server
+   ?'Mode lokal/Pages: titik kantor hanya tersimpan di browser ini. Kalibrasi di HP tidak mengubah titik di PC/browser lain.':'';
+ const gpsDiLuarRadius=!!gpsTerkini&&(settings.radiusStrict===false?gpsTerkini.dist>settings.radius:gpsTerkini.dist+gpsTerkini.acc>settings.radius);
+ const bisaJalanPintasKalibrasi=user?.roleKey==='super_admin'&&gpsDiLuarRadius&&!gpsSangatTidakPresisi;
  const videoRef=useRef<HTMLVideoElement>(null); const streamRef=useRef<MediaStream|null>(null);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-emps',JSON.stringify(emps))},[emps,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-shifts',JSON.stringify(shifts))},[shifts,mode]);
@@ -1287,8 +1306,9 @@ export default function App(){
    if(server){try{await api('/api/auth/photo',token,{method:'PUT',body:JSON.stringify({photo})})}catch(err){return gagal(err)}}
    setUser({...user,photo});say(photo?'Foto profil tersimpan.':'Foto profil dihapus.');};
  const simpanInfoPerusahaan=async(baru:any)=>{
-   if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
-   else setSettings(baru);
+   if(server){try{const tersimpan=await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});
+     setSettings((lama:any)=>({...lama,...tersimpan,quota:'unlimited'}));await muatServer(token)}catch(err){return gagal(err)}}
+   else{simpanSettingsLokal(baru);setSettings(baru)}
    say('Info perusahaan tersimpan.');};
  const empName=(id:number)=>emps.find(e=>e.id===id)?.name||'-';
  const pending=reqs.filter(r=>r.status==='Menunggu').length;
@@ -1614,7 +1634,8 @@ export default function App(){
      if(!diam){
        const batas=settings.gpsAccuracyMax??50;
        const dalam=settings.radiusStrict===false?hasil.dist<=settings.radius:hasil.dist+hasil.acc<=settings.radius;
-       say(hasil.acc>batas?`GPS belum cukup akurat (±${hasil.acc} m, batas ±${batas} m). Pindah ke area terbuka lalu muat ulang.`
+       say(hasil.acc>1000?`Perangkat/browser ini tidak memberi GPS presisi (akurasi ±${hasil.acc.toLocaleString('id-ID')} m). Ini biasanya lokasi perkiraan PC/jaringan, bukan GPS HP. Buka Lockin dari HP, aktifkan Lokasi presisi, lalu ambil GPS ulang.`
+         :hasil.acc>batas?`GPS belum cukup akurat (±${hasil.acc} m, batas ±${batas} m). Pindah ke area terbuka lalu muat ulang.`
          :dalam?'Lokasi terbukti di dalam radius ketat kantor.':'Di luar radius ketat — clock tetap tercatat dan masuk persetujuan.');
      }
    };
@@ -1656,10 +1677,18 @@ export default function App(){
  const simpanKalibrasiGps=async()=>{
    if(!isSuper||!kalibrasiGps)return;
    const baru={...settings,lat:kalibrasiGps.lat,lng:kalibrasiGps.lng};
-   if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
-   else setSettings(baru);
+   if(server){try{const tersimpan=await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});
+     setSettings((lama:any)=>({...lama,...tersimpan,quota:'unlimited'}));await muatServer(token)}catch(err){return gagal(err)}}
+   else{simpanSettingsLokal(baru);setSettings(baru)}
+   setGps((lama:any)=>lama?{...lama,dist:distM(baru.lat,baru.lng,lama.lat,lama.lng)}:lama);
    setKalibrasiGps(null);
-   say(server?'Titik kantor tersimpan terpusat di server. Semua HP memakai titik yang sama.':'Titik kantor tersimpan hanya di browser ini. Di GitHub Pages/local, HP lain tidak ikut berubah; gunakan VPS agar terpusat.');
+   say(server?`Titik kantor tersimpan terpusat di server (${baru.lat.toFixed(7)}, ${baru.lng.toFixed(7)}). Semua HP memakai titik yang sama.`
+     :`Titik kantor tersimpan hanya di browser ini (${baru.lat.toFixed(7)}, ${baru.lng.toFixed(7)}). HP/browser lain tidak ikut berubah; gunakan VPS agar terpusat.`);
+ };
+ const bukaKalibrasiGps=()=>{
+   if(!isSuper)return say('Kalibrasi titik kantor hanya untuk Super Admin.');
+   setClockFlow(null);setSettingsTab('umum');go('settings');
+   window.setTimeout(()=>document.getElementById('kalibrasi-gps')?.scrollIntoView({behavior:'smooth',block:'start'}),180);
  };
  const startCam=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});streamRef.current=s;setCamOn(true);setTimeout(()=>{if(videoRef.current)videoRef.current.srcObject=s},50)}catch{say('Kamera tidak bisa dibuka. Pakai tombol upload foto.')}};
  const stopCam=()=>{streamRef.current?.getTracks().forEach(t=>t.stop());setCamOn(false)};
@@ -1669,15 +1698,15 @@ export default function App(){
     const sudahMasuk=atts.some(a=>a.empId===ownEmpId&&a.date===today()&&a.type==='Masuk');
     if(ownOff&&type==='Masuk'){say('Hari ini jadwal kamu OFF (libur/ganti hari), clock in tidak diperlukan.');return null}
     if(ownOff&&type==='Pulang'&&!sudahMasuk){say('Hari ini jadwal kamu OFF dan belum ada clock in, clock out tidak diperlukan.');return null}
-    if(settings.gps&&!gps){tandaiSalah('[data-validasi="gps"]','Ambil lokasi GPS dulu.');say('Ambil lokasi GPS dulu.');return null}
+    if(settings.gps&&!gpsTerkini){tandaiSalah('[data-validasi="gps"]','Ambil lokasi GPS dulu.');say('Ambil lokasi GPS dulu.');return null}
     // Swafoto opsional seperti Talenta mobile; GPS tetap mengikuti pengaturan Super Admin.
     const now=new Date();const time=now.toTimeString().slice(0,5);
-    if(settings.gps&&gps&&(gps.acc>(settings.gpsAccuracyMax??50)||Math.abs(Date.now()-(gps.timestamp||0))>60000)){
+    if(settings.gps&&gpsTerkini&&(gpsTerkini.acc>(settings.gpsAccuracyMax??50)||Math.abs(Date.now()-(gpsTerkini.timestamp||0))>60000)){
       tandaiSalah('[data-validasi="gps"]','GPS belum cukup akurat atau sudah basi. Muat ulang GPS di area terbuka.');
-      say(`GPS belum cukup akurat (±${gps.acc} m, batas ±${settings.gpsAccuracyMax??50} m) atau sudah basi. Muat ulang GPS lalu segera kirim.`);
+      say(gpsSangatTidakPresisi?peringatanGpsTidakPresisi:`GPS belum cukup akurat (±${gpsTerkini.acc} m, batas ±${settings.gpsAccuracyMax??50} m) atau sudah basi. Muat ulang GPS lalu segera kirim.`);
       return null;
     }
-    const outside=!!(gps&&(settings.radiusStrict===false?gps.dist>settings.radius:gps.dist+gps.acc>settings.radius));
+    const outside=!!(gpsTerkini&&(settings.radiusStrict===false?gpsTerkini.dist>settings.radius:gpsTerkini.dist+gpsTerkini.acc>settings.radius));
     const menit=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3,5));
     let selisih=ownShift.start?menit(time)-menit(ownShift.start):0; if(selisih<-720)selisih+=1440;
     const telat=!ownOff&&type==='Masuk'&&selisih>toleransiTelatMenit(settings);
@@ -1685,16 +1714,16 @@ export default function App(){
     const note=catatan.trim()||(outside?'Menunggu persetujuan':selfie?'GPS + swafoto':'GPS · swafoto opsional tidak diambil');
     if(server){
       try{
-        const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:ownEmpId,type,lat:gps?.lat,lng:gps?.lng,accuracy:gps?.acc,gps_timestamp:gps?.timestamp,selfie,note:catatan.trim(),idempotency_key:ownEmpId+'-'+today()+'-'+type})});
+        const j=await api('/api/attendance/clock',token,{method:'POST',body:JSON.stringify({employee_id:ownEmpId,type,lat:gpsTerkini?.lat,lng:gpsTerkini?.lng,accuracy:gpsTerkini?.acc,gps_timestamp:gpsTerkini?.timestamp,selfie,note:catatan.trim(),idempotency_key:ownEmpId+'-'+today()+'-'+type})});
         await muatServer(token); setSelfie('');
-        return {type,time,status:j.status||status,outside:j.status==='Di luar radius',telat:(j.status||status)==='Telat',dist:j.distance??gps?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0};
+        return {type,time,status:j.status||status,outside:j.status==='Di luar radius',telat:(j.status||status)==='Telat',dist:j.distance??gpsTerkini?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0};
       }catch(err){gagal(err);return null}
     }
-    const rec:Att={id:Date.now(),empId:ownEmpId,date:today(),type,time,lat:gps?.lat,lng:gps?.lng,dist:gps?.dist,acc:gps?.acc,status,selfie,note};
+    const rec:Att={id:Date.now(),empId:ownEmpId,date:today(),type,time,lat:gpsTerkini?.lat,lng:gpsTerkini?.lng,dist:gpsTerkini?.dist,acc:gpsTerkini?.acc,status,selfie,note};
     setAtts([rec,...atts]);
-    if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius ketat (${gps.dist} m, akurasi ±${gps.acc} m, radius ${settings.radius} m)`,status:'Menunggu',...ruteUntuk(ownEmp?.level||'',rute)},...reqs]);
+    if(outside)setReqs([{id:Date.now()+1,empId:rec.empId,kind:'Koreksi Absensi',date:today(),reason:`Absen ${type} di luar radius ketat (${gpsTerkini.dist} m, akurasi ±${gpsTerkini.acc} m, radius ${settings.radius} m)`,status:'Menunggu',...ruteUntuk(ownEmp?.level||'',rute)},...reqs]);
     setSelfie('');
-    return {type,time,status,outside,telat,dist:gps?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0};
+    return {type,time,status,outside,telat,dist:gpsTerkini?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0};
   };
  const openClock=(type:'Masuk'|'Pulang')=>{
    const sudahMasuk=atts.some(a=>a.empId===ownEmpId&&a.date===today()&&a.type==='Masuk');
@@ -2293,9 +2322,12 @@ export default function App(){
    {clockFlow.step==='map'?<>
      <header className="clockHead"><button aria-label="Kembali" onClick={()=>{stopCam();setClockFlow(null)}}><Icon n="chevL" size={27}/></button><h1>Clock {clockFlow.type==='Masuk'?'in':'out'}</h1><button aria-label="Muat ulang GPS" onClick={()=>getGps()}><Icon n="swap" size={24}/></button></header>
      <div className={'clockShiftChip'+(ownOff?' offShiftChip':'')}><span>{ownOff?'OFF — Libur':ownShiftName}</span><b><Icon n="calendar" size={18}/>{tanggalJadwal} ({jamShift(ownShift)})</b></div>
-     <div className="clockMap"><PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={430}/></div>
+     <div className="clockMap"><PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gpsTerkini} height={430}/></div>
      <section className="clockSheet">
-       <div className="clockGpsStatus" data-validasi="gps" tabIndex={-1}>{gps?<><Icon n="pin" size={20}/><span><b>{(settings.radiusStrict===false?gps.dist<=settings.radius:gps.dist+gps.acc<=settings.radius)?'Di dalam radius ketat kantor':'Di luar radius ketat kantor'}</b><small>{gps.dist} m dari kantor · akurasi ±{gps.acc} m · batas akurasi ±{settings.gpsAccuracyMax??50} m{(settings.radiusStrict===false?gps.dist>settings.radius:gps.dist+gps.acc>settings.radius)?' · tetap tercatat, masuk persetujuan':''}</small></span></>:<><Icon n="pin" size={20}/><span><b>{gpsBusy?'Mencari lokasi GPS…':'Lokasi belum terdeteksi'}</b><small>Aktifkan izin lokasi, lalu muat ulang GPS.</small></span><button onClick={()=>getGps()}>Ambil GPS</button></>}</div>
+       <div className="clockGpsStatus" data-validasi="gps" tabIndex={-1}>{gpsTerkini?<><Icon n="pin" size={20}/><span><b>{(settings.radiusStrict===false?gpsTerkini.dist<=settings.radius:gpsTerkini.dist+gpsTerkini.acc<=settings.radius)?'Di dalam radius ketat kantor':'Di luar radius ketat kantor'}</b><small>{gpsTerkini.dist.toLocaleString('id-ID')} m dari kantor · akurasi ±{gpsTerkini.acc.toLocaleString('id-ID')} m · batas akurasi ±{settings.gpsAccuracyMax??50} m{(settings.radiusStrict===false?gpsTerkini.dist>settings.radius:gpsTerkini.dist+gpsTerkini.acc>settings.radius)?' · tetap tercatat, masuk persetujuan':''}</small></span></>:<><Icon n="pin" size={20}/><span><b>{gpsBusy?'Mencari lokasi GPS…':'Lokasi belum terdeteksi'}</b><small>Aktifkan izin lokasi, lalu muat ulang GPS.</small></span><button onClick={()=>getGps()}>Ambil GPS</button></>}</div>
+       {gpsSangatTidakPresisi&&<div className="banner warn" role="alert"><Icon n="warn" size={17}/><span>{peringatanGpsTidakPresisi}</span></div>}
+       {peringatanTitikLokal&&<div className="banner info"><Icon n="info" size={17}/><span>{peringatanTitikLokal}</span></div>}
+       {bisaJalanPintasKalibrasi&&<div className="banner warn"><Icon n="target" size={17}/><span>GPS HP sudah akurat tetapi titik kantor masih jauh. Bila kamu sedang berdiri di titik kantor sebenarnya, kalibrasi ulang titiknya.</span><button type="button" onClick={bukaKalibrasiGps}>Kalibrasi titik kantor</button></div>}
        <label className="clockNote"><Icon n="form" size={21}/><input value={clockNote} onChange={e=>setClockNote(e.target.value)} placeholder="Catatan (opsional)"/></label>
        <div className="clockSelfie">
          {camOn?<><video ref={videoRef} autoPlay playsInline muted/><div><button className="primary" onClick={capture}>Ambil swafoto</button><button onClick={stopCam}>Tutup kamera</button></div></>
@@ -2303,7 +2335,7 @@ export default function App(){
          :<button className="clockSelfieBtn" onClick={startCam}><span><Icon n="camera" size={22}/>Ambil swafoto (opsional)</span><Icon n="chevR" size={20}/></button>}
          {!camOn&&!selfie&&<label className="clockUpload">Unggah foto<input type="file" accept="image/*" capture="user" hidden onChange={e=>e.target.files?.[0]&&uploadSelfie(e.target.files[0])}/></label>}
        </div>
-       <button className="clockSubmit" disabled={clockBusy||gpsBusy||(settings.gps&&(!gps||gps.acc>(settings.gpsAccuracyMax??50)))} onClick={submitClock}>{clockBusy?'Mengirim…':'Kirim'}</button>
+       <button className="clockSubmit" disabled={clockBusy||gpsBusy||(settings.gps&&(!gpsTerkini||gpsTerkini.acc>(settings.gpsAccuracyMax??50)))} onClick={submitClock}>{clockBusy?'Mengirim…':'Kirim'}</button>
      </section>
    </>:<>
      <header className="clockSuccessHead"><button aria-label="Tutup" onClick={()=>setClockFlow(null)}><Icon n="x" size={28}/></button></header>
@@ -2607,11 +2639,14 @@ export default function App(){
               <label className="fileBtn">Unggah foto<input type="file" accept="image/*" capture="user" hidden onChange={e=>e.target.files?.[0]&&uploadSelfie(e.target.files[0])}/></label>
               <button data-validasi="gps" onClick={()=>getGps()}><Icon n="pin" size={17}/>Ambil GPS</button>
             </div>
-            <p className="muted">{gps?`Lokasi ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} · akurasi ±${gps.acc} m · jarak kantor ${gps.dist} m (radius ${settings.radius} m)`:'Lokasi belum diambil.'} Di luar radius tetap tercatat lalu masuk persetujuan, bukan penolakan otomatis.</p>
+            <p className="muted">{gpsTerkini?`Lokasi ${gpsTerkini.lat.toFixed(5)}, ${gpsTerkini.lng.toFixed(5)} · akurasi ±${gpsTerkini.acc.toLocaleString('id-ID')} m · jarak kantor ${gpsTerkini.dist.toLocaleString('id-ID')} m (radius ${settings.radius} m)`:'Lokasi belum diambil.'} Di luar radius tetap tercatat lalu masuk persetujuan, bukan penolakan otomatis.</p>
+            {gpsSangatTidakPresisi&&<div className="banner warn" role="alert"><Icon n="warn" size={17}/><span>{peringatanGpsTidakPresisi}</span></div>}
+            {peringatanTitikLokal&&<div className="banner info"><Icon n="info" size={17}/><span>{peringatanTitikLokal}</span></div>}
+            {bisaJalanPintasKalibrasi&&<div className="banner warn"><Icon n="target" size={17}/><span>GPS sudah akurat tetapi titik kantor masih jauh. Bila kamu sedang di titik kantor sebenarnya, kalibrasi ulang.</span><button type="button" onClick={bukaKalibrasiGps}>Kalibrasi titik kantor</button></div>}
             {ownOff&&<div className="banner offBanner"><b>Hari ini OFF — Libur / ganti hari.</b><span>Clock in tidak diperlukan dan tidak dihitung alpha.</span></div>}<div className="row"><button className="primary big" disabled={ownOff} onClick={()=>openClock('Masuk')}>{ownOff?'OFF · Libur':'Absen Masuk'}</button><button className="big" disabled={ownOff&&!clockInSaya} onClick={()=>openClock('Pulang')}>Absen Pulang</button></div>
           </section>
           <section className="card reveal attendanceSummary"><h3>Peta radius GPS kantor</h3>
-            <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={300}/>
+            <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gpsTerkini} height={300}/>
             <p className="muted">Peta read-only untuk semua role di menu Absensi. Mengubah titik/radius hanya Super Admin lewat Pengaturan atau Perusahaan.</p>
             <button className="primary attendanceRecapBtn" onClick={()=>go('recap')}>Lihat rekap</button>
           </section>
@@ -2654,7 +2689,7 @@ export default function App(){
         <div className="kv"><span>Swafoto opsional</span><b>{settings.selfie?'Ya':'Tidak'}</b></div>
         <div className="kv"><span>Wajib GPS</span><b>{settings.gps?'Ya':'Tidak'}</b></div>
         <p className="muted">Hanya <b>Super Admin</b> yang dapat mengubah titik dan radius, melalui menu Pengaturan atau Perusahaan. Admin dan Karyawan hanya melihat (read-only), termasuk di menu Absensi ini.</p>
-        <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={300}/>
+        <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gpsTerkini} height={300}/>
         {isSuper?<div className="row wrap attActions"><button className="primary" onClick={()=>go('settings')}>Ubah di Pengaturan</button><button onClick={()=>go('company')}>Ubah di Perusahaan</button></div>
         :<div className="banner warn"><Icon n="warn" size={17}/><span>Terkunci untuk role kamu — perubahan radius khusus Super Admin.</span></div>}
       </section>}
@@ -3460,7 +3495,7 @@ export default function App(){
           {settings.signature&&<button className="danger" onClick={()=>simpanInfoPerusahaan({...settings,signature:''})}>Hapus tanda tangan</button>}
         </div>}
         <h3 className="appsTitle">Lokasi & radius GPS kantor</h3>
-        <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={300}
+        <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gpsTerkini} height={300}
           editable={isSuper} onPick={(la,ln)=>simpanInfoPerusahaan({...settings,lat:la,lng:ln})}/>
         <p className="muted">Koordinat {settings.lat.toFixed(5)}, {settings.lng.toFixed(5)} · radius absensi {settings.radius} m{isSuper?' · klik peta untuk memindah titik kantor':''}</p>
       </div>
@@ -3488,8 +3523,9 @@ export default function App(){
   {view==='settings'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan{settingsTab==='akun'?' · Akun Login & Aktivasi':settingsTab==='approval'?' · Jalur Approval':settingsTab==='akses'?' · 3 Akses Lockin':' · Umum & GPS'}</h1>
     {!isSuper&&<div className="banner warn">Pengaturan perusahaan & jalur approval hanya diubah Super Admin. {isAdmin?'Admin tetap bisa input karyawan, saldo cuti, absensi, dan jadwal.':''}</div>}
     {settingsTab==='umum'&&<><form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on',toleransiTelatMenit:Math.min(240,Math.max(0,Math.round(Number(f.get('toleransiTelatMenit'))||0))),potonganTelatPerMenit:Math.max(0,Number(f.get('potonganTelatPerMenit'))||0),tarifLemburPerJam:Math.max(0,Number(f.get('tarifLemburPerJam'))||0),cutiTahunanPerTahun:Math.max(0,Number(f.get('cutiTahunanPerTahun'))||0)};
-      if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
-      else setSettings(baru);
+      if(server){try{const tersimpan=await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});
+        setSettings((lama:any)=>({...lama,...tersimpan,quota:'unlimited'}));await muatServer(token)}catch(err){return gagal(err)}}
+      else{simpanSettingsLokal(baru);setSettings(baru)}
       say('Pengaturan tersimpan.')}}>
       <fieldset disabled={!isSuper} className="settingsFields">
       <label>Nama perusahaan<input name="company" defaultValue={settings.company} required/></label>
@@ -3509,11 +3545,12 @@ export default function App(){
       <button type="button" onClick={async()=>{try{const r=await fetch('/api/health');const j=await r.json();say('Backend: '+j.status+' · DB: '+j.database+' · mode: '+modeLabel)}catch{say('Backend belum terhubung — mode lokal. Deploy VPS untuk API + PostgreSQL.')}}}>Cek backend</button>
       {!server&&<button type="button" onClick={()=>{if(confirm('Kosongkan semua data Lockin di browser ini? Akun, karyawan, absensi, dan pengajuan lokal akan terhapus.')){Object.keys(localStorage).filter(k=>k.startsWith('lockin-')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('lockin-versi-data',VERSI_DATA_LOCKIN);location.reload()}}}>Kosongkan data lokal</button>}</div>
     </form>
-    {isSuper&&<section className="calibrationCard" aria-label="Kalibrasi titik kantor dari GPS">
+    {isSuper&&<section id="kalibrasi-gps" className="calibrationCard" aria-label="Kalibrasi titik kantor dari GPS">
       <div className="headRow"><div><h3>Kalibrasi titik kantor dari GPS</h3>
       <p className="muted">Berdiri di titik kantor yang ingin dijadikan pusat radius, preferably di area terbuka. Lockin mengambil beberapa sampel GPS presisi selama beberapa detik, memilih sampel akurat, membuang outlier, lalu menghitung rata-rata tertimbang akurasi. Titik lama tidak berubah sampai kamu menekan konfirmasi simpan.</p></div>
       <button type="button" className="primary" disabled={kalibrasiBusy} onClick={ambilKalibrasiGps}><Icon n="target" size={17}/>{kalibrasiBusy?'Mengambil sampel GPS…':'Ambil titik kantor dari GPS saat ini'}</button></div>
       <div className={server?'banner info':'banner warn'}><Icon n="info" size={17}/><span>{server?'Mode server: setelah konfirmasi, titik tersimpan terpusat di server/PostgreSQL dan semua HP memakai titik yang sama.':'Mode Pages/local: hasil kalibrasi hanya tersimpan di browser ini. HP/browser lain tidak ikut berubah; titik terpusat untuk semua HP tersedia setelah deploy VPS.'} Radius tetap read-only di menu Absensi dan mode radius ketat tidak berubah.</span></div>
+      <p className="muted">Titik kantor aktif saat ini: <b>{settings.lat.toFixed(7)}, {settings.lng.toFixed(7)}</b> · radius {settings.radius} m. Setelah refresh, angka ini harus tetap sama di browser yang sama{server?' dan di semua HP yang terhubung server':''}.</p>
       {kalibrasiProgres&&<p className="calibrationProgress" role="status"><span className="calibrationPulse"/> {kalibrasiProgres}</p>}
       {kalibrasiGps&&<div className="calibrationResult">
         <div className="grid4 statGrid">
@@ -3531,7 +3568,7 @@ export default function App(){
       </div>}
     </section>}
     <h3 className="appsTitle">Peta Radius GPS Kantor</h3>
-    <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={320}
+    <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gpsTerkini} height={320}
       editable={isSuper} onPick={(la,ln)=>simpanInfoPerusahaan({...settings,lat:la,lng:ln})}/>
     <p className="muted">Lingkaran hijau = radius {settings.radius} m. Mode ketat: jarak + akurasi GPS harus ≤ radius; akurasi wajib ≤ ±{settings.gpsAccuracyMax??50} m dan lokasi tidak boleh basi. Di luar radius tetap tercatat dan masuk persetujuan.</p>
     {isSuper&&<><h3 className="appsTitle">Status konfigurasi VPS</h3>
