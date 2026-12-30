@@ -29,7 +29,7 @@ if (!process.env.DATABASE_URL && process.env.DOMAIN && process.env.ALLOW_DEMO_SE
 let pool = null;
 if (process.env.DATABASE_URL) {
   const { default: pg } = await import('pg');
-  pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10 });
+  pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DB_POOL_MAX||10), connectionTimeoutMillis: 5000, idleTimeoutMillis: 30000, statement_timeout: 15000 });
 }
 
 // ---------- util ----------
@@ -42,11 +42,16 @@ const verifyPw = (pw, stored) => {
     return h.length === calc.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(calc));
   } catch { return false; }
 };
+const verifyPwAsync = (pw, stored) => new Promise((resolve) => {
+  try { const [salt,h]=String(stored).split(':');
+    crypto.scrypt(pw||'',salt,64,(e,calc)=>resolve(!e && h.length===calc.toString('hex').length && crypto.timingSafeEqual(Buffer.from(h),Buffer.from(calc.toString('hex')))));
+  } catch { resolve(false); }
+});
 const sign = (obj) => {
   const b = Buffer.from(JSON.stringify(obj)).toString('base64url');
   return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url');
 };
-const auth = (req, res, next) => {
+const auth = async (req, res, next) => {
   const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!t) return res.status(401).json({ error: 'Silakan masuk dulu (token wajib).' });
   const [b, sig] = t.split('.');
@@ -54,15 +59,35 @@ const auth = (req, res, next) => {
   if (!b || !sig || sig.length !== sigBenar.length ||
       !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(sigBenar)))
     return res.status(401).json({ error: 'Token tidak valid, silakan masuk lagi.' });
-  try { req.user = JSON.parse(Buffer.from(b, 'base64url').toString()); }
+  let klaim;
+  try { klaim = JSON.parse(Buffer.from(b, 'base64url').toString()); }
   catch { return res.status(401).json({ error: 'Token tidak valid, silakan masuk lagi.' }); }
-  if (!req.user.exp || req.user.exp < Date.now()) return res.status(401).json({ error: 'Sesi kedaluwarsa, silakan masuk lagi.' });
-  if (req.user.role === 'supervisor') req.user.role = 'admin'; // token lama
+  if (!klaim.exp || klaim.exp < Date.now()) return res.status(401).json({ error: 'Sesi kedaluwarsa, silakan masuk lagi.' });
+  try {
+    // Role/status selalu dibaca ulang: akun dinonaktifkan, role berubah, atau
+    // kata sandi diganti (token_version naik) langsung membatalkan sesi lama.
+    let u = null;
+    if (!pool) u = demo.users.find((x) => x.id === klaim.id);
+    else u = (await pool.query(
+      `SELECT u.id,u.email,u.name,u.role,u.employee_id,u.photo,u.password_changed_at,
+              u.activated_at,u.token_version,u.disabled_at,e.active AS employee_active,e.status AS employee_status
+       FROM users u LEFT JOIN employees e ON e.id=u.employee_id WHERE u.id=$1`, [klaim.id])).rows[0];
+    if (!u || !u.activated_at || u.disabled_at || Number(u.token_version||0) !== Number(klaim.tv||0) ||
+        (u.employee_id && u.employee_active === false))
+      return res.status(401).json({ error: 'Sesi tidak berlaku lagi, silakan masuk lagi.' });
+    req.user = { id:u.id, email:u.email, name:u.name, role:u.role==='supervisor'?'admin':u.role,
+      employee_id:u.employee_id ?? null, photo:u.photo||null,
+      password_changed_at:u.password_changed_at||null, tv:Number(u.token_version||0) };
+  } catch (e) { console.error(e); return res.status(503).json({ error: 'Server sedang bermasalah. Coba lagi.' }); }
   if (!ROLE_VALID.includes(req.user.role)) return res.status(401).json({ error: 'Role akun tidak dikenal, silakan masuk lagi.' });
   next();
 };
 const hanya = (...roles) => (req, res, next) =>
   roles.includes(req.user.role) ? next() : res.status(403).json({ error: 'Akun Anda tidak punya izin untuk aksi ini.' });
+const buatTokenSesi = (user) => sign({ id:user.id, name:user.name, role:user.role, email:user.email,
+  employee_id:user.employee_id ?? null, photo:user.photo||null,
+  password_changed_at:user.password_changed_at||null, tv:Number(user.token_version ?? user.tv ?? 0),
+  exp: Date.now() + 864e5 });
 const bungkus = (fn) => (req, res) => fn(req, res).catch((e) => {
   if (e.code === '23505') return res.status(409).json({ error: 'Data sudah ada (NIK/nama shift/email duplikat).' });
   if (e.code === '23503') return res.status(400).json({ error: 'Data terkait tidak ditemukan.' });
@@ -76,12 +101,15 @@ const distM = (a, b, c, d) => {
 };
 const teks = (v, maks = 120) => (typeof v === 'string' ? v.trim().slice(0, maks) : '');
 const STATUS_KARYAWAN = ['Tetap', 'Percobaan', 'Kontrak', 'Pelatihan', 'Resign'];
-const JENIS_PENGAJUAN = ['Cuti', 'Lembur', 'Sakit', 'Koreksi Absensi', 'Izin'];
+const JENIS_PENGAJUAN = ['Cuti', 'Lembur', 'Sakit', 'Koreksi Absensi', 'Izin', 'Reimbursement', 'Ganti Shift', 'Perubahan Data', 'Pinjaman'];
 const hariIni = () => new Date().toLocaleDateString('sv-SE', { timeZone: process.env.TZ || 'Asia/Jakarta' });
 // 3 akses Lockin: super_admin (tertinggi, approval default + gaji/pajak),
 // admin (input data karyawan/saldo cuti/absensi, TANPA gaji & pajak, tanpa approval),
 // karyawan = User/Employee dengan ESS (data & slip gaji sendiri; bisa jadi approver
 // bila jabatan/job position-nya ditunjuk jalur approval).
+const ZONA = process.env.TZ || 'Asia/Jakarta';
+const jamZona = (v) => new Intl.DateTimeFormat('en-GB',{timeZone:ZONA,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(v)).slice(0,5);
+const tanggalZona = (v) => new Intl.DateTimeFormat('sv-SE',{timeZone:ZONA}).format(new Date(v));
 const ROLE_VALID = ['super_admin', 'admin', 'karyawan'];
 const JABATAN = ['Operator', 'Staf', 'Pemimpin', 'Manajer'];
 // Jalur approval berdasarkan job position pemohon. Jabatan yang tidak ada di peta
@@ -112,7 +140,7 @@ const demo = {
   settings: { company: 'PT Jumpwin Sports Indonesia', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true, quota: 'unlimited', toleransiTelatMenit: 5 },
   accountTokens: [],
   users: [],
-  checklists: {}, // kunci `${employee_id}:${kind}` -> entri checklist
+  checklists: {}, records: {}, audit: [], files: [], // domain workspace + audit + berkas
   nextEmployeeCode: 0,
 };
 
@@ -193,6 +221,78 @@ async function bolehMemutuskan(user, r) {
 }
 
 
+// ---------- records workspace + audit (pengganti localStorage di VPS) ----------
+// Domain fleksibel untuk form profil/transaksi/master yang bentuknya JSON,
+// tetapi tetap di PostgreSQL dengan filter employee_id + aturan role server.
+const DOMAIN_RECORD = ['leave_transactions','leave_blocks','holidays','master_items','transfers',
+  'prorate_rows','ptkp','profile_sections','employee_assets','data_changes','attendance_edits',
+  'payroll_components','leave_policies'];
+const recordKeyValid = (v) => /^[A-Za-z0-9:_-]{1,120}$/.test(String(v||''));
+function bolehBacaRecord(user, domain, row) {
+  if (user.role === 'super_admin') return true;
+  if (domain === 'ptkp' || domain === 'prorate_rows') return false;
+  if (domain === 'payroll_components') return user.role === 'karyawan' && Number(row.employee_id) === Number(user.employee_id);
+  if (domain === 'profile_sections' && String(row.record_key).endsWith(':payrollinfo'))
+    return user.role === 'karyawan' && Number(row.employee_id) === Number(user.employee_id);
+  if (user.role === 'admin') return true;
+  if (['leave_blocks','holidays','master_items','leave_policies'].includes(domain)) return true;
+  return Number(row.employee_id) === Number(user.employee_id);
+}
+function bolehTulisRecord(user, domain, employeeId, key) {
+  if (user.role === 'super_admin') return true;
+  if (['ptkp','prorate_rows','payroll_components'].includes(domain)) return false;
+  if (domain === 'profile_sections' && String(key).endsWith(':payrollinfo')) return false;
+  if (user.role === 'admin') return true;
+  return domain === 'data_changes' && Number(employeeId) === Number(user.employee_id);
+}
+async function ambilRecords(domain) {
+  if (!pool) return Object.values(demo.records[domain] || {});
+  const { rows } = await pool.query(
+    'SELECT domain,record_key,employee_id,payload,updated_at FROM lockin_records WHERE domain=$1 ORDER BY updated_at DESC', [domain]);
+  return rows;
+}
+async function simpanRecord(domain, key, employeeId, payload, user, client = pool) {
+  const row = { domain, record_key:String(key), employee_id:employeeId ?? null,
+    payload: payload && typeof payload === 'object' ? payload : {}, updated_at:new Date().toISOString() };
+  if (!pool) { (demo.records[domain] ||= {})[row.record_key] = row; return row; }
+  const { rows } = await client.query(
+    `INSERT INTO lockin_records(domain,record_key,employee_id,payload,updated_by,updated_at)
+     VALUES($1,$2,$3,$4::jsonb,$5,now())
+     ON CONFLICT(domain,record_key) DO UPDATE SET employee_id=EXCLUDED.employee_id,
+       payload=EXCLUDED.payload, updated_by=EXCLUDED.updated_by, updated_at=now()
+     RETURNING domain,record_key,employee_id,payload,updated_at`,
+    [domain,row.record_key,row.employee_id,JSON.stringify(row.payload),user?.id||null]);
+  return rows[0];
+}
+async function hapusRecord(domain, key) {
+  if (!pool) { const ada = !!demo.records[domain]?.[key]; if (ada) delete demo.records[domain][key]; return ada; }
+  const { rowCount } = await pool.query('DELETE FROM lockin_records WHERE domain=$1 AND record_key=$2', [domain,key]);
+  return rowCount > 0;
+}
+async function catatAudit(user, action, entity='', entityId='', employeeId=null, detail={}, client=pool) {
+  const row = { id: pool ? undefined : ++demo.seq, actor_user_id:user?.id||null,
+    actor_name:user?.name||'', actor_role:user?.role||'', action, entity,
+    entity_id:String(entityId??''), employee_id:employeeId??null, detail:detail||{},
+    created_at:new Date().toISOString() };
+  try {
+    if (!pool) { demo.audit.unshift(row); demo.audit = demo.audit.slice(0,1000); }
+    else await client.query(
+      `INSERT INTO audit_log(actor_user_id,actor_name,actor_role,action,entity,entity_id,employee_id,detail)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb)`,
+      [row.actor_user_id,row.actor_name,row.actor_role,action,entity,row.entity_id,row.employee_id,JSON.stringify(row.detail)]);
+  } catch (e) { if (client !== pool) throw e; console.error('Audit gagal:', e?.message||e); }
+  return row;
+}
+const blokirCutiBentrok = async (employeeId, policy, start, end) => {
+  const rows = await ambilRecords('leave_blocks');
+  const emp = await ambilKaryawan(employeeId);
+  return rows.map((r)=>r.payload).find((b)=> b?.active && b.start <= end && b.end >= start &&
+    (!b.policy || b.policy === 'Semua kebijakan' || b.policy === policy) &&
+    (!b.scope || ['Semua karyawan','Semua departemen','Semua organisasi','Semua','Perusahaan'].includes(b.scope) || b.scope === emp?.department ||
+     Number(b.employeeId) === Number(employeeId)));
+};
+
+
 
 // ---------- akun login: undangan aktivasi + reset kata sandi ----------
 // Hanya Super Admin/Admin yang membuat akun. Admin hanya boleh membuat akun
@@ -200,7 +300,7 @@ async function bolehMemutuskan(user, r) {
 // diundang membuat kata sandinya sendiri lewat tautan sekali pakai; Admin
 // tidak pernah tahu kata sandi user. Token mentah hanya ada di email/tautan,
 // database hanya menyimpan hash SHA-256 token.
-const emailSiap = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM);
+const emailSiap = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM && (!process.env.SMTP_USER || process.env.SMTP_PASS));
 const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
 const buatTokenAkun = () => crypto.randomBytes(32).toString('base64url');
 const emailValid = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
@@ -218,6 +318,7 @@ async function kirimEmailAkun({ to, name, purpose, link, expiresAt }) {
     port,
     secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465,
     auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' } : undefined,
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
   });
   const aktivasi = purpose === 'activation';
   const subject = aktivasi ? 'Aktifkan akun Lockin Anda' : 'Reset kata sandi Lockin';
@@ -228,30 +329,19 @@ async function kirimEmailAkun({ to, name, purpose, link, expiresAt }) {
   await transporter.sendMail({ from: process.env.SMTP_FROM, to, subject, text });
   return { sent: true };
 }
-async function pastikanSkemaAkun() {
+async function pastikanSkema() {
   if (!pool) return;
-  await pool.query(`
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ;
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_by INT REFERENCES users(id);
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_at TIMESTAMPTZ;
-    UPDATE users SET activated_at=COALESCE(activated_at, created_at, now())
-      WHERE activated_at IS NULL AND invited_at IS NULL;
-    CREATE TABLE IF NOT EXISTS account_tokens (
-      id BIGSERIAL PRIMARY KEY,
-      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      purpose TEXT NOT NULL CHECK (purpose IN ('activation','reset')),
-      token_hash TEXT UNIQUE NOT NULL,
-      expires_at TIMESTAMPTZ NOT NULL,
-      used_at TIMESTAMPTZ,
-      created_by INT REFERENCES users(id),
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-    CREATE INDEX IF NOT EXISTS idx_account_tokens_user ON account_tokens(user_id, purpose, created_at DESC);
-    ALTER TABLE attendance ADD COLUMN IF NOT EXISTS accuracy_m INT;
-    ALTER TABLE attendance ADD COLUMN IF NOT EXISTS gps_time TIMESTAMPTZ;
-  `);
+  const sql = fs.readFileSync(path.join(root, 'db', 'schema.sql'), 'utf8');
+  const client = await pool.connect();
+  try {
+    await client.query("SELECT pg_advisory_lock(hashtext('lockin-migrate'))");
+    await client.query(sql);
+  } finally {
+    await client.query("SELECT pg_advisory_unlock(hashtext('lockin-migrate'))").catch(()=>{});
+    client.release();
+  }
 }
-await pastikanSkemaAkun();
+await pastikanSkema();
 const akunPublik = (u) => ({
   id: u.id, name: u.name, role: u.role, email: u.email,
   employee_id: u.employee_id ?? null, photo: u.photo || null,
@@ -302,12 +392,24 @@ const captchaSiap = Boolean(CAPTCHA_SITE_KEY && CAPTCHA_SECRET_KEY);
 const captchaWajib = process.env.CAPTCHA_REQUIRED === 'true' || captchaSiap;
 const normalTelepon = (v) => String(v || '').replace(/\D/g, '').replace(/^62/, '0');
 const percobaanLogin = new Map();
-function batasiPercobaan(req, kunci, maks = 12, jendelaMs = 15 * 60 * 1000) {
-  if (percobaanLogin.size > 5000) percobaanLogin.clear(); // cegah map tumbuh tanpa batas
+// Batas per IP+identitas dan hanya KEGAGALAN yang dihitung: ratusan karyawan
+// di belakang satu NAT WiFi pabrik tidak saling memblokir saat login sukses.
+function daftarPercobaan(req, kunci, jendelaMs) {
   const id = `${req.ip || 'local'}:${kunci}`; const kini = Date.now();
   const daftar = (percobaanLogin.get(id) || []).filter((t) => kini - t < jendelaMs);
-  if (daftar.length >= maks) return false;
-  daftar.push(kini); percobaanLogin.set(id, daftar); return true;
+  percobaanLogin.set(id, daftar); return { id, daftar };
+}
+function terlaluBanyakPercobaan(req, kunci, maks = 12, jendelaMs = 15 * 60 * 1000) {
+  if (percobaanLogin.size > 10000) percobaanLogin.clear();
+  return daftarPercobaan(req, kunci, jendelaMs).daftar.length >= maks;
+}
+function catatPercobaanGagal(req, kunci, jendelaMs = 15 * 60 * 1000) {
+  const { id, daftar } = daftarPercobaan(req, kunci, jendelaMs);
+  daftar.push(Date.now()); percobaanLogin.set(id, daftar);
+}
+// Kompatibilitas pemanggil lama: cek saja, tidak menghitung percobaan sukses.
+function batasiPercobaan(req, kunci, maks = 12, jendelaMs = 15 * 60 * 1000) {
+  return !terlaluBanyakPercobaan(req, kunci, maks, jendelaMs);
 }
 async function verifikasiCaptcha(req, res) {
   if (!captchaSiap) {
@@ -354,7 +456,7 @@ app.use((_req, res, next) => {
     "default-src 'self'",
     "script-src 'self' https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.basemaps.cartocdn.com",
+    `img-src 'self' data: blob: https://tile.openstreetmap.org https://*.basemaps.cartocdn.com ${process.env.MAP_TILE_ORIGIN || ''}`.trim(),
     "connect-src 'self' https://challenges.cloudflare.com",
     "frame-src https://challenges.cloudflare.com https://www.google.com",
     "font-src 'self' data:",
@@ -365,7 +467,7 @@ app.use((_req, res, next) => {
   ].join('; '));
   next();
 });
-app.use(express.json({ limit: '1mb' })); // selfie terkompres ~80-120KB
+app.use(express.json({ limit: '8mb' })); // selfie kecil; lampiran dibatasi per file di endpoint
 
 async function setupDiperlukan() {
   if (!pool) return demo.users.length === 0;
@@ -375,7 +477,7 @@ async function setupDiperlukan() {
 app.get('/api/health', bungkus(async (_req, res) => {
   let database = 'memory';
   if (pool) { try { await pool.query('SELECT 1'); database = 'postgresql-ok'; } catch { database = 'postgresql-error'; } }
-  res.json({ status: 'ok', database, mode: pool ? 'vps' : 'memory-server',
+  res.status(database==='postgresql-error'?503:200).json({ status: database==='postgresql-error'?'error':'ok', database, mode: pool ? 'vps' : 'memory-server',
     setupRequired: await setupDiperlukan(), time: new Date().toISOString() });
 }));
 
@@ -383,7 +485,7 @@ app.get('/api/health', bungkus(async (_req, res) => {
 app.get('/api/auth/options', bungkus(async (_req, res) => {
   res.json({ setupRequired: await setupDiperlukan(),
     captcha: { provider: CAPTCHA_PROVIDER, siteKey: captchaSiap ? CAPTCHA_SITE_KEY : '', required: captchaWajib, simulation: !captchaSiap },
-    ssoConfigured: Boolean(process.env.SAML_IDP_METADATA_URL && process.env.SAML_ENTITY_ID && process.env.SAML_ACS_URL),
+    ssoConfigured: false, ssoConfigPresent: Boolean(process.env.SAML_IDP_METADATA_URL && process.env.SAML_ENTITY_ID && process.env.SAML_ACS_URL),
     passwordResetEmailConfigured: emailSiap(), emailConfigured: emailSiap(),
   });
 }));
@@ -399,7 +501,7 @@ app.post('/api/auth/setup', bungkus(async (req, res) => {
   const dept = teks(req.body?.dept, 80) || 'HR & GA';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const konfirmasi = typeof req.body?.password_confirmation === 'string' ? req.body.password_confirmation : '';
-  if (!name || !emailValid(email)) return res.status(400).json({ error: 'Nama dan email valid Super Admin wajib diisi. ID karyawan dibuat otomatis mulai JWN0000.' });
+  if (!name || !emailValid(email)) { catatPercobaanGagal(req,'setup'); return res.status(400).json({ error: 'Nama dan email valid Super Admin wajib diisi. ID karyawan dibuat otomatis mulai JWN0000.' }); }
   if (password.length < 8) return res.status(400).json({ error: 'Kata sandi Super Admin minimal 8 karakter.' });
   if (password !== konfirmasi) return res.status(400).json({ error: 'Konfirmasi kata sandi tidak sama.' });
   if (process.env.NODE_ENV === 'production') {
@@ -407,7 +509,7 @@ app.post('/api/auth/setup', bungkus(async (req, res) => {
     const diberi = typeof req.body?.setup_token === 'string' ? req.body.setup_token : '';
     const cocok = wajib.length >= 16 && diberi.length === wajib.length
       && crypto.timingSafeEqual(Buffer.from(diberi), Buffer.from(wajib));
-    if (!cocok) return res.status(403).json({ error: 'Kode setup tidak valid. Isi SETUP_TOKEN (minimal 16 karakter) di .env VPS lalu masukkan kode yang sama.' });
+    if (!cocok) { catatPercobaanGagal(req,'setup'); return res.status(403).json({ error: 'Kode setup tidak valid. Isi SETUP_TOKEN (minimal 16 karakter) di .env VPS lalu masukkan kode yang sama.' }); }
   }
   let u = null;
   if (!pool) {
@@ -415,7 +517,7 @@ app.post('/api/auth/setup', bungkus(async (req, res) => {
     const nik = alokasiIdDemo();
     const emp = { id: ++demo.seq, nik, source_employee_id: '', name, email, phone, department: dept, level: 'Manajer',
       status: 'Tetap', gender: '', shift_name: 'Kantor',
-      join_date: new Date().toISOString().slice(0, 10), leave_balance: 12, active: true };
+      join_date: hariIni(), leave_balance: 0, active: true };
     demo.employees.push(emp);
     u = { id: ++demo.seq, email, password, name, role: 'super_admin', employee_id: emp.id,
       employee_code: nik, phone, activated_at: new Date().toISOString(),
@@ -434,7 +536,7 @@ app.post('/api/auth/setup', bungkus(async (req, res) => {
       await simpanNomorIdBerikutnya(client, nomorId + 1);
       const { rows: emps } = await client.query(
         `INSERT INTO employees(nik,name,department,level,status,shift_name,join_date,leave_balance,active,email,phone)
-         VALUES($1,$2,$3,'Manajer','Tetap','Kantor',CURRENT_DATE,12,true,$4,$5) RETURNING id`,
+         VALUES($1,$2,$3,'Manajer','Tetap','Kantor',CURRENT_DATE,0,true,$4,$5) RETURNING id`,
         [nik, name, dept, email, phone || null]);
       const { rows } = await client.query(
         `INSERT INTO users(email,password_hash,name,role,employee_id,activated_at,password_changed_at)
@@ -446,15 +548,16 @@ app.post('/api/auth/setup', bungkus(async (req, res) => {
     finally { client.release(); }
   }
   const user = akunPublik(u);
-  res.status(201).json({ ok: true, token: sign({ ...user, exp: Date.now() + 864e5 }), user });
+  res.status(201).json({ ok: true, token: buatTokenSesi({ ...user, token_version: u.token_version }), user });
 }));
 app.post('/api/auth/login', bungkus(async (req, res) => {
-  if (!batasiPercobaan(req, 'login')) return res.status(429).json({ error: 'Terlalu banyak percobaan masuk. Tunggu 15 menit lalu coba lagi.' });
-  if (!(await verifikasiCaptcha(req, res))) return;
   const type = ['email','employee','phone'].includes(req.body?.identifierType) ? req.body.identifierType : 'email';
   const identifier = teks(req.body?.identifier || req.body?.email, 160);
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   if (!identifier || !password) return res.status(400).json({ error: 'Identitas dan kata sandi wajib diisi.' });
+  const kunciLogin = 'login:' + identifier.toLowerCase();
+  if (terlaluBanyakPercobaan(req, kunciLogin)) return res.status(429).json({ error: 'Terlalu banyak percobaan masuk untuk identitas ini. Tunggu 15 menit lalu coba lagi.' });
+  if (!(await verifikasiCaptcha(req, res))) return;
   let u = null;
   if (!pool) {
     const cocok = demo.users.filter((x) => type === 'email'
@@ -464,7 +567,7 @@ app.post('/api/auth/login', bungkus(async (req, res) => {
           demo.employees.find((e) => e.id === x.employee_id)?.source_employee_id]
           .some((v) => String(v || '').toUpperCase() === identifier.toUpperCase())
         : normalTelepon(x.phone) === normalTelepon(identifier));
-    if (cocok.length === 1 && cocok[0].activated_at && cocok[0].password === password) u = cocok[0];
+    if (cocok.length === 1 && cocok[0].activated_at && !cocok[0].disabled_at && cocok[0].password === password) u = cocok[0];
   } else {
     const nilai = type === 'email' ? identifier.toLowerCase() : type === 'employee' ? identifier.toUpperCase() : normalTelepon(identifier);
     const kondisi = type === 'email' ? 'lower(u.email)=$1'
@@ -473,17 +576,18 @@ app.post('/api/auth/login', bungkus(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT u.* FROM users u LEFT JOIN employees e ON e.id=u.employee_id WHERE ${kondisi} LIMIT 2`, [nilai]);
     // Nomor telepon/ID harus unik; bila duplikat, jangan tebak akun mana.
-    if (rows.length === 1 && rows[0].activated_at && verifyPw(password, rows[0].password_hash)) u = rows[0];
+    if (rows.length === 1 && rows[0].activated_at && !rows[0].disabled_at && await verifyPwAsync(password, rows[0].password_hash)) u = rows[0];
   }
-  if (!u) return res.status(401).json({ error: 'Identitas atau kata sandi salah.' });
+  if (!u) { catatPercobaanGagal(req, kunciLogin); return res.status(401).json({ error: 'Identitas atau kata sandi salah.' }); }
   const user = { id: u.id, name: u.name, role: u.role, email: u.email, employee_id: u.employee_id ?? null, photo: u.photo || null, password_changed_at: u.password_changed_at || null };
-  res.json({ token: sign({ ...user, exp: Date.now() + 864e5 }), user });
+  res.json({ token: buatTokenSesi({ ...user, token_version: u.token_version }), user });
 }));
 app.post('/api/auth/forgot', bungkus(async (req, res) => {
-  if (!batasiPercobaan(req, 'forgot', 5)) return res.status(429).json({ error: 'Terlalu banyak permintaan reset. Tunggu 15 menit lalu coba lagi.' });
-  if (!(await verifikasiCaptcha(req, res))) return;
   const identifier = teks(req.body?.identifier, 160);
   if (!identifier) return res.status(400).json({ error: 'Isi email, ID karyawan, atau nomor telepon dulu.' });
+  if (terlaluBanyakPercobaan(req, 'forgot:'+identifier.toLowerCase(), 5)) return res.status(429).json({ error: 'Terlalu banyak permintaan reset. Tunggu 15 menit lalu coba lagi.' });
+  catatPercobaanGagal(req, 'forgot:'+identifier.toLowerCase());
+  if (!(await verifikasiCaptcha(req, res))) return;
   // Cari akun tanpa membocorkan hasil ke peminta. Tautan reset hanya dikirim
   // bila SMTP benar-benar siap; jawaban tetap generik.
   let u = null;
@@ -528,10 +632,11 @@ app.post('/api/auth/activate', bungkus(async (req, res) => {
       role: rows[0].role, employee_id: rows[0].employee_id, photo: rows[0].photo,
       password_changed_at: rows[0].password_changed_at, activated_at: rows[0].activated_at }; }
   }
-  if (!catatan || !u || catatan.used_at || new Date(catatan.expires_at).getTime() < Date.now())
-    return res.status(400).json({ error: 'Tautan sudah kedaluwarsa atau sudah dipakai. Minta Super Admin/Admin mengirim ulang undangan.' });
+  if (!catatan || !u || catatan.used_at || new Date(catatan.expires_at).getTime() < Date.now()) {
+    catatPercobaanGagal(req, 'activate');
+    return res.status(400).json({ error: 'Tautan sudah kedaluwarsa atau sudah dipakai. Minta Super Admin/Admin mengirim ulang undangan.' }); }
   if (!pool) {
-    u.password = password; u.activated_at = new Date().toISOString(); u.password_changed_at = u.activated_at;
+    u.password = password; u.activated_at = new Date().toISOString(); u.password_changed_at = u.activated_at; u.token_version = Number(u.token_version||0)+1;
     catatan.used_at = new Date().toISOString();
   } else {
     const client = await pool.connect();
@@ -541,17 +646,17 @@ app.post('/api/auth/activate', bungkus(async (req, res) => {
       if (!kunci.rows[0] || kunci.rows[0].used_at || new Date(kunci.rows[0].expires_at).getTime() < Date.now())
         throw Object.assign(new Error('Tautan sudah kedaluwarsa atau sudah dipakai.'), { status: 400 });
       const upd = await client.query(
-        'UPDATE users SET password_hash=$1, activated_at=COALESCE(activated_at,now()), password_changed_at=now() WHERE id=$2 RETURNING activated_at,password_changed_at',
+        'UPDATE users SET password_hash=$1, activated_at=COALESCE(activated_at,now()), password_changed_at=now(), token_version=token_version+1, disabled_at=NULL WHERE id=$2 RETURNING activated_at,password_changed_at,token_version',
         [hashPw(password), u.id]);
       await client.query('UPDATE account_tokens SET used_at=now() WHERE id=$1', [catatan.id]);
       await client.query('COMMIT');
-      u.activated_at = upd.rows[0].activated_at; u.password_changed_at = upd.rows[0].password_changed_at;
+      u.activated_at = upd.rows[0].activated_at; u.password_changed_at = upd.rows[0].password_changed_at; u.token_version = upd.rows[0].token_version;
     } catch (e) { await client.query('ROLLBACK'); if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
     finally { client.release(); }
   }
   const user = akunPublik(u);
   res.json({ ok: true, message: catatan.purpose === 'activation' ? 'Akun berhasil diaktifkan.' : 'Kata sandi berhasil diganti.',
-    token: sign({ ...user, exp: Date.now() + 864e5 }), user });
+    token: buatTokenSesi({ ...user, token_version: u.token_version }), user });
 }));
 
 // Daftar akun login — hanya Super Admin/Admin.
@@ -580,6 +685,7 @@ app.post('/api/accounts/invite', auth, hanya('super_admin', 'admin'), bungkus(as
     return res.status(403).json({ error: 'Admin hanya boleh membuat akun Karyawan. Akun Admin/Super Admin hanya dibuat Super Admin.' });
   const emp = await ambilKaryawan(employeeId);
   if (!emp) return res.status(404).json({ error: 'Karyawan tidak ditemukan atau sudah tidak aktif.' });
+  if (emp.status === 'Resign' || emp.resign_date) return res.status(400).json({ error: 'Karyawan resign tidak dibuatkan akun login. Aktifkan kembali dulu bila memang kembali bekerja.' });
   let u = null;
   if (!pool) {
     const bentrok = demo.users.filter((x) => x.email === email || Number(x.employee_id) === employeeId);
@@ -683,17 +789,17 @@ app.post('/api/auth/change-password', auth, bungkus(async (req, res) => {
   if (!pool) {
     const u = demo.users.find((x) => x.id === req.user.id);
     if (!u || u.password !== saatIni) return res.status(401).json({ error: 'Kata sandi saat ini salah.' });
-    u.password = baru;
+    u.password = baru; u.token_version = Number(u.token_version||0)+1;
     u.password_changed_at = new Date().toISOString();
-    return res.json({ ok: true, password_changed_at: u.password_changed_at });
+    return res.json({ ok: true, password_changed_at: u.password_changed_at, token: buatTokenSesi(u) });
   }
   const { rows } = await pool.query('SELECT password_hash FROM users WHERE id=$1', [req.user.id]);
   if (!rows[0] || !verifyPw(saatIni, rows[0].password_hash))
     return res.status(401).json({ error: 'Kata sandi saat ini salah.' });
   const upd = await pool.query(
-    'UPDATE users SET password_hash=$1, password_changed_at=now() WHERE id=$2 RETURNING password_changed_at',
+    'UPDATE users SET password_hash=$1, password_changed_at=now(), token_version=token_version+1 WHERE id=$2 RETURNING password_changed_at,token_version',
     [hashPw(baru), req.user.id]);
-  res.json({ ok: true, password_changed_at: upd.rows[0].password_changed_at });
+  res.json({ ok: true, password_changed_at: upd.rows[0].password_changed_at, token: buatTokenSesi({ ...req.user, token_version: upd.rows[0].token_version }) });
 }));
 
 // ---------- aturan telat / lembur otomatis / BPJS (simulasi) ----------
@@ -738,6 +844,51 @@ const hitungBpjsKaryawan = (gajiPokok) => {
     jht, jaminan_pensiun: jp, bpjs_total: kes + jht + jp };
 };
 
+
+// Cuti tahunan prorata: sebelum genap 1 tahun kuota 0. Pada tahun genap
+// 1 tahun, kuota = bulan genap s.d. Desember inklusif (masuk Feb -> 11,
+// Apr -> 9, Okt -> 3), aktif tepat pada tanggal genap 1 tahun. Januari
+// tahun berikutnya kuota normal. Sisa tidak carry-over sampai HR memutuskan.
+const tanggalIso = (v) => String(v||'').slice(0,10);
+function tanggalGenapSatuTahun(joinDate) {
+  const m = tanggalIso(joinDate).match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return null;
+  const y=+m[1]+1, mo=+m[2], d=Math.min(+m[3], new Date(y,mo,0).getDate());
+  return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+function kuotaCutiTahunan(joinDate, year, annual=12) {
+  const m=tanggalIso(joinDate).match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return annual;
+  const anniversaryYear=+m[1]+1;
+  if(year<anniversaryYear) return 0;
+  if(year===anniversaryYear) return Math.min(annual, 13-(+m[2]));
+  return annual;
+}
+function hakCutiAktifPada(joinDate, date) {
+  const genap=tanggalGenapSatuTahun(joinDate);
+  return !genap || date>=genap;
+}
+async function saldoCutiTahunan(emp, date, annual=12, excludeRequestId=null) {
+  const year=Number(String(date).slice(0,4));
+  const kuota=kuotaCutiTahunan(emp.join_date, year, annual);
+  let reqs;
+  if(!pool) reqs=demo.requests;
+  else reqs=(await pool.query("SELECT * FROM requests WHERE employee_id=$1 AND status='Disetujui'",[emp.id])).rows;
+  const terpakai=reqs.filter(r=>Number(r.employee_id)===Number(emp.id)&&r.status==='Disetujui'&&
+    (r.policy||(r.kind==='Cuti'?'Cuti Tahunan':''))==='Cuti Tahunan'&&Number(r.id)!==Number(excludeRequestId))
+    .reduce((total,r)=>{
+      let cur=new Date(tanggalIso(r.request_date)+'T00:00:00');
+      const end=new Date(tanggalIso(r.end_date||r.request_date)+'T00:00:00'); let n=0;
+      while(cur<=end){ if(cur.getFullYear()===year)n++; cur.setDate(cur.getDate()+1); }
+      return total+n;
+    },0);
+  const tx=(await ambilRecords('leave_transactions')).map(r=>r.payload)
+    .filter(t=>Number(t.empId)===Number(emp.id)&&t.policy==='Cuti Tahunan'&&
+      String(t.end||t.start||'').startsWith(String(year))&&!String(t.id).startsWith('req-'));
+  const penyesuaian=tx.reduce((a,t)=>a+(Number(t.amount)||0),0);
+  const aktif=hakCutiAktifPada(emp.join_date,date);
+  return {kuota,terpakai,penyesuaian,sisa:aktif?Math.max(0,kuota-terpakai+penyesuaian):0,
+    aktif,genap:tanggalGenapSatuTahun(emp.join_date),year};
+}
+
 // ---------- karyawan ----------
 // Ekspor/impor Excel 54 kolom: kolom tambahan disimpan apa adanya.
 // Kolom sensitif (NPWP/NIK KTP/bank/BPJS/pajak) hanya Super Admin:
@@ -775,7 +926,7 @@ function validasiKaryawan(body) {
     level: teks(body?.level, 40) || 'Operator', status: teks(body?.status, 20) || 'Tetap',
     gender: teks(body?.gender, 20) || null, shift_name: teks(body?.shift_name ?? body?.shift, 40) || 'Pagi',
     join_date: tgl(body?.join_date ?? body?.join),
-    leave_balance: body?.leave_balance == null || body?.leave_balance === '' ? 12 : Number(body.leave_balance),
+    leave_balance: body?.leave_balance == null || body?.leave_balance === '' ? null : Number(body.leave_balance),
     position: teks(body?.position, 80), level_raw: teks(body?.level_raw, 40),
     status_raw: teks(body?.status_raw, 40), resign_date: tgl(body?.resign_date), resign_reason: teks(body?.resign_reason, 80),
     end_date: tgl(body?.end_date), sign_date: tgl(body?.sign_date),
@@ -796,6 +947,8 @@ function validasiKaryawan(body) {
   if (!d.name || !d.department) return { error: 'Nama dan departemen wajib diisi. ID karyawan JWN dibuat otomatis.' };
   if (!STATUS_KARYAWAN.includes(d.status)) return { error: 'Status harus Tetap, Percobaan, Kontrak, Pelatihan, atau Resign.' };
   if (d.gender && !['Laki-laki', 'Perempuan'].includes(d.gender)) return { error: 'Jenis kelamin harus Laki-laki atau Perempuan.' };
+  if (d.leave_balance == null) d.leave_balance = hakCutiAktifPada(d.join_date, hariIni())
+    ? kuotaCutiTahunan(d.join_date, Number(hariIni().slice(0,4))) : 0;
   if (!Number.isInteger(d.leave_balance) || d.leave_balance < 0 || d.leave_balance > 365)
     return { error: 'Saldo cuti harus bilangan bulat 0–365 hari.' };
   return { d };
@@ -901,7 +1054,7 @@ app.post('/api/employees/import', auth, hanya('super_admin', 'admin'), bungkus(a
           ? formatIdKaryawan(nomorSumber) : formatIdKaryawan(nomorBerikut);
         nomorBerikut = Math.max(nomorBerikut, (nomorIdKaryawan(d.nik) ?? -1) + 1);
         d.source_employee_id = kunci(idSumber) !== kunci(d.nik) ? idSumber : '';
-        demo.employees.push({ id: ++demo.seq, ...d, shift_name: 'Pagi', leave_balance: 12, active: true });
+        demo.employees.push({ id: ++demo.seq, ...d, shift_name: 'Pagi', active: true });
         baru++;
       }
     }
@@ -944,7 +1097,7 @@ app.post('/api/employees/import', auth, hanya('super_admin', 'admin'), bungkus(a
         d.nik = nik || formatIdKaryawan(nomorBerikut);
         nomorBerikut = Math.max(nomorBerikut, (nomorIdKaryawan(d.nik) ?? -1) + 1);
         d.source_employee_id = kunci(idSumber) !== kunci(d.nik) ? idSumber : '';
-        d.shift_name = 'Pagi'; d.leave_balance = 12;
+        d.shift_name = 'Pagi';
         await client.query(sqlInsertEmp, nilaiEmp(d));
         baru++;
       }
@@ -962,9 +1115,16 @@ app.delete('/api/employees/:id', auth, hanya('super_admin', 'admin'), bungkus(as
     const emp = demo.employees.find((e) => e.id === Number(req.params.id) && e.active);
     if (!emp) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
     emp.active = false;
+    demo.users.filter((u)=>Number(u.employee_id)===Number(emp.id)).forEach((u)=>{u.disabled_at=new Date().toISOString();u.token_version=Number(u.token_version||0)+1;});
   } else {
-    const { rowCount } = await pool.query('UPDATE employees SET active=false WHERE id=$1 AND active', [req.params.id]);
-    if (!rowCount) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
+    const client = await pool.connect();
+    try { await client.query('BEGIN');
+      const { rowCount } = await client.query('UPDATE employees SET active=false WHERE id=$1 AND active', [req.params.id]);
+      if (!rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Karyawan tidak ditemukan.' }); }
+      await client.query('UPDATE users SET disabled_at=now(), token_version=token_version+1 WHERE employee_id=$1', [req.params.id]);
+      await catatAudit(req.user,'employee.delete','employee',req.params.id,Number(req.params.id),{},client);
+      await client.query('COMMIT');
+    } catch(e){ await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
   }
   res.json({ ok: true });
 }));
@@ -1051,10 +1211,15 @@ app.post('/api/shifts', auth, hanya('super_admin', 'admin'), bungkus(async (req,
 }));
 app.delete('/api/shifts/:id', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {
   if (!pool) {
+    const target = demo.shifts.find((s) => s.id === Number(req.params.id));
+    if (target && demo.employees.some((e)=>e.active && e.shift_name===target.name))
+      return res.status(409).json({ error:'Shift masih dipakai karyawan aktif. Pindahkan jadwal mereka dulu.' });
     const i = demo.shifts.findIndex((s) => s.id === Number(req.params.id));
     if (i < 0) return res.status(404).json({ error: 'Shift tidak ditemukan.' });
     demo.shifts.splice(i, 1);
   } else {
+    const dipakai = (await pool.query('SELECT COUNT(*)::int AS n FROM employees e JOIN shifts s ON s.name=e.shift_name WHERE s.id=$1 AND e.active',[req.params.id])).rows[0].n;
+    if (dipakai) return res.status(409).json({ error:'Shift masih dipakai '+dipakai+' karyawan aktif. Pindahkan jadwal mereka dulu.' });
     const { rowCount } = await pool.query('DELETE FROM shifts WHERE id=$1', [req.params.id]);
     if (!rowCount) return res.status(404).json({ error: 'Shift tidak ditemukan.' });
   }
@@ -1113,7 +1278,7 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
   else if (type === 'Masuk') {
     const shift = await ambilShift(emp.shift_name);
     if (shift) {
-      const jam = new Date().toLocaleTimeString('sv-SE', { timeZone: process.env.TZ || 'Asia/Jakarta', hour12: false }).slice(0, 5);
+      const jam = jamZona(new Date());
       const keMenit = (s) => Number(String(s).slice(0, 2)) * 60 + Number(String(s).slice(3, 5));
       let selisih = keMenit(jam) - keMenit(shift.start_time);
       if (selisih < -720) selisih += 1440; // shift malam lewat tengah malam
@@ -1130,18 +1295,24 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
       return res.status(413).json({ error: 'Selfie terlalu besar, kompres dulu di HP.' });
     if (buf[0] !== 0xff || buf[1] !== 0xd8) return res.status(400).json({ error: 'Selfie harus gambar JPEG terkompres.' });
     selfiePath = `${Date.now()}-${employeeId}-${crypto.randomBytes(6).toString('hex')}.jpg`;
-    fs.writeFileSync(path.join(UPLOAD_DIR, selfiePath), buf);
+    await fs.promises.writeFile(path.join(UPLOAD_DIR, selfiePath), buf);
   }
 
   const catatan = teks(req.body?.note, 500);
   const note = catatan || (outside ? 'Menunggu persetujuan' : selfie ? 'GPS + swafoto' : 'GPS · swafoto opsional tidak diambil');
+  const idempotencyKey = teks(req.get('idempotency-key') || req.body?.idempotency_key, 100) || null;
+  if (!pool) {
+    const lama = demo.attendance.find((a)=> (idempotencyKey && a.idempotency_key===idempotencyKey) ||
+      (a.employee_id===employeeId && a.work_date===hariIni() && a.type===type));
+    if (lama) return res.status(409).json({ error:`Absen ${type} hari ini sudah tercatat. Bila jamnya salah, ajukan koreksi absensi.`, record:lama });
+  }
   let record;
   if (!pool) {
     record = {
       id: ++demo.seq, employee_id: employeeId, work_date: hariIni(), type,
       clock_time: new Date().toISOString(), latitude: lat, longitude: lng,
       distance_m: distance, accuracy_m: accuracy == null ? null : Math.round(accuracy),
-      gps_time: gpsTime ? new Date(gpsTime).toISOString() : null, status, selfie_path: selfiePath, note,
+      gps_time: gpsTime ? new Date(gpsTime).toISOString() : null, status, selfie_path: selfiePath, note, idempotency_key:idempotencyKey,
     };
     demo.attendance.unshift(record);
     if (outside) demo.requests.unshift({
@@ -1150,18 +1321,30 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
       ...ruteUntuk(emp.level, await ambilRute()), created_at: new Date().toISOString(),
     });
   } else {
-    const { rows } = await pool.query(
-      `INSERT INTO attendance(employee_id,work_date,type,latitude,longitude,distance_m,accuracy_m,gps_time,status,selfie_path,note)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-      [employeeId, hariIni(), type, lat, lng, distance, accuracy == null ? null : Math.round(accuracy),
-       gpsTime ? new Date(gpsTime) : null, status, selfiePath, note]);
-    record = rows[0];
-    if (outside) {
-      const rute = ruteUntuk(emp.level, await ambilRute());
-      await pool.query(
-        "INSERT INTO requests(employee_id,kind,request_date,reason,status,approver_type,approver_position) VALUES($1,'Koreksi Absensi',$2,$3,'Menunggu',$4,$5)",
-        [employeeId, hariIni(), `Absen ${type} di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)`, rute.approver_type, rute.approver_position]);
-    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`lockin-clock-${employeeId}-${hariIni()}-${type}`]);
+      const lama = (await client.query(
+        `SELECT * FROM attendance WHERE ($1::text IS NOT NULL AND idempotency_key=$1)
+           OR (employee_id=$2 AND work_date=$3 AND type=$4) ORDER BY id LIMIT 1`,
+        [idempotencyKey, employeeId, hariIni(), type])).rows[0];
+      if (lama) { await client.query('ROLLBACK');
+        return res.status(409).json({ error:`Absen ${type} hari ini sudah tercatat. Bila jamnya salah, ajukan koreksi absensi.`, record:lama }); }
+      const { rows } = await client.query(
+        `INSERT INTO attendance(employee_id,work_date,type,latitude,longitude,distance_m,accuracy_m,gps_time,status,selfie_path,note,idempotency_key)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        [employeeId, hariIni(), type, lat, lng, distance, accuracy == null ? null : Math.round(accuracy),
+         gpsTime ? new Date(gpsTime) : null, status, selfiePath, note, idempotencyKey]);
+      record = rows[0];
+      if (outside) {
+        const rute = ruteUntuk(emp.level, await ambilRute());
+        await client.query(
+          "INSERT INTO requests(employee_id,kind,request_date,reason,status,approver_type,approver_position,detail) VALUES($1,'Koreksi Absensi',$2,$3,'Menunggu',$4,$5,$6::jsonb)",
+          [employeeId, hariIni(), `Absen ${type} di luar radius ketat (${distance} m, akurasi ±${Math.round(accuracy || 0)} m, radius ${settings.radius} m)`, rute.approver_type, rute.approver_position, JSON.stringify({attendance_id:record.id,distance,accuracy:Math.round(accuracy||0)})]);
+      }
+      await client.query('COMMIT');
+    } catch(e){ await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
   }
   res.status(201).json({ ...record, distance, accuracy: accuracy == null ? null : Math.round(accuracy), radius: settings.radius, radiusStrict: settings.radiusStrict !== false });
 }));
@@ -1213,6 +1396,36 @@ app.get('/api/attendance/selfie/:file', auth, hanya('super_admin', 'admin'), (re
   res.type('jpg').sendFile(penuh);
 });
 
+
+// Edit/hapus absensi oleh Super Admin/Admin: override tersimpan server +
+// audit log, bukan lagi localStorage browser pengedit.
+app.put('/api/attendance/edit', auth, hanya('super_admin','admin'), bungkus(async (req, res) => {
+  const empId = Number(req.body?.employee_id), date = teks(req.body?.date,10);
+  const edit = req.body?.edit;
+  if (!Number.isInteger(empId) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !edit || typeof edit!=='object')
+    return res.status(400).json({ error:'Karyawan, tanggal, dan isi edit absensi wajib valid.' });
+  const emp = await ambilKaryawan(empId); if (!emp) return res.status(404).json({error:'Karyawan tidak ditemukan.'});
+  const bersih = { shift:teks(edit.shift,40), clockIn:teks(edit.clockIn,5), clockOut:teks(edit.clockOut,5),
+    kemarin:!!edit.kemarin, timeOff:teks(edit.timeOff,80), hapus:!!edit.hapus,
+    otBefore:'00:00', otBeforeBreak:'00:00', otAfter:'00:00', otAfterBreak:'00:00' };
+  for (const jam of [bersih.clockIn,bersih.clockOut]) if (jam && !/^\d{2}:\d{2}$/.test(jam))
+    return res.status(400).json({error:'Jam absensi harus format HH:MM.'});
+  const key = `${empId}|${date}`;
+  const row = await simpanRecord('attendance_edits', key, empId, bersih, req.user);
+  await catatAudit(req.user, bersih.hapus?'attendance.delete':'attendance.edit','attendance',key,empId,bersih);
+  res.json({ edit: row.payload });
+}));
+app.get('/api/attendance/history', auth, hanya('super_admin','admin'), bungkus(async (req, res) => {
+  const empId = Number(req.query.employee_id), date = teks(req.query.date,10);
+  let rows;
+  if (!pool) rows = demo.audit.filter((a)=>a.entity==='attendance' && (!empId||a.employee_id===empId) && (!date||a.entity_id.endsWith('|'+date)));
+  else rows = (await pool.query(
+    `SELECT * FROM audit_log WHERE entity='attendance'
+       AND ($1::int IS NULL OR employee_id=$1) AND ($2::text='' OR entity_id LIKE '%|'||$2)
+     ORDER BY created_at DESC LIMIT 300`, [empId||null,date])).rows;
+  res.json({ rows });
+}));
+
 // ---------- pengajuan / persetujuan ----------
 app.get('/api/requests', auth, bungkus(async (req, res) => {
   let rows;
@@ -1225,7 +1438,9 @@ app.get('/api/requests', auth, bungkus(async (req, res) => {
       || (r.approver_type === 'job_position' && saya && r.approver_position === saya.level
           && r.employee_id !== req.user.employee_id));
   }
-  res.json(rows.map((r) => ({ ...r, request_date: String(r.request_date).slice(0, 10) })));
+  res.json(rows.map((r) => { const detail = { ...(r.detail||{}) };
+    if (Array.isArray(detail.attachments)) detail.attachments = detail.attachments.map(({path, ...a}) => a);
+    return { ...r, request_date: String(r.request_date).slice(0, 10), end_date:r.end_date?String(r.end_date).slice(0,10):null, detail }; }));
 }));
 
 app.post('/api/requests', auth, bungkus(async (req, res) => {
@@ -1247,22 +1462,42 @@ app.post('/api/requests', auth, bungkus(async (req, res) => {
   employeeId = Number(employeeId);
   const policy = teks(req.body?.policy, 80) || (kind === 'Cuti' ? 'Cuti Tahunan' : '');
   const endDate = /^\d{4}-\d{2}-\d{2}$/.test(teks(req.body?.end_date, 10)) ? teks(req.body?.end_date, 10) : date;
+  if (endDate < date) return res.status(400).json({ error:'Tanggal akhir tidak boleh sebelum tanggal mulai.' });
   const days = Math.max(1, Math.min(365, Number(req.body?.days) ||
     Math.round((new Date(endDate) - new Date(date)) / 86400000) + 1));
+  const detailMasuk = (req.body?.detail && typeof req.body.detail==='object' && !Array.isArray(req.body.detail)) ? req.body.detail : {};
+  if (JSON.stringify(detailMasuk).length > 50000) return res.status(413).json({error:'Detail pengajuan terlalu besar.'});
+  const lampiranMasuk = Array.isArray(req.body?.attachments) ? req.body.attachments.slice(0,5) : [];
+  const detail = { ...detailMasuk, files: Array.isArray(detailMasuk.files) ? detailMasuk.files.map((x)=>teks(x,180)).filter(Boolean) : [] };
   if (kind === 'Lembur' && (req.user.role === 'admin' || employeeId !== Number(req.user.employee_id)))
     return res.status(403).json({ error: 'Lembur tidak diinput Admin/orang lain. Durasi lembur otomatis dari clock out user sendiri setelah jam pulang shift.' });
-  if (policy === 'Cuti Tahunan' && days > (pemohon.leave_balance ?? 12))
-    return res.status(400).json({ error: `Saldo cuti tahunan tinggal ${pemohon.leave_balance ?? 12} hari, pengajuan ${days} hari melebihi saldo.` });
+  if (['Cuti','Sakit','Izin'].includes(kind)) {
+    const blokir = await blokirCutiBentrok(employeeId, policy, date, endDate);
+    if (blokir) return res.status(400).json({ error:`Tanggal tersebut masuk blokir cuti (${blokir.start} s.d. ${blokir.end}${blokir.reason?': '+blokir.reason:''}). Pengajuan ditolak otomatis.` });
+  }
+  if (policy === 'Cuti Tahunan') {
+    const stCuti = await ambilSettings();
+    const saldo = await saldoCutiTahunan(pemohon, date, Number(stCuti.cutiTahunanPerTahun)||12);
+    if (!saldo.aktif) return res.status(400).json({ error:`Cuti tahunan belum aktif. Hak prorata ${saldo.kuota} hari baru aktif pada tanggal genap 1 tahun (${saldo.genap}).` });
+    if (days > saldo.sisa) return res.status(400).json({ error:`Saldo cuti tahunan ${saldo.year} tinggal ${saldo.sisa} hari (kuota ${saldo.kuota}, terpakai ${saldo.terpakai}), pengajuan ${days} hari melebihi saldo.` });
+  }
   // Default ke Super Admin, kecuali jalur approval berdasarkan job position pemohon.
   const rute = ruteUntuk(pemohon.level, await ambilRute());
+  detail.attachments = [];
+  for (const item of lampiranMasuk) {
+    const saved = await simpanLampiranKeDisk(item, 'request-attachments');
+    if (saved.error) return res.status(400).json({ error:saved.error });
+    detail.attachments.push({ name:saved.name, path:saved.stored_path, size:saved.size, mime:saved.mime });
+    if (!detail.files.includes(saved.name)) detail.files.push(saved.name);
+  }
   if (!pool) {
-    const r = { id: ++demo.seq, employee_id: employeeId, kind, request_date: date, end_date: endDate, days, policy, reason, status: 'Menunggu', ...rute, created_at: new Date().toISOString() };
+    const r = { id: ++demo.seq, employee_id: employeeId, kind, request_date: date, end_date: endDate, days, policy, reason, detail, status: 'Menunggu', ...rute, created_at: new Date().toISOString() };
     demo.requests.unshift(r);
     return res.status(201).json(r);
   }
   const { rows } = await pool.query(
-    "INSERT INTO requests(employee_id,kind,request_date,end_date,days,policy,reason,status,approver_type,approver_position) VALUES($1,$2,$3,$4,$5,$6,$7,'Menunggu',$8,$9) RETURNING *",
-    [employeeId, kind, date, endDate, days, policy, reason, rute.approver_type, rute.approver_position]);
+    "INSERT INTO requests(employee_id,kind,request_date,end_date,days,policy,reason,status,approver_type,approver_position,detail) VALUES($1,$2,$3,$4,$5,$6,$7,'Menunggu',$8,$9,$10::jsonb) RETURNING *",
+    [employeeId, kind, date, endDate, days, policy, reason, rute.approver_type, rute.approver_position, JSON.stringify(detail)]);
   res.status(201).json(rows[0]);
 }));
 
@@ -1274,6 +1509,7 @@ app.post('/api/requests/:id/decide', auth, bungkus(async (req, res) => {
   if (!pool) r = demo.requests.find((x) => x.id === Number(req.params.id));
   else r = (await pool.query('SELECT * FROM requests WHERE id=$1', [req.params.id])).rows[0];
   if (!r) return res.status(404).json({ error: 'Pengajuan tidak ditemukan.' });
+  if (r.status !== 'Menunggu') return res.status(409).json({ error:'Pengajuan sudah diputuskan/dibatalkan dan tidak bisa diputuskan lagi.' });
   if (!(await bolehMemutuskan(req.user, r)))
     return res.status(403).json({ error: r.approver_type === 'job_position'
       ? `Pengajuan ini diteruskan ke jabatan ${r.approver_position} (atau Super Admin). Akun Anda tidak bisa memutuskannya.`
@@ -1281,37 +1517,226 @@ app.post('/api/requests/:id/decide', auth, bungkus(async (req, res) => {
   const kebijakan = r.policy || (r.kind === 'Cuti' ? 'Cuti Tahunan' : '');
   const hari = Number(r.days) || 1;
   const potongSaldo = decision === 'Disetujui' && kebijakan === 'Cuti Tahunan' && r.status !== 'Disetujui';
+  let saldoKeputusan = null;
   if (potongSaldo) {
     const pemohon = await ambilKaryawan(r.employee_id);
-    if (pemohon && hari > (pemohon.leave_balance ?? 12))
-      return res.status(400).json({ error: `Saldo cuti tahunan tinggal ${pemohon.leave_balance ?? 12} hari, tidak cukup untuk ${hari} hari.` });
+    const stCuti = await ambilSettings();
+    saldoKeputusan = pemohon ? await saldoCutiTahunan(pemohon, String(r.request_date).slice(0,10), Number(stCuti.cutiTahunanPerTahun)||12, r.id) : null;
+    if (saldoKeputusan && !saldoKeputusan.aktif)
+      return res.status(400).json({ error:`Cuti tahunan belum aktif sampai tanggal genap 1 tahun (${saldoKeputusan.genap}).` });
+    if (saldoKeputusan && hari > saldoKeputusan.sisa)
+      return res.status(400).json({ error: `Saldo cuti tahunan tinggal ${saldoKeputusan.sisa} hari, tidak cukup untuk ${hari} hari.` });
   }
   if (!pool) {
-    r.status = decision;
+    r.status = decision; r.decided_by = req.user.id; r.decided_at = new Date().toISOString();
     if (potongSaldo) {
       const emp = demo.employees.find((e) => e.id === r.employee_id);
-      if (emp) emp.leave_balance = Math.max(0, (emp.leave_balance ?? 12) - hari);
+      if (emp && saldoKeputusan) emp.leave_balance = Math.max(0, saldoKeputusan.sisa - hari);
+      await simpanRecord('leave_transactions', 'req-'+r.id, r.employee_id,
+        {id:'req-'+r.id,empId:r.employee_id,policy:'Cuti Tahunan',type:'Pemakaian',amount:-hari,start:String(r.request_date).slice(0,10),end:String(r.end_date||r.request_date).slice(0,10),note:'Pengajuan cuti tahunan disetujui',created:hariIni()}, req.user);
     }
+    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind});
     return res.json(r);
   }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const terkunci = (await client.query('SELECT * FROM requests WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];
+    if (!terkunci || terkunci.status !== 'Menunggu') { await client.query('ROLLBACK');
+      return res.status(409).json({ error:'Pengajuan sudah diputuskan/dibatalkan dan tidak bisa diputuskan lagi.' }); }
     const { rows } = await client.query(
-      'UPDATE requests SET status=$1, decided_by=$2, decided_at=now() WHERE id=$3 RETURNING *',
+      "UPDATE requests SET status=$1, decided_by=$2, decided_at=now() WHERE id=$3 AND status='Menunggu' RETURNING *",
       [decision, req.user.id || null, req.params.id]);
-    if (potongSaldo)
-      await client.query(
-        'UPDATE employees SET leave_balance=GREATEST(0,leave_balance-$1) WHERE id=$2',
-        [hari, r.employee_id]);
+    if (potongSaldo) {
+      await client.query('UPDATE employees SET leave_balance=$1 WHERE id=$2',
+        [Math.max(0,(saldoKeputusan?.sisa||0)-hari), r.employee_id]);
+      await simpanRecord('leave_transactions','req-'+r.id,r.employee_id,
+        {id:'req-'+r.id,empId:r.employee_id,policy:'Cuti Tahunan',type:'Pemakaian',amount:-hari,
+         start:String(r.request_date).slice(0,10),end:String(r.end_date||r.request_date).slice(0,10),
+         note:'Pengajuan cuti tahunan disetujui',created:hariIni()},req.user,client);
+    }
+    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind},client);
     await client.query('COMMIT');
     res.json(rows[0]);
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; }
   finally { client.release(); }
 }));
 
+
+app.post('/api/requests/:id/cancel', auth, bungkus(async (req, res) => {
+  let r;
+  if (!pool) r = demo.requests.find((x)=>x.id===Number(req.params.id));
+  else r = (await pool.query('SELECT * FROM requests WHERE id=$1',[req.params.id])).rows[0];
+  if (!r) return res.status(404).json({error:'Pengajuan tidak ditemukan.'});
+  if (req.user.role!=='super_admin' && Number(r.employee_id)!==Number(req.user.employee_id))
+    return res.status(403).json({error:'Hanya pengaju atau Super Admin yang bisa membatalkan.'});
+  if (r.status!=='Menunggu') return res.status(409).json({error:'Pengajuan yang sudah diputuskan tidak bisa dibatalkan.'});
+  if (!pool) { r.status='Dibatalkan'; }
+  else { const upd=await pool.query("UPDATE requests SET status='Dibatalkan',decided_by=$1,decided_at=now() WHERE id=$2 AND status='Menunggu' RETURNING *",[req.user.id,req.params.id]);
+    if(!upd.rows[0]) return res.status(409).json({error:'Pengajuan sudah berubah status.'}); r=upd.rows[0]; }
+  await catatAudit(req.user,'request.cancel','request',r.id,r.employee_id,{kind:r.kind});
+  res.json(r);
+}));
+app.get('/api/requests/:id/attachments/:index', auth, bungkus(async (req, res) => {
+  let r;
+  if (!pool) r = demo.requests.find((x)=>x.id===Number(req.params.id));
+  else r = (await pool.query('SELECT * FROM requests WHERE id=$1',[req.params.id])).rows[0];
+  if (!r) return res.status(404).json({error:'Pengajuan tidak ditemukan.'});
+  const boleh = req.user.role!=='karyawan' || Number(r.employee_id)===Number(req.user.employee_id) || await bolehMemutuskan(req.user,r);
+  if (!boleh) return res.status(403).json({error:'Lampiran ini bukan untuk akun Anda.'});
+  const att = (r.detail?.attachments||[])[Number(req.params.index)];
+  if (!att?.path) return res.status(404).json({error:'Lampiran tidak ditemukan.'});
+  const penuh = path.resolve(UPLOAD_DIR, att.path);
+  if (!penuh.startsWith(UPLOAD_DIR+path.sep) || !fs.existsSync(penuh)) return res.status(404).json({error:'Isi lampiran tidak ditemukan.'});
+  res.type(att.mime||'application/octet-stream').download(penuh, att.name||'lampiran');
+}));
+
+
+// ---------- workspace records, audit, berkas karyawan ----------
+app.get('/api/records/:domain', auth, bungkus(async (req, res) => {
+  const domain = teks(req.params.domain, 60);
+  if (!DOMAIN_RECORD.includes(domain)) return res.status(404).json({ error: 'Domain data tidak dikenal.' });
+  const rows = (await ambilRecords(domain)).filter((r) => bolehBacaRecord(req.user, domain, r));
+  res.json({ records: rows });
+}));
+app.put('/api/records/:domain/:key', auth, bungkus(async (req, res) => {
+  const domain = teks(req.params.domain, 60), key = teks(req.params.key, 120);
+  if (!DOMAIN_RECORD.includes(domain) || !recordKeyValid(key))
+    return res.status(400).json({ error: 'Domain/kunci data tidak valid.' });
+  const payload = req.body?.payload;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload))
+    return res.status(400).json({ error: 'Payload data wajib objek.' });
+  if (JSON.stringify(payload).length > 200000) return res.status(413).json({ error: 'Data terlalu besar.' });
+  const employeeId = req.body?.employee_id == null ? (payload.empId ?? payload.employee_id ?? null) : req.body.employee_id;
+  if (!bolehTulisRecord(req.user, domain, employeeId, key))
+    return res.status(403).json({ error: 'Akun Anda tidak punya izin mengubah data ini.' });
+  const row = await simpanRecord(domain, key, employeeId, payload, req.user);
+  await catatAudit(req.user, 'record.put', domain, key, employeeId, {});
+  res.json({ record: row });
+}));
+app.delete('/api/records/:domain/:key', auth, bungkus(async (req, res) => {
+  const domain = teks(req.params.domain, 60), key = teks(req.params.key, 120);
+  if (!DOMAIN_RECORD.includes(domain) || !recordKeyValid(key))
+    return res.status(400).json({ error: 'Domain/kunci data tidak valid.' });
+  const lama = (await ambilRecords(domain)).find((r) => r.record_key === key);
+  if (!lama) return res.status(404).json({ error: 'Data tidak ditemukan.' });
+  if (!bolehTulisRecord(req.user, domain, lama.employee_id, key))
+    return res.status(403).json({ error: 'Akun Anda tidak punya izin menghapus data ini.' });
+  await hapusRecord(domain, key);
+  await catatAudit(req.user, 'record.delete', domain, key, lama.employee_id, {});
+  res.json({ ok: true });
+}));
+// Transaksi saldo cuti: saldo + catatan berubah dalam satu transaksi.
+app.post('/api/leave-transactions', auth, hanya('super_admin','admin'), bungkus(async (req, res) => {
+  const tx = req.body?.tx || {};
+  const empId = Number(tx.empId), amount = Number(tx.amount);
+  if (!Number.isInteger(empId) || !Number.isInteger(amount) || Math.abs(amount) > 365)
+    return res.status(400).json({ error: 'Karyawan dan jumlah hari transaksi tidak valid.' });
+  const emp = await ambilKaryawan(empId);
+  if (!emp) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
+  const stTx = await ambilSettings();
+  const saldoAwal = tx.policy==='Cuti Tahunan'
+    ? (await saldoCutiTahunan(emp, tx.start||hariIni(), Number(stTx.cutiTahunanPerTahun)||12)).sisa
+    : (emp.leave_balance ?? 0);
+  const baru = Math.max(0, saldoAwal + amount);
+  const payload = { ...tx, id: tx.id || Date.now(), empId, amount, created: tx.created || hariIni() };
+  if (!pool) {
+    const e = demo.employees.find((x)=>x.id===empId); if (e) e.leave_balance = baru;
+    await simpanRecord('leave_transactions', String(payload.id), empId, payload, req.user);
+  } else {
+    const client = await pool.connect();
+    try { await client.query('BEGIN');
+      await client.query('UPDATE employees SET leave_balance=$1 WHERE id=$2', [baru, empId]);
+      await simpanRecord('leave_transactions', String(payload.id), empId, payload, req.user, client);
+      await catatAudit(req.user,'leave_transaction.create','employee',empId,empId,{amount,balance:baru},client);
+      await client.query('COMMIT');
+    } catch(e){ await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
+  }
+  if (!pool) await catatAudit(req.user,'leave_transaction.create','employee',empId,empId,{amount,balance:baru});
+  res.status(201).json({ tx: payload, leave_balance: baru });
+}));
+app.get('/api/audit-log', auth, hanya('super_admin','admin'), bungkus(async (req, res) => {
+  const limit = Math.min(500, Math.max(1, Number(req.query.limit)||200));
+  if (!pool) return res.json({ rows: demo.audit.slice(0, limit) });
+  const { rows } = await pool.query('SELECT * FROM audit_log ORDER BY created_at DESC LIMIT $1', [limit]);
+  res.json({ rows });
+}));
+const EKSTENSI_BERKAS = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png',
+  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls:'application/vnd.ms-excel',
+  docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc:'application/msword',
+  csv:'text/csv', txt:'text/plain', ppt:'application/vnd.ms-powerpoint',
+  pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+function decodeLampiran(item, maksBytes = 2*1024*1024) {
+  const name = teks(item?.name, 180); const dataUrl = typeof item?.dataUrl === 'string' ? item.dataUrl : '';
+  const ext = (name.split('.').pop()||'').toLowerCase();
+  if (!name || !EKSTENSI_BERKAS[ext]) return { error:`Format file ${name||''} tidak didukung.` };
+  const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!m) return { error:`Isi file ${name} tidak terbaca.` };
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.length || buf.length > maksBytes) return { error:`File ${name} melebihi ${Math.round(maksBytes/1024/1024)} MB.` };
+  return { name, ext, mime: EKSTENSI_BERKAS[ext], buf, size: buf.length };
+}
+async function simpanLampiranKeDisk(item, subdir) {
+  const d = decodeLampiran(item); if (d.error) return d;
+  const dir = path.join(UPLOAD_DIR, subdir); await fs.promises.mkdir(dir, { recursive:true });
+  const stored = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.${d.ext}`;
+  await fs.promises.writeFile(path.join(dir, stored), d.buf);
+  return { ...d, stored_path: `${subdir}/${stored}` };
+}
+app.get('/api/employee-files', auth, bungkus(async (req, res) => {
+  let rows;
+  if (!pool) rows = demo.files;
+  else rows = (await pool.query('SELECT id,employee_id,category,original_name,mime_type,size_bytes,uploaded_by_name,created_at FROM employee_files ORDER BY created_at DESC LIMIT 500')).rows;
+  if (req.user.role === 'karyawan') rows = rows.filter((r)=>Number(r.employee_id)===Number(req.user.employee_id));
+  res.json({ files: rows.map((r)=>({ id:r.id, empId:r.employee_id, name:r.original_name, cat:r.category,
+    by:r.uploaded_by_name, size:Number(r.size_bytes||0), created_at:r.created_at })) });
+}));
+app.post('/api/employee-files', auth, hanya('super_admin','admin'), bungkus(async (req, res) => {
+  const empId = Number(req.body?.employee_id);
+  const emp = await ambilKaryawan(empId);
+  if (!emp) return res.status(404).json({ error:'Karyawan tidak ditemukan.' });
+  const saved = await simpanLampiranKeDisk(req.body?.file, 'employee-files');
+  if (saved.error) return res.status(400).json({ error:saved.error });
+  let row;
+  if (!pool) { row = { id:++demo.seq, employee_id:empId, category:teks(req.body?.category,80)||'Dokumen karyawan',
+      original_name:saved.name, stored_path:saved.stored_path, mime_type:saved.mime, size_bytes:saved.size,
+      uploaded_by_name:req.user.name, created_at:new Date().toISOString() }; demo.files.unshift(row); }
+  else row = (await pool.query(
+    `INSERT INTO employee_files(employee_id,category,original_name,stored_path,mime_type,size_bytes,uploaded_by,uploaded_by_name)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+    [empId, teks(req.body?.category,80)||'Dokumen karyawan', saved.name, saved.stored_path, saved.mime, saved.size, req.user.id, req.user.name])).rows[0];
+  await catatAudit(req.user,'employee_file.upload','employee_file',row.id,empId,{name:saved.name});
+  res.status(201).json({ file:{ id:row.id, empId, name:row.original_name, cat:row.category, by:row.uploaded_by_name, size:Number(row.size_bytes) } });
+}));
+app.get('/api/employee-files/:id/download', auth, bungkus(async (req, res) => {
+  let row;
+  if (!pool) row = demo.files.find((f)=>f.id===Number(req.params.id));
+  else row = (await pool.query('SELECT * FROM employee_files WHERE id=$1',[req.params.id])).rows[0];
+  if (!row) return res.status(404).json({ error:'Berkas tidak ditemukan.' });
+  if (req.user.role==='karyawan' && Number(row.employee_id)!==Number(req.user.employee_id))
+    return res.status(403).json({ error:'Berkas ini bukan milik Anda.' });
+  const penuh = path.resolve(UPLOAD_DIR, row.stored_path);
+  if (!penuh.startsWith(UPLOAD_DIR+path.sep) || !fs.existsSync(penuh))
+    return res.status(404).json({ error:'Isi berkas tidak ditemukan di server.' });
+  res.type(row.mime_type).download(penuh, row.original_name);
+}));
+app.delete('/api/employee-files/:id', auth, hanya('super_admin','admin'), bungkus(async (req, res) => {
+  let row;
+  if (!pool) { const i=demo.files.findIndex((f)=>f.id===Number(req.params.id)); if(i<0) return res.status(404).json({error:'Berkas tidak ditemukan.'}); row=demo.files.splice(i,1)[0]; }
+  else row = (await pool.query('DELETE FROM employee_files WHERE id=$1 RETURNING *',[req.params.id])).rows[0];
+  if (!row) return res.status(404).json({ error:'Berkas tidak ditemukan.' });
+  const penuh = path.resolve(UPLOAD_DIR, row.stored_path);
+  if (penuh.startsWith(UPLOAD_DIR+path.sep)) await fs.promises.unlink(penuh).catch(()=>{});
+  await catatAudit(req.user,'employee_file.delete','employee_file',row.id,row.employee_id,{name:row.original_name});
+  res.json({ ok:true });
+}));
+
 // ---------- pengaturan ----------
-app.get('/api/settings', auth, bungkus(async (_req, res) => res.json(await ambilSettings())));
+app.get('/api/settings', auth, bungkus(async (req, res) => {
+  const s = await ambilSettings();
+  if (req.user.role === 'karyawan') { const { npwp, signature, ...publik } = s; return res.json(publik); }
+  res.json(s);
+}));
 app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) => {
   const lama = await ambilSettings();
   const s = {
@@ -1358,6 +1783,33 @@ app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) =>
   res.json(s);
 }));
 
+
+app.get('/api/settings/config-status', auth, hanya('super_admin'), bungkus(async (_req,res)=>{
+  res.json({ database: pool?'postgresql':'memory', smtpConfigured:emailSiap(),
+    captchaConfigured:captchaSiap, captchaRequired:captchaWajib, captchaProvider:CAPTCHA_PROVIDER,
+    ssoImplemented:false, ssoConfigPresent:Boolean(process.env.SAML_IDP_METADATA_URL),
+    appUrlConfigured:Boolean(process.env.APP_URL||process.env.DOMAIN),
+    mapTileConfigured:Boolean(process.env.VITE_MAP_TILE_URL||process.env.MAP_TILE_ORIGIN) });
+}));
+app.post('/api/settings/email-test', auth, hanya('super_admin'), bungkus(async (req,res)=>{
+  const to=teks(req.body?.to,160).toLowerCase();
+  if(!emailValid(to)) return res.status(400).json({error:'Alamat email tujuan tes tidak valid.'});
+  if(!emailSiap()) return res.status(503).json({error:'SMTP belum dikonfigurasi lengkap di .env VPS.'});
+  try{
+    const port=Number(process.env.SMTP_PORT||587);
+    const transporter=nodemailer.createTransport({host:process.env.SMTP_HOST,port,
+      secure:process.env.SMTP_SECURE?process.env.SMTP_SECURE==='true':port===465,
+      auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS||''}:undefined,
+      connectionTimeout:10000,greetingTimeout:10000,socketTimeout:20000});
+    await transporter.verify();
+    await transporter.sendMail({from:process.env.SMTP_FROM,to,subject:'Tes email Lockin',
+      text:'Email tes Lockin berhasil dikirim. SMTP aktivasi siap dipakai.'});
+    await catatAudit(req.user,'smtp.test','settings','smtp',null,{to});
+    res.json({ok:true,message:'Email tes terkirim ke '+to});
+  }catch(e){ console.error('Tes SMTP gagal:',e?.message||e);
+    res.status(502).json({error:'SMTP gagal: '+(e?.message||'tidak terjangkau')}); }
+}));
+
 // ---------- jalur approval berdasarkan job position ----------
 app.get('/api/approval-routes', auth, bungkus(async (_req, res) => {
   res.json({ routes: await ambilRute(), jabatan: JABATAN, default: 'super_admin' });
@@ -1379,111 +1831,104 @@ app.put('/api/approval-routes', auth, hanya('super_admin'), bungkus(async (req, 
   res.json({ routes: rute, jabatan: JABATAN, default: 'super_admin' });
 }));
 
-// ---------- penggajian & pajak (simulasi dummy) ----------
-// Super Admin: semua karyawan. Karyawan (ESS): hanya slipnya sendiri.
-// Admin: DITOLAK — informasi gaji dan pajak di luar wewenangnya.
+// ---------- penggajian & pajak (SIMULASI) ----------
+// Komponen gaji per karyawan dibaca dari payroll_components (Super Admin
+// mengisi lewat Info Penggajian). Belum diisi = Rp0, tidak dikarang dummy.
+// BPJS dasar gaji pokok saja; PPh 21 masih simulasi 5% sampai aturan resmi
+// perusahaan/TER dikonfirmasi HR — label simulasi wajib tetap tampil.
 app.get('/api/payroll', auth, bungkus(async (req, res) => {
   if (req.user.role === 'admin')
     return res.status(403).json({ error: 'Informasi gaji dan pajak hanya untuk Super Admin (karyawan hanya melihat slipnya sendiri lewat ESS).' });
-  let emps;
-  if (!pool) emps = demo.employees.filter((e) => e.active);
-  else emps = (await pool.query('SELECT * FROM employees WHERE active ORDER BY name')).rows;
-  if (req.user.role === 'karyawan') emps = emps.filter((e) => e.id === req.user.employee_id);
-  const st = await ambilSettings();
-  const tarifLembur = Number(st.tarifLemburPerJam) || 25000;
-  const tarifTelat = Number(st.potonganTelatPerMenit) || 0;
-  const month = hariIni().slice(0, 7);
-  let shifts, atts;
-  if (!pool) { shifts = demo.shifts; atts = demo.attendance; }
-  else {
-    shifts = (await pool.query('SELECT * FROM shifts')).rows;
-    atts = (await pool.query(
-      "SELECT * FROM attendance WHERE to_char(work_date,'YYYY-MM')=$1", [month])).rows;
-  }
-  const jamDari = (a) => a.clock_time
-    ? new Date(a.clock_time).toTimeString().slice(0, 5) : (a.time || '');
-  const rows = emps.map((e) => {
-    const pokok = 4500000; // simulasi dummy sampai komponen gaji per karyawan di database
-    const sh = shifts.find((x) => x.name === e.shift_name) || shifts[0];
-    const mine = atts.filter((a) => a.employee_id === e.id &&
-      String(a.work_date).startsWith(month));
-    const lemburMenit = mine.filter((a) => a.type === 'Pulang')
-      .reduce((t, a) => t + lemburDariClockOut(sh, jamDari(a)), 0);
-    const telatMenit = mine.filter((a) => a.type === 'Masuk')
-      .reduce((t, a) => { const m = telatDariAwalShift(sh, jamDari(a));
-        return t + (m > toleransiTelatMenit(st) ? m : 0); }, 0);
-    const lembur = Math.round(lemburMenit / 60 * tarifLembur);
-    const potonganTelat = telatMenit * tarifTelat;
-    const bpjs = hitungBpjsKaryawan(pokok);
-    const potongan = potonganTelat + bpjs.bpjs_total;
-    const bruto = pokok + lembur - potongan;
-    const pajak = Math.round(Math.max(0, bruto) * 0.05); // PPh 21 simulasi dummy
-    return { employee_id: e.id, nik: e.nik, name: e.name, department: e.department,
-      gaji_pokok: pokok, lembur, lembur_menit: lemburMenit, telat_menit: telatMenit,
-      potongan_telat: potonganTelat, ...bpjs, potongan, pajak, gaji_bersih: bruto - pajak };
+  const month = teks(req.query.month,7) || hariIni().slice(0,7);
+  if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({error:'Bulan harus format YYYY-MM.'});
+  let emps, shifts, atts;
+  if (!pool) { emps=demo.employees.filter(e=>e.active); shifts=demo.shifts; atts=demo.attendance; }
+  else { emps=(await pool.query('SELECT * FROM employees WHERE active ORDER BY name')).rows;
+    shifts=(await pool.query('SELECT * FROM shifts')).rows;
+    atts=(await pool.query("SELECT * FROM attendance WHERE to_char(work_date,'YYYY-MM')=$1",[month])).rows; }
+  if (req.user.role==='karyawan') emps=emps.filter(e=>e.id===req.user.employee_id);
+  const st=await ambilSettings();
+  const tarifLembur=Number(st.tarifLemburPerJam)||25000, tarifTelat=Number(st.potonganTelatPerMenit)||0;
+  const komponen=new Map((await ambilRecords('payroll_components')).map(r=>[Number(r.employee_id),r.payload]));
+  const edits=new Map((await ambilRecords('attendance_edits')).map(r=>[r.record_key,r.payload]));
+  const rows=emps.map(e=>{
+    const k=komponen.get(e.id)||{};
+    const pokok=Math.max(0,Number(k.gajiPokok)||0);
+    const tunjanganProfesi=Math.max(0,Number(k.tunjanganProfesi)||0);
+    const tunjanganPosisi=Math.max(0,Number(k.tunjanganPosisi)||0);
+    const sh=shifts.find(x=>x.name===e.shift_name)||shifts[0];
+    const mine=atts.filter(a=>a.employee_id===e.id && String(a.work_date).slice(0,7)===month);
+    const tanggal=[...new Set(mine.map(a=>String(a.work_date).slice(0,10)))];
+    let lemburMenit=0,telatMenit=0;
+    for(const tgl of tanggal){ const ed=edits.get(e.id+'|'+tgl); if(ed?.hapus) continue;
+      const shx=shifts.find(x=>x.name===(ed?.shift||e.shift_name))||sh;
+      const masuk=ed?.clockIn!==undefined?ed.clockIn:(mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Masuk')?jamZona(mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Masuk').clock_time):'');
+      const pulang=ed?.clockOut!==undefined?ed.clockOut:(mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Pulang')?jamZona(mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Pulang').clock_time):'');
+      lemburMenit+=lemburDariClockOut(shx,pulang);
+      const m=telatDariAwalShift(shx,masuk); if(m>toleransiTelatMenit(st)) telatMenit+=m;
+    }
+    const lembur=Math.round(lemburMenit/60*tarifLembur), potonganTelat=telatMenit*tarifTelat;
+    let bpjs=hitungBpjsKaryawan(pokok);
+    if(k.biayaBpjsKes==='Ditanggung perusahaan') bpjs={...bpjs,bpjs_kes:0,bpjs_kes_perusahaan:Math.round(Math.min(pokok,12000000)*0.05),bpjs_total:bpjs.jht+bpjs.jaminan_pensiun};
+    const pendapatan=pokok+tunjanganProfesi+tunjanganPosisi+lembur;
+    const potongan=potonganTelat+bpjs.bpjs_total;
+    const pajak=Math.round(Math.max(0,pendapatan-potongan)*0.05);
+    return {employee_id:e.id,nik:e.nik,name:e.name,department:e.department,period:month,
+      gaji_pokok:pokok,tunjangan_profesi:tunjanganProfesi,tunjangan_posisi:tunjanganPosisi,
+      lembur,lembur_menit:lemburMenit,telat_menit:telatMenit,potongan_telat:potonganTelat,
+      ...bpjs,potongan,pajak,gaji_bersih:pendapatan-potongan-pajak,komponen_diisi:pokok>0};
   });
-  res.json({ simulasi: true, rows });
+  res.json({simulasi:true,period:month,catatan:'Simulasi: BPJS dari gaji pokok; PPh 21 simulasi 5%, bukan hitungan resmi.',rows});
 }));
 
 // ---------- rekap ----------
 app.get('/api/recap', auth, bungkus(async (req, res) => {
-  const month = teks(req.query.month, 7) || hariIni().slice(0, 7);
-  if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'Bulan harus format YYYY-MM.' });
-  let rows;
-  if (!pool) {
-    rows = demo.employees.filter((e) => e.active).map((e) => {
-      const att = demo.attendance.filter((a) => a.employee_id === e.id && a.work_date.startsWith(month));
-      const req = demo.requests.filter((r) => r.employee_id === e.id && r.request_date.startsWith(month) && r.status === 'Disetujui');
-      return {
-        employee_id: e.id, nik: e.nik, name: e.name, department: e.department,
-        hadir: att.filter((a) => a.type === 'Masuk').length,
-        telat: att.filter((a) => a.type === 'Masuk' && telatDariAwalShift(demo.shifts.find((x) => x.name === e.shift_name), new Date(a.clock_time).toTimeString().slice(0, 5)) > toleransiTelatMenit(demo.settings)).length,
-        izin: req.filter((r) => ['Izin', 'Cuti'].includes(r.kind)).length,
-        sakit: req.filter((r) => r.kind === 'Sakit').length,
-        alpha: 0,
-        lembur: Math.round(att.filter((a) => a.type === 'Pulang').reduce((t, a) =>
-          t + lemburDariClockOut(demo.shifts.find((x) => x.name === e.shift_name),
-            new Date(a.clock_time).toTimeString().slice(0, 5)), 0) / 60 * 10) / 10,
-      };
+  const month=teks(req.query.month,7)||hariIni().slice(0,7);
+  if(!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({error:'Bulan harus format YYYY-MM.'});
+  let emps,shifts,atts,reqs;
+  if(!pool){emps=demo.employees.filter(e=>e.active);shifts=demo.shifts;atts=demo.attendance;reqs=demo.requests;}
+  else{emps=(await pool.query('SELECT * FROM employees WHERE active ORDER BY name')).rows;
+    shifts=(await pool.query('SELECT * FROM shifts')).rows;
+    atts=(await pool.query("SELECT * FROM attendance WHERE to_char(work_date,'YYYY-MM')=$1",[month])).rows;
+    reqs=(await pool.query('SELECT * FROM requests WHERE status=$1',['Disetujui'])).rows;}
+  const st=await ambilSettings();
+  const holidays=new Set((await ambilRecords('holidays')).map(r=>r.payload?.date).filter(Boolean));
+  const edits=new Map((await ambilRecords('attendance_edits')).map(r=>[r.record_key,r.payload]));
+  const [y,m]=month.split('-').map(Number), jumlahHari=new Date(y,m,0).getDate(), hariIniStr=hariIni();
+  let rows=emps.map(e=>{
+    const sh=shifts.find(x=>x.name===e.shift_name)||shifts[0];
+    const mine=atts.filter(a=>a.employee_id===e.id&&String(a.work_date).slice(0,7)===month);
+    const tanggalMasuk=new Set(), tanggalCuti=new Set();
+    let telat=0,lemburMenit=0;
+    for(let d=1;d<=jumlahHari;d++){const tgl=`${month}-${String(d).padStart(2,'0')}`;const ed=edits.get(e.id+'|'+tgl);
+      if(ed?.hapus) continue;
+      const masukRow=mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Masuk');
+      const pulangRow=mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Pulang');
+      const masuk=ed?.clockIn!==undefined?ed.clockIn:(masukRow?jamZona(masukRow.clock_time):'');
+      const pulang=ed?.clockOut!==undefined?ed.clockOut:(pulangRow?jamZona(pulangRow.clock_time):'');
+      if(masuk){tanggalMasuk.add(tgl);const mm=telatDariAwalShift(shifts.find(x=>x.name===(ed?.shift||e.shift_name))||sh,masuk);if(mm>toleransiTelatMenit(st))telat++;}
+      lemburMenit+=lemburDariClockOut(shifts.find(x=>x.name===(ed?.shift||e.shift_name))||sh,pulang);
+      if(ed?.timeOff) tanggalCuti.add(tgl);
+    }
+    const disetujui=reqs.filter(r=>r.employee_id===e.id&&r.status==='Disetujui');
+    disetujui.filter(r=>['Cuti','Sakit','Izin'].includes(r.kind)).forEach(r=>{
+      let cur=new Date(String(r.request_date).slice(0,10)+'T00:00:00');const end=new Date(String(r.end_date||r.request_date).slice(0,10)+'T00:00:00');
+      while(cur<=end){const iso=cur.toISOString().slice(0,10);if(iso.startsWith(month))tanggalCuti.add(iso);cur.setDate(cur.getDate()+1);}
     });
-  } else {
-    rows = (await pool.query(
-      `SELECT e.id AS employee_id, e.nik, e.name, e.department,
-         COUNT(a.id) FILTER (WHERE a.type='Masuk') AS hadir,
-         COUNT(a.id) FILTER (WHERE a.status='Telat') AS telat,
-         (SELECT COUNT(*) FROM requests r WHERE r.employee_id=e.id AND r.status='Disetujui'
-            AND r.kind IN ('Izin','Cuti') AND to_char(r.request_date,'YYYY-MM')=$1) AS izin,
-         (SELECT COUNT(*) FROM requests r WHERE r.employee_id=e.id AND r.status='Disetujui'
-            AND r.kind='Sakit' AND to_char(r.request_date,'YYYY-MM')=$1) AS sakit,
-         0 AS alpha,
-         (SELECT COUNT(*) FROM requests r WHERE r.employee_id=e.id AND r.status='Disetujui'
-            AND r.kind='Lembur' AND to_char(r.request_date,'YYYY-MM')=$1) AS lembur
-       FROM employees e
-       LEFT JOIN attendance a ON a.employee_id=e.id AND to_char(a.work_date,'YYYY-MM')=$1
-       WHERE e.active GROUP BY e.id ORDER BY e.name`, [month])).rows;
-  }
-  if (pool) {
-    // Telat dihitung ulang dari jam masuk + toleransi pengaturan saat ini,
-    // bukan status lama yang tersimpan saat clock in.
-    const st = await ambilSettings();
-    const shifts = (await pool.query('SELECT * FROM shifts')).rows;
-    const emps = (await pool.query('SELECT id, shift_name FROM employees WHERE active')).rows;
-    const atts = (await pool.query(
-      "SELECT employee_id, clock_time FROM attendance WHERE type='Masuk' AND to_char(work_date,'YYYY-MM')=$1", [month])).rows;
-    const shiftDari = new Map(emps.map((e) => [e.id, shifts.find((x) => x.name === e.shift_name)]));
-    const hitung = new Map();
-    atts.forEach((a) => {
-      const jam = new Date(a.clock_time).toTimeString().slice(0, 5);
-      if (telatDariAwalShift(shiftDari.get(a.employee_id), jam) > toleransiTelatMenit(st))
-        hitung.set(a.employee_id, (hitung.get(a.employee_id) || 0) + 1);
-    });
-    rows = rows.map((r) => ({ ...r, telat: hitung.get(r.employee_id) || 0 }));
-  }
-  if (req.user.role === 'karyawan') rows = rows.filter((r) => r.employee_id === req.user.employee_id);
-  res.json(rows.map((r) => ({
-    ...r, hadir: Number(r.hadir), telat: Number(r.telat), izin: Number(r.izin),
-    sakit: Number(r.sakit), alpha: Number(r.alpha), lembur: Number(r.lembur),
-  })));
+    let alpha=0;
+    for(let d=1;d<=jumlahHari;d++){const tgl=`${month}-${String(d).padStart(2,'0')}`;
+      if(tgl>=hariIniStr) continue; const dow=new Date(tgl+'T00:00:00').getDay();
+      if(dow===0||dow===6||holidays.has(tgl)) continue;
+      if(!tanggalMasuk.has(tgl)&&!tanggalCuti.has(tgl)) alpha++;
+    }
+    return {employee_id:e.id,nik:e.nik,name:e.name,department:e.department,
+      hadir:tanggalMasuk.size,telat,
+      izin:disetujui.filter(r=>['Izin','Cuti'].includes(r.kind)&&String(r.request_date).startsWith(month)).length,
+      sakit:disetujui.filter(r=>r.kind==='Sakit'&&String(r.request_date).startsWith(month)).length,
+      alpha,lembur:Math.round(lemburMenit/60*10)/10};
+  });
+  if(req.user.role==='karyawan') rows=rows.filter(r=>r.employee_id===req.user.employee_id);
+  res.json(rows);
 }));
 
 // API tidak dikenal jangan jatuh ke halaman frontend.

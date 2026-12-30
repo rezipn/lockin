@@ -73,9 +73,12 @@ npm run build && npm start     # http://localhost:3000
 2. Di VPS (Ubuntu): pasang Docker, lalu unggah folder ini.
 3. `cp .env.example .env` lalu isi `DOMAIN`, `DB_PASSWORD`, `JWT_SECRET` (acak panjang),
    dan `SETUP_TOKEN` (acak, minimal 16 karakter). Jangan commit `.env`.
-4. `docker compose up -d --build`
-5. Buat tabel (migrate; tidak membuat akun apa pun):
-   `docker compose exec app npm run db:migrate`
+   Bila memakai captcha/peta produksi, isi kunci captcha + `VITE_MAP_TILE_URL`
+   sekarang juga; `CAPTCHA_REQUIRED=true` hanya setelah site+secret key lengkap.
+   Cek tanpa menampilkan rahasia: `node scripts/check-env.mjs .env`
+4. `docker compose up -d --build` (migrasi skema idempoten jalan otomatis saat app start)
+5. Verifikasi: `node scripts/smoke.mjs https://DOMAIN` dan
+   `docker compose exec app npm run db:migrate` (aman diulang, tidak membuat akun)
 6. Buka `https://DOMAIN` — Caddy mengurus sertifikat HTTPS otomatis.
    HTTPS wajib agar kamera + GPS berfungsi di browser HP.
 7. Buka Lockin, buat Super Admin pertama dengan kode `SETUP_TOKEN`, atur
@@ -107,18 +110,26 @@ npm run build && npm start     # http://localhost:3000
   Cloudflare/Google sebelum memeriksa kata sandi. Secret tidak pernah ke browser.
   Bila `CAPTCHA_REQUIRED=true` tetapi key belum lengkap, login produksi ditolak
   (fail-closed), bukan diam-diam memakai simulasi.
-- SAML SSO tidak dipalsukan sampai metadata/sertifikat IdP dikonfigurasi.
+- SAML SSO **belum diimplementasikan** dan tidak dipalsukan: mengisi env SAML saja
+  tidak mengaktifkan SSO. Perlu konektor + metadata/sertifikat IdP perusahaan.
   Undangan aktivasi dan lupa kata sandi memakai token sekali pakai yang hanya
   hash-nya disimpan di database. Email dikirim via SMTP bila dikonfigurasi;
   tanpa SMTP server/UI jujur menyatakan belum terkirim. Lupa kata sandi selalu
   menjawab generik agar tidak membocorkan akun terdaftar.
 - Percobaan login/reset dibatasi per IP (login 12/15 menit, reset 5/15 menit).
 
-## Backup (wajib sebelum data asli)
-- Database: `docker compose exec db pg_dump -U lockin lockin > backup-$(date +%F).sql`
-- Foto selfie: volume `uploads` (`docker compose cp app:/app/uploads ./backup-uploads-$(date +%F)`).
-- Jadwalkan **harian** (cron) dan simpan salinan **di luar VPS** (mis. komputer kantor / cloud lain).
-  Backup yang hanya ada di VPS yang sama bukan backup. Uji restore sekali sebelum pilot.
+## Backup & restore-check (wajib sebelum data asli)
+- Backup satu paket (PostgreSQL custom-format + uploads + checksum):
+  `bash scripts/backup.sh`
+- Uji restore tanpa menimpa produksi (database sementara, lalu dihapus):
+  `bash scripts/restore-check.sh backups/lockin-YYYYmmdd-HHMMSS`
+- Jadwalkan backup **harian** (cron), salin **di luar VPS** (object storage/komputer kantor),
+  dan jalankan restore-check berkala. Backup hanya di VPS yang sama bukan backup aman.
+  Restore produksi sungguhan adalah operasi destruktif terpisah: backup dulu,
+  hentikan app, restore, lalu smoke test — jangan lakukan tanpa persetujuan.
+- Load test clock-in serentak hanya di staging data dummy:
+  `LOCKIN_URL=https://staging LOCKIN_LOADTEST_TOKENS=tokens.json LOCKIN_LOADTEST_CONFIRM=staging-dummy npm run loadtest:clockin -- 50 100 200 374`
+  Belum terbukti sampai dijalankan di VPS staging/PostgreSQL.
 
 ## Aturan & keamanan yang sudah diterapkan
 - **3 akses:**
@@ -261,11 +272,24 @@ Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Rincian Gaji**.
   rincian gaji. Komponen BPJS/JHT/PPh 21 demo adalah simulasi, bukan
   hitungan payroll resmi.
 
+## Cuti tahunan prorata
+- Sebelum genap 1 tahun: kuota **0**.
+- Tahun genap 1 tahun: kuota prorata bulan genap s.d. Desember inklusif,
+  aktif **tepat pada tanggal genap 1 tahun** (bukan awal bulan itu).
+  Contoh: masuk Februari 2026 → Feb–Des 2027 kuota **11**; April 2026 → **9**;
+  Oktober 2026 → **3**.
+- Januari tahun berikutnya: kuota normal **12** (atau nilai Pengaturan).
+- Sisa tahun berjalan **tidak carry-over** sampai HR memutuskan aturan lain.
+  Pengajuan melebihi sisa / sebelum tanggal genap ditolak frontend + backend.
+
 ## Sisa celah sebelum pilot (jujur)
 - Jalur PostgreSQL belum diuji di mesin pengembangan ini (tidak ada PostgreSQL/Docker);
   uji `db:migrate` + login + absensi sekali di VPS/staging sebelum pilot.
-- Belum ada UI pembuatan akun login karyawan/Admin (massal maupun satu-satu).
-  Ganti kata sandi sendiri sudah ada di Pengaturan akun.
+- UI pembuatan akun + undangan aktivasi sudah ada (Super Admin/Admin, Admin hanya
+  Karyawan); pembuatan massal belum ada. Email asli tetap butuh SMTP VPS.
+- Profil/payroll component/transaksi & blokir cuti/berkas/aset/lampiran pengajuan/
+  edit absensi/audit/master/libur/pengumuman tersimpan backend/PostgreSQL di VPS;
+  mode lokal/GitHub Pages tetap per-browser dan lampiran hanya nama file.
 - Penggajian masih simulasi nominal dummy; rekap alpha belum dihitung dari jadwal.
   Lembur dihitung otomatis dari clock out user setelah jam pulang shift (Admin
   tidak input durasi manual); potongan telat dihitung dari awal jam masuk shift.

@@ -2,34 +2,49 @@
 # Nilai asli hanya di .env VPS (tidak di-commit). Lihat .env.example.
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_MAP_TILE_URL: ${VITE_MAP_TILE_URL:-}
+        VITE_MAP_TILE_ATTRIBUTION: ${VITE_MAP_TILE_ATTRIBUTION:-}
     restart: unless-stopped
     environment:
       NODE_ENV: production
       TZ: Asia/Jakarta
-      DOMAIN: ${DOMAIN}
+      DOMAIN: ${DOMAIN:?DOMAIN wajib diisi di .env}
       DATABASE_URL: postgres://lockin:${DB_PASSWORD}@db:5432/lockin
       JWT_SECRET: ${JWT_SECRET}
       SETUP_TOKEN: ${SETUP_TOKEN}
       CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-turnstile}
       CAPTCHA_SITE_KEY: ${CAPTCHA_SITE_KEY:-}
       CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
-      CAPTCHA_REQUIRED: ${CAPTCHA_REQUIRED:-true}
+      CAPTCHA_REQUIRED: ${CAPTCHA_REQUIRED:-false}
       SAML_IDP_METADATA_URL: ${SAML_IDP_METADATA_URL:-}
       SAML_ENTITY_ID: ${SAML_ENTITY_ID:-}
       SAML_ACS_URL: ${SAML_ACS_URL:-}
       APP_URL: ${APP_URL:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_SECURE: ${SMTP_SECURE:-}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       UPLOAD_DIR: /app/uploads
+      MAP_TILE_ORIGIN: ${MAP_TILE_ORIGIN:-}
     volumes:
       - uploads:/app/uploads
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -44,6 +59,14 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lockin -d lockin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     security_opt:
       - no-new-privileges:true
   caddy:
@@ -52,13 +75,18 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     environment:
-      DOMAIN: ${DOMAIN}
+      DOMAIN: ${DOMAIN:?DOMAIN wajib diisi di .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
     depends_on:
-      - app
+      app:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     security_opt:
       - no-new-privileges:true
 volumes:

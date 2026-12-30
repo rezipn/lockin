@@ -183,3 +183,55 @@ CREATE TABLE IF NOT EXISTS employee_checklists (
 );
 CREATE INDEX IF NOT EXISTS idx_employee_checklists_kind
   ON employee_checklists(kind, updated_at DESC);
+
+-- Audit menyeluruh 2026-12-30: domain yang sebelumnya hanya localStorage
+-- kini punya rumah di PostgreSQL. payload JSONB dipakai untuk bentuk form
+-- yang memang fleksibel; kolom domain/employee_id menjaga filter + role.
+CREATE TABLE IF NOT EXISTS lockin_records (
+  domain TEXT NOT NULL,
+  record_key TEXT NOT NULL,
+  employee_id INT REFERENCES employees(id) ON DELETE CASCADE,
+  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY(domain, record_key)
+);
+CREATE INDEX IF NOT EXISTS idx_lockin_records_domain_emp
+  ON lockin_records(domain, employee_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  actor_user_id INT REFERENCES users(id),
+  actor_name TEXT NOT NULL DEFAULT '',
+  actor_role TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  entity TEXT NOT NULL DEFAULT '',
+  entity_id TEXT NOT NULL DEFAULT '',
+  employee_id INT REFERENCES employees(id) ON DELETE SET NULL,
+  detail JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_log_employee ON audit_log(employee_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS employee_files (
+  id BIGSERIAL PRIMARY KEY,
+  employee_id INT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  category TEXT NOT NULL DEFAULT 'Dokumen karyawan',
+  original_name TEXT NOT NULL,
+  stored_path TEXT NOT NULL,
+  mime_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+  size_bytes BIGINT NOT NULL DEFAULT 0,
+  uploaded_by INT REFERENCES users(id),
+  uploaded_by_name TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_employee_files_employee ON employee_files(employee_id, created_at DESC);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled_at TIMESTAMPTZ;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS detail JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE requests DROP CONSTRAINT IF EXISTS requests_status_check;
+ALTER TABLE requests ADD CONSTRAINT requests_status_check
+  CHECK (status IN ('Menunggu','Disetujui','Ditolak','Dibatalkan'));
+ALTER TABLE attendance ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_idempotency
+  ON attendance(idempotency_key) WHERE idempotency_key IS NOT NULL;
