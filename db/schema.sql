@@ -14,8 +14,8 @@ CREATE TABLE IF NOT EXISTS employees (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS shifts (
-  id SERIAL PRIMARY KEY, name TEXT UNIQUE NOT NULL, start_time TIME NOT NULL, end_time TIME NOT NULL,
-  grace_minutes INT NOT NULL DEFAULT 10
+  id SERIAL PRIMARY KEY, name TEXT UNIQUE NOT NULL, start_time TIME, end_time TIME,
+  grace_minutes INT NOT NULL DEFAULT 10, is_off BOOLEAN NOT NULL DEFAULT false
 );
 CREATE TABLE IF NOT EXISTS attendance (
   id BIGSERIAL PRIMARY KEY, employee_id INT REFERENCES employees(id), work_date DATE NOT NULL,
@@ -240,3 +240,26 @@ ALTER TABLE requests ADD CONSTRAINT requests_status_check
 ALTER TABLE attendance ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_idempotency
   ON attendance(idempotency_key) WHERE idempotency_key IS NOT NULL;
+
+
+-- Shift OFF (libur/ganti hari): shift sistem berwarna merah di UI, bukan jam
+-- kerja. start/end wajib NULL agar tidak pernah dihitung telat/lembur dari
+-- jam palsu. Roster per tanggal disimpan di lockin_records domain
+-- roster_shifts (employee_id + payload {empId,date,shift}).
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS is_off BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE shifts ALTER COLUMN start_time DROP NOT NULL;
+ALTER TABLE shifts ALTER COLUMN end_time DROP NOT NULL;
+UPDATE shifts SET is_off=true, start_time=NULL, end_time=NULL, grace_minutes=0
+ WHERE upper(name)='OFF';
+INSERT INTO shifts(name,start_time,end_time,grace_minutes,is_off)
+VALUES ('OFF',NULL,NULL,0,true)
+ON CONFLICT (name) DO UPDATE
+SET is_off=true, start_time=NULL, end_time=NULL, grace_minutes=0;
+ALTER TABLE shifts DROP CONSTRAINT IF EXISTS shifts_off_times_check;
+ALTER TABLE shifts ADD CONSTRAINT shifts_off_times_check CHECK (
+  (is_off=true AND start_time IS NULL AND end_time IS NULL)
+  OR (is_off=false AND start_time IS NOT NULL AND end_time IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_lockin_records_roster
+  ON lockin_records(domain, employee_id, updated_at DESC)
+  WHERE domain='roster_shifts';

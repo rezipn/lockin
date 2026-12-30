@@ -149,6 +149,13 @@ npm run build && npm start     # http://localhost:3000
   tidak akurat/basi ditolak agar diulang di area terbuka. Di luar radius ketat
   tetap tercatat dan masuk persetujuan sesuai jalur di atas. Ini memperketat
   bukti lokasi, tetapi PWA tetap tidak bisa menjamin bebas fake GPS.
+- **Kalibrasi titik kantor:** Super Admin di **Pengaturan → Umum & GPS** menekan
+  **Ambil titik kantor dari GPS saat ini** sambil berdiri di titik kantor.
+  Lockin mengambil beberapa sampel presisi, memilih yang akurat, membuang
+  outlier, menghitung rata-rata tertimbang akurasi, lalu menampilkan koordinat,
+  akurasi, jumlah sampel, dan jarak dari titik lama. Titik hanya berubah setelah
+  konfirmasi simpan. Di VPS tersimpan terpusat untuk semua HP; di Pages/local
+  hanya browser itu. Peta Absensi tetap read-only untuk semua role.
 - Absensi wajib login; karyawan hanya bisa absen & mengajukan untuk dirinya
   (`employee_id` diambil dari token, bukan kiriman HP). Super Admin/Admin boleh
   menginput untuk karyawan lain.
@@ -294,8 +301,9 @@ Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Rincian Gaji**.
   Lembur dihitung otomatis dari clock out user setelah jam pulang shift (Admin
   tidak input durasi manual); potongan telat dihitung dari awal jam masuk shift.
 - Belum ada audit wajah otomatis — selfie diaudit manual oleh Super Admin/Admin.
-- Roster per tanggal (jadwal bergilir mingguan) belum ada; yang ada shift tetap per karyawan
-  yang bisa diubah admin di hari yang sama.
+- Roster per tanggal sudah ada untuk shift efektif/libur-ganti hari, tetapi
+  pola bergilir mingguan otomatis dan split-shift (dua sesi masuk/pulang dalam
+  sehari) belum ada; keputusan HR tetap diperlukan untuk pola tersebut.
 
 ## Revisi karyawan/resign, absensi, lembur, cuti, BPJS
 - **Karyawan** punya menu **Aksi** per baris: Lihat profil, Ubah data,
@@ -311,6 +319,14 @@ Lokasi menu: **Penggajian → Proses Penggajian → Laporan → Rincian Gaji**.
   Telat (status, kode LI, statistik, rekap) dan menit potongan dihitung
   dari awal jam masuk shift (tab Potongan + Rincian Gaji; tarif per menit
   diatur Super Admin).
+- **Shift OFF + roster:** pilihan **OFF — Libur** berwarna merah tersedia di
+  Edit Absensi, Shift & Jadwal (roster per tanggal), tambah/ubah/pindah karyawan,
+  pengajuan ganti shift, profil, Absensi, dan laporan. OFF adalah shift sistem
+  tanpa jam kerja (tidak bisa dibuat ulang/dihapus), tidak dihitung hadir, telat,
+  alpha, atau lembur, dan clock in pada OFF ditolak dengan pesan jelas. Bila
+  karyawan sudah clock in sebelum roster diubah ke OFF, clock out penutup tetap
+  boleh. Urutan shift efektif: Edit Absensi tanggal itu → roster tanggal itu →
+  shift bawaan karyawan. Pengajuan ganti shift yang disetujui menulis roster.
 - **Lembur:** otomatis dari clock out user sendiri setelah jam pulang shift;
   Admin tidak bisa input durasi lembur (form, Edit Absensi, dan API menolak).
   Tampilan user mengikuti jam clock out yang dia input. Tarif per jam diatur

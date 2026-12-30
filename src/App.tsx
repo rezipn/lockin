@@ -1,6 +1,7 @@
 import { Children, isValidElement, useEffect, useMemo, useRef, useState } from 'react';
 import { ATTENDANCE_CODE_LABELS, ATTENDANCE_TOTAL_HEADERS, EMPLOYEE_HEADERS, SALARY_ALLOWANCE_HEADERS, SALARY_DEDUCTION_HEADERS, analisisImpor, bacaFileAbsensi, bacaFileGaji, bacaFileKaryawan, barisKeEmp, buatXlsx, buatXlsxAbsensi, buatXlsxGaji, buatXlsxLembur, bacaFileLembur, formatDurasi, empKeBaris, hariDalamBulan, hitungBarisGaji, hitungTotalAbsensi } from './excel';
 import type { BarisAbsensi, BarisGaji, BarisLembur, HasilBacaAbsensi, HasilBacaGaji, HasilBacaLembur } from './excel';
+import { jarakMeter, ringkasSampelKalibrasi } from './gps';
 
 
 // ---- Validasi semua form: tandai field yang belum sesuai, scroll ke sana,
@@ -66,7 +67,7 @@ type Emp = { id:number; nik:string; name:string; dept:string; level:string; stat
   nikKtp?:string; npwp?:string; ptkp?:string; taxStatus?:string; taxConfig?:string;
   bankName?:string; bankAccount?:string; bankHolder?:string; bpjsTk?:string; bpjsKes?:string;
   passport?:string; passportExp?:string; sourceId?:string };
-type Shift = { id:number; name:string; start:string; end:string; grace:number };
+type Shift = { id:number; name:string; start:string|null; end:string|null; grace:number; isOff?:boolean };
 type Att = { id:number; empId:number; date:string; type:'Masuk'|'Pulang'; time:string; lat?:number; lng?:number; dist?:number; acc?:number; status:string; selfie?:string; note:string };
 type Req = { id:number; empId:number; kind:string; date:string; reason:string; status:'Menunggu'|'Disetujui'|'Ditolak'|'Dibatalkan'; approverType?:string; approverPosition?:string|null; policy?:string; policyCode?:string; endDate?:string; days?:number; attachment?:boolean; detail?:any };
 type Mode = 'memeriksa'|'lokal'|'server';
@@ -93,7 +94,19 @@ const mapEmp=(e:any):Emp=>({id:e.id,nik:e.nik,name:e.name,dept:e.department,leve
   nikKtp:e.nik_ktp||'',npwp:e.npwp||'',ptkp:e.ptkp||'',taxStatus:e.tax_status||'',taxConfig:e.tax_config||'',
   bankName:e.bank_name||'',bankAccount:e.bank_account||'',bankHolder:e.bank_holder||'',bpjsTk:e.bpjs_tk||'',bpjsKes:e.bpjs_kes||'',
   passport:e.passport||'',passportExp:String(e.passport_exp||'').slice(0,10),sourceId:e.source_employee_id||''});
-const mapShift=(x:any):Shift=>({id:x.id,name:x.name,start:String(x.start_time).slice(0,5),end:String(x.end_time).slice(0,5),grace:x.grace_minutes});
+const SHIFT_OFF:Shift={id:5,name:'OFF',start:null,end:null,grace:0,isOff:true};
+const shiftOff=(x:any)=>!!x&&(x.isOff===true||x.is_off===true||String(x.name||x||'').trim().toUpperCase()==='OFF');
+const labelShift=(x:any)=>shiftOff(x)?'OFF — Libur':x?`${x.name} (${x.start} – ${x.end})`:'-';
+const jamShift=(x:any)=>shiftOff(x)?'Libur / ganti hari':x?.start&&x?.end?`${x.start} – ${x.end}`:'-';
+const namaShiftTampil=(nama:any)=>String(nama||'').trim().toUpperCase()==='OFF'?'OFF — Libur':String(nama||'-');
+const mapShift=(x:any):Shift=>shiftOff(x)?{...SHIFT_OFF,id:x.id||SHIFT_OFF.id}:{id:x.id,name:x.name,start:x.start_time?String(x.start_time).slice(0,5):null,end:x.end_time?String(x.end_time).slice(0,5):null,grace:x.grace_minutes,isOff:false};
+const pastikanShiftOff=(daftar:Shift[]=[]):Shift[]=>{
+  const bersih=(daftar||[]).filter(Boolean).map(x=>shiftOff(x)?{...SHIFT_OFF,id:x.id||SHIFT_OFF.id}:x);
+  const off=bersih.find(shiftOff)||SHIFT_OFF;
+  return [...bersih.filter(x=>!shiftOff(x)),off];
+};
+const opsiShift=(daftar:Shift[]=[],tanpaOff=false)=>(tanpaOff?daftar.filter(x=>!shiftOff(x)):daftar)
+  .map(x=><option key={x.id} value={x.name} className={shiftOff(x)?'shiftOffOption':undefined}>{labelShift(x)}</option>);
 const mapAtt=(a:any):Att=>({id:a.id,empId:a.employee_id,date:String(a.work_date).slice(0,10),type:a.type,time:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(a.clock_time)).slice(0,5),lat:a.latitude??undefined,lng:a.longitude??undefined,dist:a.distance_m??undefined,acc:a.accuracy_m??undefined,status:a.status,selfie:a.selfie_url||undefined,note:a.note||''});
 const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(r.request_date).slice(0,10),endDate:r.end_date?String(r.end_date).slice(0,10):undefined,days:r.days?Number(r.days):undefined,policy:r.policy||undefined,reason:r.reason||'',status:r.status,approverType:r.approver_type||'super_admin',approverPosition:r.approver_position||null,detail:r.detail||{},attachment:!!(r.detail?.attachments?.length||r.detail?.files?.length)});
 // ---------- aturan telat, lembur otomatis, BPJS (simulasi payroll) ----------
@@ -106,12 +119,14 @@ const mapReq=(r:any):Req=>({id:r.id,empId:r.employee_id,kind:r.kind,date:String(
 // Admin/Super Admin tidak menginput durasi lembur manual.
 const menitDariJam=(t?:string)=>{if(!t)return null;const[a,b]=String(t).split(':').map(Number);return isFinite(a)&&isFinite(b)?a*60+b:null};
 const telatDariAwalShift=(sh:any,clockIn?:string)=>{
+  if(shiftOff(sh))return 0;
   const masuk=menitDariJam(clockIn),awal=menitDariJam(sh?.start);
   if(masuk==null||awal==null)return 0;
   let selisih=masuk-awal; if(selisih<-720)selisih+=1440; if(selisih>720)selisih-=1440;
   return Math.max(0,selisih);
 };
 const lemburDariClockOut=(sh:any,clockOut?:string)=>{
+  if(shiftOff(sh))return 0;
   const pulang=menitDariJam(clockOut),awal=menitDariJam(sh?.start),akhir=menitDariJam(sh?.end);
   if(pulang==null||awal==null||akhir==null)return 0;
   const akhirAbs=akhir<=awal?akhir+1440:akhir; // shift malam lewat tengah malam
@@ -193,7 +208,7 @@ const progresChecklist=(checks:any,empId:number,kind:JenisChecklist)=>{
 };
 
 const DEPTS=['Produksi','Cutting','QC','Gudang','PPIC','HR & GA','Keuangan','Ekspor-Impor'];
-const SHIFT_AWAL:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15}];
+const SHIFT_AWAL:Shift[]=[{id:1,name:'Pagi',start:'07:00',end:'15:00',grace:10},{id:2,name:'Siang',start:'15:00',end:'23:00',grace:10},{id:3,name:'Malam',start:'23:00',end:'07:00',grace:10},{id:4,name:'Kantor',start:'08:00',end:'17:00',grace:15},SHIFT_OFF];
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta'}).format(new Date());
 function load<T>(k:string,fallback:T):T{try{const v=localStorage.getItem('lockin-'+k);return v?JSON.parse(v):fallback}catch{return fallback}}
 // Data contoh HANYA untuk mode lokal/GitHub Pages agar presentasi tidak mulai
@@ -280,7 +295,7 @@ function migrasiIdKaryawanLokal(){
   }catch{}
 }
 migrasiIdKaryawanLokal();
-function distM(a:number,b:number,c:number,d:number){const R=6371000,t=(x:number)=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
+const distM=jarakMeter;
 const hashDemo=async(v:string)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
 const tokenAktivasiAwal=()=>{const m=location.hash.match(/^#\/(aktivasi|reset)\?token=([^&]+)/);return m?{purpose:m[1],token:decodeURIComponent(m[2])}:null};
 const SPONSOR=[
@@ -303,7 +318,7 @@ const Avatar=({user,cls=''}:{user:any;cls?:string})=>user?.photo
 // ±125–250 rb tile/bulan) atau provider/self-host lain. Atribusi wajib tampil.
 const TILE_URL=(import.meta as any).env?.VITE_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION=(import.meta as any).env?.VITE_MAP_TILE_ATTRIBUTION||'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
-function PetaRadius({lat,lng,radius,gps,editable,onPick,height=320}:{lat:number;lng:number;radius:number;gps?:any;editable?:boolean;onPick?:(lat:number,lng:number)=>void;height?:number}){
+function PetaRadius({lat,lng,radius,gps,gpsLabel='Posisi GPS',editable,onPick,height=320}:{lat:number;lng:number;radius:number;gps?:any;gpsLabel?:string;editable?:boolean;onPick?:(lat:number,lng:number)=>void;height?:number}){
   const wadah=useRef<HTMLDivElement>(null);
   const petaRef=useRef<any>(null);
   const layerRef=useRef<any>(null);
@@ -338,7 +353,7 @@ function PetaRadius({lat,lng,radius,gps,editable,onPick,height=320}:{lat:number;
       const posisi=L.latLng(gps.lat,gps.lng);
       if(gps.acc)L.circle(posisi,{radius:gps.acc,color:'#0b5cad',weight:1,fillColor:'#0b5cad',fillOpacity:.12}).addTo(layer);
       L.circleMarker(posisi,{radius:8,color:'#fff',weight:3,fillColor:'#0b5cad',fillOpacity:1}).addTo(layer)
-        .bindTooltip('Posisi kamu'+(gps.dist!=null?` · ${gps.dist} m dari kantor`:''),{direction:'top',offset:[0,-10]});
+        .bindTooltip(gpsLabel+(gps.dist!=null?` · ${gps.dist} m dari titik hasil`:''),{direction:'top',offset:[0,-10]});
       batas=batas.extend(posisi);
     }
     map.invalidateSize();map.fitBounds(batas,{padding:[36,36],maxZoom:17,animate:false});setTimeout(()=>{if(petaRef.current){map.invalidateSize();map.fitBounds(batas,{padding:[36,36],maxZoom:17,animate:false})}},450);
@@ -349,7 +364,7 @@ function PetaRadius({lat,lng,radius,gps,editable,onPick,height=320}:{lat:number;
       aria-label={`Peta OpenStreetMap radius GPS ${radius} meter dari kantor${editable?', klik peta untuk memindah titik kantor':''}`}>
       {gagal&&<div className="petaGagal">Peta belum bisa dimuat (koneksi/tile). Koordinat kantor {lat.toFixed(5)}, {lng.toFixed(5)} · radius {radius} m.</div>}
     </div>
-    <div className="petaLegend"><span><em className="dot" style={{background:'#06231f'}}/>Kantor</span><span><em className="dot" style={{background:'#12a150'}}/>Radius {radius} m</span>{gps&&<span><em className="dot" style={{background:'#0b5cad'}}/>Posisi GPS{gps.dist!=null?` · ${gps.dist} m`:''}</span>}{editable&&<span>Klik peta untuk memindah titik kantor</span>}</div>
+    <div className="petaLegend"><span><em className="dot" style={{background:'#06231f'}}/>Kantor</span><span><em className="dot" style={{background:'#12a150'}}/>Radius {radius} m</span>{gps&&<span><em className="dot" style={{background:'#0b5cad'}}/>{gpsLabel}{gps.dist!=null?` · ${gps.dist} m`:''}</span>}{editable&&<span>Klik peta untuk memindah titik kantor</span>}</div>
   </div>;
 }
 const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z',info:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13h.01M12 11v5',warn:'M12 3L2.5 20h19zM12 10v4M12 17.5h.01',dots:'M12 5h.01M12 12h.01M12 19h.01',arrowR:'M4 12h15M13 6l6 6-6 6',x:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',chevL:'M15 6l-6 6 6 6',camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',target:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-5a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-3.5h.01',folder:'M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',filter:'M4 5h16l-6 7v5l-4 2v-7z',pin:'M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'};
@@ -367,13 +382,13 @@ const teksAnak=(n:any):string=>{
   if(isValidElement(n))return teksAnak((n.props as any).children);
   return '';
 };
-const opsiDariAnak=(children:any):{value:string;label:string}[]=>{
-  const out:{value:string;label:string}[]=[];
+const opsiDariAnak=(children:any):{value:string;label:string;className?:string}[]=>{
+  const out:{value:string;label:string;className?:string}[]=[];
   const jalan=(n:any)=>{
     Children.forEach(n,(c:any)=>{
       if(!isValidElement(c))return;
       if(c.type==='option'){const label=teksAnak((c.props as any).children).trim();
-        out.push({value:String((c.props as any).value??label),label});}
+        out.push({value:String((c.props as any).value??label),label,className:(c.props as any).className});}
       else jalan((c.props as any).children);
     });
   };
@@ -434,7 +449,7 @@ function PilihCustom(props:KontrolProps){
     {name&&<input type="hidden" name={name} value={nilai}/>}
     <button type="button" {...data} disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
       aria-label={props['aria-label']} aria-required={required||undefined}
-      className={'customTrigger'+(open?' open':'')+(!terpilih?' placeholder':'')}
+      className={'customTrigger'+(open?' open':'')+(!terpilih?' placeholder':'')+(terpilih?.className?' '+terpilih.className:'')}
       onClick={e=>{e.preventDefault();if(!disabled)toggle()}}>
       <span className="customTriggerText">{terpilih?terpilih.label:'Pilih…'}</span>
       <span className="customChev"><Icon n="chevD" size={16}/></span>
@@ -445,7 +460,7 @@ function PilihCustom(props:KontrolProps){
           onClick={e=>e.stopPropagation()} onChange={e=>setCari(e.target.value)}/></div>}
       <div className="customList">
         {tampil.map(o=><button key={o.value+'|'+o.label} type="button" role="option" aria-selected={o.value===nilai}
-          className={'customOption'+(o.value===nilai?' selected':'')}
+          className={'customOption'+(o.value===nilai?' selected':'')+(o.className?' '+o.className:'')}
           onClick={e=>{e.preventDefault();e.stopPropagation();pilih(o.value)}}>
           <span>{o.label}</span>{o.value===nilai&&<Icon n="check" size={16}/>}</button>)}
         {!tampil.length&&<p className="customEmpty">Tidak ada pilihan yang cocok.</p>}
@@ -718,7 +733,7 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
   const [items,setItems]=useState<any[]>([]);
   const [cutiPicker,setCutiPicker]=useState(false);
   const [cutiQ,setCutiQ]=useState('');
-  const [d,setD]=useState<any>({policy:'',date:today(),endDate:today(),reason:'',description:'',delegate:'',shift:shifts[0]?.name||'',otBefore:'',otBeforeBreak:'',otAfter:'',otAfterBreak:'',compensation:'Uang lembur',field:'Nomor telepon',oldValue:'',newValue:''});
+  const [d,setD]=useState<any>({policy:'',date:today(),endDate:today(),reason:'',description:'',delegate:'',shift:(shifts.find((x:any)=>!shiftOff(x))||shifts[0])?.name||'',otBefore:'',otBeforeBreak:'',otAfter:'',otAfterBreak:'',compensation:'Uang lembur',field:'Nomor telepon',oldValue:'',newValue:''});
   const set=(k:string,v:any)=>setD((s:any)=>({...s,[k]:v}));
   const total=items.reduce((a,x)=>a+(Number(x.amount)||0),0);
   const keMenit=(t:string)=>{const[a,b]=(t||'').split(':').map(Number);return (a||0)*60+(b||0)};
@@ -811,8 +826,8 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
       </section>}
       {kind==='Perubahan shift'&&<section className="reqCard">
         <label className="reqLine"><span>Tanggal pengajuan<em>*</em></span><TanggalCustom name="date" value={d.date} onChange={(e:any)=>set('date',e.target.value)} required/></label>
-        <label className="reqLine"><span>Shift saat ini</span><input value={ownEmp?.shift||'-'} disabled/></label>
-        <label className="reqLine"><span>Shift baru</span><PilihCustom name="shift" value={d.shift} onChange={(e:any)=>set('shift',e.target.value)}>{shifts.map((x:any)=><option key={x.id} value={x.name}>{x.name} ({x.start} – {x.end})</option>)}</PilihCustom></label>
+        <label className="reqLine"><span>Shift saat ini</span><input value={namaShiftTampil(ownEmp?.shift)} disabled/></label>
+        <label className="reqLine"><span>Shift baru</span><PilihCustom name="shift" value={d.shift} onChange={(e:any)=>set('shift',e.target.value)}>{opsiShift(shifts)}</PilihCustom></label>
         {alasan('Alasan')}
         {tombol('Kirim')}
       </section>}
@@ -820,7 +835,7 @@ function PengajuanMobileForm({kind,emps,shifts,ownEmp,dataChanges,onClose,onSubm
         <section className="reqCard"><h2>Izin lembur</h2>
           <p className="muted">Durasi lembur <b>tidak diinput manual</b>. Setelah kamu clock out melewati jam pulang shift, durasinya terhitung otomatis sesuai jam clock out kamu. Admin juga tidak bisa menginput durasi lemburmu.</p>
           <label className="reqLine"><span>Tanggal lembur<em>*</em></span><TanggalCustom name="date" value={d.date} onChange={(e:any)=>set('date',e.target.value)} required/></label>
-          <label className="reqLine"><span>Shift</span><PilihCustom name="shift" value={d.shift} onChange={(e:any)=>set('shift',e.target.value)}>{shifts.map((x:any)=><option key={x.id} value={x.name}>{x.name} ({x.start} – {x.end})</option>)}</PilihCustom></label>
+          <label className="reqLine"><span>Shift</span><PilihCustom name="shift" value={d.shift} onChange={(e:any)=>set('shift',e.target.value)}>{opsiShift(shifts,true)}</PilihCustom></label>
         </section>
         <section className="reqCard"><h2>Informasi tambahan</h2>
           <label className="reqLine"><span>Kompensasi</span><PilihCustom name="compensation" value={d.compensation} onChange={(e:any)=>set('compensation',e.target.value)}><option>Uang lembur</option><option>Cuti pengganti</option></PilihCustom></label>
@@ -852,10 +867,14 @@ function EditAbsensiForm({modal,shifts,onSave,onClose,say}:any){
   const[d,setD]=useState<any>(awal);
   const set=(k:string,v:any)=>setD((s:any)=>({...s,[k]:v}));
   const keM=(t:string)=>{const[a,b]=(t||'').split(':').map(Number);return (a||0)*60+(b||0)};
+  const off=shiftOff(d.shift);
+  const pilihShift=(nama:string)=>setD((s:any)=>nama==='OFF'
+    ?{...s,shift:'OFF',clockIn:'',clockOut:'',kemarin:false,timeOff:''}
+    :{...s,shift:nama});
   const simpan=(ev:any)=>{
     ev.preventDefault();
-    const baru={...d,hapus:false};
-    if(!baru.timeOff&&!baru.clockIn&&!baru.clockOut){tandaiSalahForm(ev.currentTarget,'clockIn','Isi Clock In, atau pilih kebijakan cuti/izin.');return say('Isi Clock In atau pilih cuti/izin dulu.');}
+    const baru=off?{...d,shift:'OFF',clockIn:'',clockOut:'',kemarin:false,timeOff:'',hapus:false}:{...d,hapus:false};
+    if(!off&&!baru.timeOff&&!baru.clockIn&&!baru.clockOut){tandaiSalahForm(ev.currentTarget,'clockIn','Isi Clock In, atau pilih kebijakan cuti/izin.');return say('Isi Clock In atau pilih cuti/izin dulu.');}
     if(baru.clockIn&&baru.clockOut&&!baru.kemarin&&keM(baru.clockOut)<=keM(baru.clockIn)){tandaiSalahForm(ev.currentTarget,'clockOut','Clock Out harus setelah Clock In (atau centang clock in kemarin / shift malam).');return say('Clock Out harus setelah Clock In.');}
     // Durasi lembur tidak disimpan dari form ini: otomatis dari Clock Out.
     baru.otBefore='00:00';baru.otBeforeBreak='00:00';baru.otAfter='00:00';baru.otAfterBreak='00:00';
@@ -865,18 +884,19 @@ function EditAbsensiForm({modal,shifts,onSave,onClose,say}:any){
     <div className="drawerHead"><h2>Edit Absensi — {e.name} ({e.nik})</h2>
     <p className="muted">Jam dapat diubah fleksibel oleh Super Admin & Admin. Setiap simpan tercatat di riwayat (audit log).</p></div>
     <div className="grid2 mini"><label>Tanggal<TanggalCustom value={modal.tanggal} disabled/></label>
-    <label>Shift<PilihCustom name="shift" value={d.shift} onChange={(ev:any)=>set('shift',ev.target.value)} required>{shifts.map((x:any)=><option key={x.id} value={x.name}>{x.name} ({x.start} – {x.end})</option>)}</PilihCustom></label></div>
+    <label>Shift<PilihCustom name="shift" value={d.shift} onChange={(ev:any)=>pilihShift(ev.target.value)} required>{opsiShift(shifts)}</PilihCustom></label></div>
+    {off&&<div className="banner offBanner" role="status"><b>OFF — Libur / ganti hari.</b><span>Tidak ada jam kerja pada tanggal ini. Karyawan tidak dihitung telat, alpha, atau lembur, dan clock in ditolak.</span></div>}
     <div className="attEditSection"><div className="attEditHead"><b>Absensi</b><button type="button" className="link dangerLink" onClick={()=>setD((s:any)=>({...s,clockIn:'',clockOut:'',kemarin:false}))}>Bersihkan</button></div>
-      <label className="check"><input type="checkbox" name="kemarin" checked={d.kemarin} onChange={ev=>set('kemarin',ev.target.checked)}/> Clock in kemarin / shift malam (Clock Out boleh lewat tengah malam)</label>
-      <div className="grid2 mini"><label>Clock In<JamCustom name="clockIn" value={d.clockIn} onChange={(ev:any)=>set('clockIn',ev.target.value)}/></label>
-      <label>Clock Out<JamCustom name="clockOut" value={d.clockOut} onChange={(ev:any)=>set('clockOut',ev.target.value)}/></label></div>
+      <label className="check"><input type="checkbox" name="kemarin" disabled={off} checked={d.kemarin} onChange={ev=>set('kemarin',ev.target.checked)}/> Clock in kemarin / shift malam (Clock Out boleh lewat tengah malam)</label>
+      <div className="grid2 mini"><label>Clock In<JamCustom name="clockIn" disabled={off} value={d.clockIn} onChange={(ev:any)=>set('clockIn',ev.target.value)}/></label>
+      <label>Clock Out<JamCustom name="clockOut" disabled={off} value={d.clockOut} onChange={(ev:any)=>set('clockOut',ev.target.value)}/></label></div>
     </div>
     <div className="attEditSection"><div className="attEditHead"><b>Cuti / Izin</b><button type="button" className="link dangerLink" onClick={()=>set('timeOff','')}>Bersihkan</button></div>
-      <label>Kebijakan cuti / izin<PilihCustom name="timeOff" value={d.timeOff} onChange={(ev:any)=>set('timeOff',ev.target.value)}><option value="">— Tidak cuti —</option><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option><option>Izin Khusus</option></PilihCustom></label>
+      <label>Kebijakan cuti / izin<PilihCustom name="timeOff" disabled={off} value={d.timeOff} onChange={(ev:any)=>set('timeOff',ev.target.value)}><option value="">— Tidak cuti —</option><option>Cuti Tahunan</option><option>Sakit Dengan Surat Dokter</option><option>Sakit Tanpa Surat Dokter</option><option>Cuti Melahirkan</option><option>Izin Khusus</option></PilihCustom></label>
     </div>
     <div className="attEditSection"><div className="attEditHead"><b>Lembur (otomatis)</b></div>
       <p className="muted">Durasi lembur <b>tidak diinput Admin/Super Admin</b>. Lembur terhitung otomatis dari <b>Clock Out user</b> setelah jam pulang shift{(()=>{const sh=shifts.find((x:any)=>x.name===d.shift);const m=lemburDariClockOut(sh,d.clockOut);
-        return sh?<> ({sh.name} pulang {sh.end}){d.clockOut?<> — Clock Out {d.clockOut} = lembur <b>{formatDurasiMenit(m)}</b></>:' — isi Clock Out untuk melihat hitungannya'}</>:''})()}.</p>
+        return off?<> — <b>OFF tidak menghasilkan lembur</b></>:sh?<> ({sh.name} pulang {sh.end}){d.clockOut?<> — Clock Out {d.clockOut} = lembur <b>{formatDurasiMenit(m)}</b></>:' — isi Clock Out untuk melihat hitungannya'}</>:''})()}.</p>
     </div>
     <div className="row attEditActions drawerFoot"><button type="button" onClick={onClose}>Batal</button><button className="primary">Simpan perubahan</button></div>
   </form>;
@@ -890,14 +910,15 @@ export default function App(){
  const [view,setView]=useState<View>(()=>(new URLSearchParams(location.search).get('view') as View)||'home');
  const [navFx,setNavFx]=useState(0); const [navDir,setNavDir]=useState<'next'|'prev'>('next');
  const [emps,setEmps]=useState<Emp[]>(()=>load<Emp[]>('emps',hostContoh?KARYAWAN_CONTOH:[]));
- const [shifts,setShifts]=useState<Shift[]>(()=>load('shifts',SHIFT_AWAL));
+ const [shifts,setShifts]=useState<Shift[]>(()=>pastikanShiftOff(load('shifts',SHIFT_AWAL)));
+ const [rosterShifts,setRosterShifts]=useState<any>(()=>load('rosterShifts',{})); const [rosterDate,setRosterDate]=useState(today());
  const [atts,setAtts]=useState<Att[]>(()=>load('atts',[]));
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',[]));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
  const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attStatFilter,setAttStatFilter]=useState(''); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
  const [settings,setSettings]=useState(()=>({company:'PT Jumpwin Sports Indonesia',lat:-6.9667,lng:110.4167,radius:200,gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',toleransiTelatMenit:5,tarifLemburPerJam:25000,potonganTelatPerMenit:1000,cutiTahunanPerTahun:12,...load('settings',{})}));
- const [gps,setGps]=useState<any>(null); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
+ const [gps,setGps]=useState<any>(null); const [kalibrasiGps,setKalibrasiGps]=useState<any>(null); const [kalibrasiBusy,setKalibrasiBusy]=useState(false); const [kalibrasiProgres,setKalibrasiProgres]=useState(''); const [selfie,setSelfie]=useState(''); const [camOn,setCamOn]=useState(false); const [clockFlow,setClockFlow]=useState<any>(null); const [clockNote,setClockNote]=useState(''); const [clockBusy,setClockBusy]=useState(false); const [gpsBusy,setGpsBusy]=useState(false);
  const forceLocal=new URLSearchParams(location.search).has('lokal')||new URLSearchParams(location.search).has('demo');
  const [mode,setMode]=useState<Mode>(forceLocal?'lokal':'memeriksa');
  const [dbMode,setDbMode]=useState('');
@@ -953,6 +974,7 @@ export default function App(){
  const videoRef=useRef<HTMLVideoElement>(null); const streamRef=useRef<MediaStream|null>(null);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-emps',JSON.stringify(emps))},[emps,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-shifts',JSON.stringify(shifts))},[shifts,mode]);
+ useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-rosterShifts',JSON.stringify(rosterShifts))},[rosterShifts,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-atts',JSON.stringify(atts))},[atts,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-reqs',JSON.stringify(reqs))},[reqs,mode]);
  useEffect(()=>{if(mode==='lokal')localStorage.setItem('lockin-settings',JSON.stringify(settings))},[settings,mode]);
@@ -1043,6 +1065,23 @@ export default function App(){
    if(!server)return true;
    try{await api('/api/records/'+domain+'/'+encodeURIComponent(key),token,{method:'DELETE'});return true}
    catch(err){gagal(err);return false}};
+ const shiftDariNama=(nama:any)=>pastikanShiftOff(shifts).find(x=>x.name===nama)||(String(nama||'').toUpperCase()==='OFF'?SHIFT_OFF:undefined);
+ const namaShiftEfektif=(emp:any,date:string)=>attEdits[emp?.id+'|'+date]?.shift||rosterShifts[emp?.id+'|'+date]||emp?.shift||'Pagi';
+ const shiftEfektif=(emp:any,date:string)=>shiftDariNama(namaShiftEfektif(emp,date))||SHIFT_OFF;
+ const simpanRosterShift=async(emp:any,date:string,nama:string)=>{
+   if(!bisaInput)return say('Hanya Super Admin/Admin yang bisa mengubah roster.');
+   if(!shiftDariNama(nama))return say('Shift tidak ditemukan.');
+   const kunci=emp.id+'|'+date;
+   if(nama===emp.shift){
+     if(!await hapusRecordServer('roster_shifts',emp.id+'_'+date))return false;
+     setRosterShifts((lama:any)=>{const baru={...lama};delete baru[kunci];return baru});
+   }else{
+     if(!await simpanRecordServer('roster_shifts',emp.id+'_'+date,emp.id,{empId:emp.id,date,shift:nama}))return false;
+     setRosterShifts((lama:any)=>({...lama,[kunci]:nama}));
+   }
+   say(nama==='OFF'?`Roster ${emp.name} pada ${date} diatur OFF (libur/ganti hari).`:`Roster ${emp.name} pada ${date} diatur ${nama}.`);
+   return true;
+ };
  const muatServer=async(tk:string)=>{
    const [e,sh,at,rq,st,rc,rt]=await Promise.all([
      api('/api/employees?semua=1',tk),api('/api/shifts',tk),api('/api/attendance?limit=300',tk),
@@ -1055,7 +1094,7 @@ export default function App(){
      if(a.selfie&&a.selfie.startsWith('/api/')){
        try{const r=await fetch(a.selfie,{headers:{Authorization:'Bearer '+tk}});if(r.ok)a.selfie=URL.createObjectURL(await r.blob());else a.selfie=undefined}catch{a.selfie=undefined}
      }}));
-   setEmps(e.map(mapEmp));setShifts(sh.map(mapShift));setAtts(attList);setReqs(rq.map(mapReq));
+   setEmps(e.map(mapEmp));setShifts(pastikanShiftOff(sh.map(mapShift)));setAtts(attList);setReqs(rq.map(mapReq));
    setSettings((lama:any)=>({...lama,...st,selfie:st.selfie!==false,gps:st.gps!==false,quota:'unlimited'}));
    setRecapApi(rc);setApiError('');
    try{const ak=await api('/api/accounts',tk);setAkunLogin(ak.accounts||[]);setAkunEmailSiap(!!ak.emailConfigured)}catch{setAkunLogin([]);setAkunEmailSiap(null)}
@@ -1063,16 +1102,17 @@ export default function App(){
      (ck.checklists||[]).forEach((c:any)=>{peta[kunciChecklist(Number(c.employee_id),c.kind)]={items:c.items||{},note:c.note||'',updatedBy:c.updated_by_name||'',updatedAt:c.updated_at||''}});
      setLifecycleChecks(peta)}catch{setLifecycleChecks({})} // ESS: checklist khusus Super Admin/Admin
    const ambilDomain=async(domain:string)=>{try{const j=await api('/api/records/'+domain,tk);return j.records||[]}catch{return []}};
-   const [lt,lb,hol,master,tr,dc,ae,assets,prof,paycomp,ptkpRec,prorateRec,annRec]=await Promise.all([
+   const [lt,lb,hol,master,tr,dc,ae,assets,prof,paycomp,ptkpRec,prorateRec,annRec,rosterRec]=await Promise.all([
      ambilDomain('leave_transactions'),ambilDomain('leave_blocks'),ambilDomain('holidays'),
      ambilDomain('master_items'),ambilDomain('transfers'),ambilDomain('data_changes'),
      ambilDomain('attendance_edits'),ambilDomain('employee_assets'),ambilDomain('profile_sections'),
-     ambilDomain('payroll_components'),ambilDomain('ptkp'),ambilDomain('prorate_rows'),ambilDomain('announcements')]);
+     ambilDomain('payroll_components'),ambilDomain('ptkp'),ambilDomain('prorate_rows'),ambilDomain('announcements'),ambilDomain('roster_shifts')]);
    setLeaveTx(lt.map((r:any)=>r.payload)); setLeaveBlocks(lb.map((r:any)=>r.payload));
    setHolidays(hol.map((r:any)=>r.payload)); setProrateRows(prorateRec.map((r:any)=>r.payload)); setAnnouncements(annRec.map((r:any)=>r.payload));
    setMasterItems(master.map((r:any)=>r.payload)); setTransfers(tr.map((r:any)=>r.payload));
    setDataChanges(dc.map((r:any)=>r.payload));
    const petaEdit:any={}; ae.forEach((r:any)=>{petaEdit[r.record_key]=r.payload}); setAttEdits(petaEdit);
+   const petaRoster:any={}; rosterRec.forEach((r:any)=>{const d=r.payload||{};if(d.empId&&d.date&&d.shift)petaRoster[d.empId+'|'+d.date]=d.shift}); setRosterShifts(petaRoster);
    setProfAssets(assets.map((r:any)=>r.payload));
    prof.forEach((r:any)=>{const [empId,section]=String(r.record_key).split(':');
      const kunci=section==='personal'?'personal-'+empId:section==='employment'?'employment-'+empId:
@@ -1252,8 +1292,8 @@ export default function App(){
    say('Info perusahaan tersimpan.');};
  const empName=(id:number)=>emps.find(e=>e.id===id)?.name||'-';
  const pending=reqs.filter(r=>r.status==='Menunggu').length;
- const present=new Set(atts.filter(a=>a.date===today()&&a.type==='Masuk').map(a=>a.empId)).size;
- const late=atts.filter(a=>a.date===today()&&a.type==='Masuk'&&telatDariAwalShift(shifts.find(x=>x.name===emps.find(e=>e.id===a.empId)?.shift),a.time)>toleransiTelatMenit(settings)).length;
+ const present=new Set(atts.filter(a=>a.date===today()&&a.type==='Masuk'&&namaShiftEfektif(emps.find(e=>e.id===a.empId),a.date)!=='OFF').map(a=>a.empId)).size;
+ const late=atts.filter(a=>a.date===today()&&a.type==='Masuk'&&telatDariAwalShift(shiftEfektif(emps.find(e=>e.id===a.empId),a.date),a.time)>toleransiTelatMenit(settings)).length;
  const jam=new Date().getHours();
  const sapaan=(jam<11?'Selamat pagi':jam<15?'Selamat siang':jam<19?'Selamat sore':'Selamat malam');
  const namaSapaan=user&&!['Super','Admin'].includes(user.name.split(' ')[0])?', '+user.name.split(' ')[0]:'';
@@ -1419,8 +1459,9 @@ export default function App(){
  const saya=emps.find(e=>e.id===user.employeeId);
  const ownEmpId=user.employeeId??0;
  const ownEmp=saya||emps.find(e=>e.id===ownEmpId);
- const ownShiftName=ownEmp?.shift||'Kantor';
- const ownShift=shifts.find(x=>x.name===ownShiftName)||{id:0,name:ownShiftName,start:'08:00',end:'17:00',grace:15};
+ const ownShiftName=ownEmp?namaShiftEfektif(ownEmp,today()):'Kantor';
+ const ownShift=shiftDariNama(ownShiftName)||SHIFT_OFF;
+ const ownOff=shiftOff(ownShift);
  const attSayaHariIni=atts.filter(a=>a.empId===ownEmpId&&a.date===today());
  const clockInSaya=attSayaHariIni.find(a=>a.type==='Masuk');
  const clockOutSaya=attSayaHariIni.find(a=>a.type==='Pulang');
@@ -1451,6 +1492,8 @@ export default function App(){
    const emp=emps.find(e=>e.id===payload.empId);
    const ruteReq=ruteUntuk(emp?.level||'',rute);
    if(payload.kind==='Lembur'&&(isAdmin||payload.empId!==user.employeeId)){say('Lembur tidak diinput Admin/orang lain. Durasi lembur otomatis dari clock out kamu sendiri.');return false}
+   if(payload.kind==='Lembur'&&(payload.detail?.shift==='OFF'||(emp&&namaShiftEfektif(emp,payload.date)==='OFF'))){say('Tanggal itu OFF (libur/ganti hari), lembur tidak bisa diajukan.');return false}
+   if(payload.kind==='Ganti Shift'&&!shiftDariNama(payload.detail?.shiftBaru)){say('Shift tujuan tidak ditemukan.');return false}
    const blokirM=blokirBentrok(payload.empId,payload.policy||'',payload.date,payload.endDate||payload.date); if(blokirM&&['Cuti','Sakit','Izin'].includes(payload.kind)){say('Tanggal masuk blokir cuti '+blokirM.start+' s.d. '+blokirM.end+'. Pengajuan ditolak otomatis.');return false}
    if(payload.policy==='Cuti Tahunan'&&emp){const sc=saldoCuti(emp,payload.date);
      if(!sc.aktif){say('Cuti tahunanmu belum aktif. Hak prorata '+sc.kuota+' hari aktif pada tanggal genap 1 tahun ('+sc.genap+').');return false}
@@ -1470,6 +1513,10 @@ export default function App(){
    if(server){ try{await api(`/api/requests/${r.id}/decide`,token,{method:'POST',body:JSON.stringify({decision:keputusan})});await muatServer(token)}catch(err){return gagal(err)} }
    else{
      setReqs(reqs.map(x=>x.id===r.id?{...x,status:keputusan}:x));
+     if(keputusan==='Disetujui'&&r.kind==='Ganti Shift'&&r.detail?.shiftBaru&&pemohon){
+       if(r.detail.shiftBaru===pemohon.shift)setRosterShifts((lama:any)=>{const baru={...lama};delete baru[pemohon.id+'|'+r.date];return baru});
+       else setRosterShifts((lama:any)=>({...lama,[pemohon.id+'|'+r.date]:r.detail.shiftBaru}));
+     }
      if(keputusan==='Disetujui'&&kebijakan==='Cuti Tahunan'&&r.status!=='Disetujui'&&pemohon){
        setEmps(emps.map(x=>x.id===pemohon.id?{...x,leaveBalance:Math.max(0,saldoCuti(pemohon,r.date).sisa-hari)}:x));
        setLeaveTx([{id:Date.now(),empId:pemohon.id,policy:'Cuti Tahunan',type:'Pemakaian',amount:-hari,start:r.date,end:r.endDate||r.date,note:'Pengajuan cuti tahunan disetujui',created:today()},...leaveTx]);
@@ -1540,10 +1587,12 @@ export default function App(){
    else setEmps(emps.map(x=>x.id===emp.id?{...x,shift:shiftBaru}:x));
    say('Jadwal '+emp.name+' diubah ke '+shiftBaru)};
  const tambahShift=async(s:Shift)=>{
+   if(shiftOff(s)||shifts.some(x=>x.name.toLowerCase()===s.name.trim().toLowerCase()))return say('Nama shift sudah ada. OFF adalah shift sistem libur/ganti hari dan tidak bisa dibuat ulang.');
    if(server){ try{await api('/api/shifts',token,{method:'POST',body:JSON.stringify({name:s.name,start_time:s.start,end_time:s.end,grace_minutes:s.grace})});await muatServer(token)}catch(err){return gagal(err)} }
-   else setShifts([...shifts,s]);
+   else setShifts(pastikanShiftOff([...shifts,s]));
    setModal(null);say('Shift ditambahkan.')};
  const hapusShift=async(s:Shift)=>{
+   if(shiftOff(s))return say('OFF adalah shift sistem libur/ganti hari dan tidak bisa dihapus.');
    if(server){ try{await api(`/api/shifts/${s.id}`,token,{method:'DELETE'});await muatServer(token)}catch(err){return gagal(err)} }
    else setShifts(shifts.filter(x=>x.id!==s.id));
    say('Shift '+s.name+' dihapus.')};;
@@ -1575,11 +1624,51 @@ export default function App(){
    },()=>akhir(terbaik),{enableHighAccuracy:true,timeout:10000,maximumAge:0});
    window.setTimeout(()=>akhir(terbaik),6500);
  };
+ const ambilKalibrasiGps=()=>{
+   if(!isSuper)return say('Kalibrasi titik kantor hanya untuk Super Admin.');
+   if(!navigator.geolocation)return say('GPS tidak didukung browser ini. Buka Lockin di HP yang berada di titik kantor.');
+   if(kalibrasiBusy)return;
+   setKalibrasiBusy(true);setKalibrasiGps(null);setKalibrasiProgres('Mencari sampel GPS presisi… tetap di titik kantor dan area terbuka.');
+   const samples:any[]=[];let selesai=false;let watchId=0;
+   const akhir=(pesanError='')=>{
+     if(selesai)return;selesai=true;navigator.geolocation.clearWatch(watchId);setKalibrasiBusy(false);
+     const hasil=ringkasSampelKalibrasi(samples,{lat:settings.lat,lng:settings.lng},settings.gpsAccuracyMax??50);
+     if(!hasil){
+       const terbaik=samples.length?Math.min(...samples.map(x=>x.acc)):null;
+       setKalibrasiProgres('');
+       say(pesanError||(terbaik?`GPS belum cukup akurat untuk kalibrasi (terbaik ±${terbaik} m, batas ±${Math.min(50,settings.gpsAccuracyMax??50)} m). Pindah ke area terbuka, tunggu beberapa detik, lalu coba lagi.`:'Izin lokasi ditolak atau GPS belum terbaca. Aktifkan GPS lalu coba lagi.'));
+       return;
+     }
+     setKalibrasiGps(hasil);setKalibrasiProgres('');
+     setGps({lat:hasil.lat,lng:hasil.lng,acc:hasil.akurasiEstimasi,dist:hasil.jarakDariTitikLama,timestamp:Date.now()});
+     say(`Kalibrasi selesai: ${hasil.jumlahDipakai} sampel akurat dipakai. Periksa hasil lalu konfirmasi sebelum simpan.`);
+   };
+   watchId=navigator.geolocation.watchPosition(pos=>{
+     const sampel={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:Math.round(pos.coords.accuracy),timestamp:pos.timestamp};
+     samples.push(sampel);
+     setGps({...sampel,dist:distM(settings.lat,settings.lng,sampel.lat,sampel.lng)});
+     const akurat=samples.filter(x=>x.acc<=Math.min(50,settings.gpsAccuracyMax??50)).length;
+     setKalibrasiProgres(`Mengambil sampel GPS… ${samples.length} sampel masuk, ${akurat} cukup akurat. Tetap diam di titik kantor.`);
+     if(akurat>=8)akhir();
+   },err=>akhir(err?.code===1?'Izin lokasi ditolak. Aktifkan izin lokasi untuk Lockin lalu coba lagi.':''),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+   window.setTimeout(()=>akhir(),10000);
+ };
+ const simpanKalibrasiGps=async()=>{
+   if(!isSuper||!kalibrasiGps)return;
+   const baru={...settings,lat:kalibrasiGps.lat,lng:kalibrasiGps.lng};
+   if(server){try{await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});await muatServer(token)}catch(err){return gagal(err)}}
+   else setSettings(baru);
+   setKalibrasiGps(null);
+   say(server?'Titik kantor tersimpan terpusat di server. Semua HP memakai titik yang sama.':'Titik kantor tersimpan hanya di browser ini. Di GitHub Pages/local, HP lain tidak ikut berubah; gunakan VPS agar terpusat.');
+ };
  const startCam=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});streamRef.current=s;setCamOn(true);setTimeout(()=>{if(videoRef.current)videoRef.current.srcObject=s},50)}catch{say('Kamera tidak bisa dibuka. Pakai tombol upload foto.')}};
  const stopCam=()=>{streamRef.current?.getTracks().forEach(t=>t.stop());setCamOn(false)};
  const capture=()=>{const v=videoRef.current;if(!v)return;const c=document.createElement('canvas');const w=640;c.width=w;c.height=Math.round(w*v.videoHeight/Math.max(1,v.videoWidth));c.getContext('2d')?.drawImage(v,0,0,c.width,c.height);setSelfie(c.toDataURL('image/jpeg',0.72));stopCam();say('Selfie terambil & terkompres (±80–120 KB).')};
  const uploadSelfie=(f:File)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const w=Math.min(640,img.width);c.width=w;c.height=Math.round(w*img.height/img.width);c.getContext('2d')?.drawImage(img,0,0,c.width,c.height);setSelfie(c.toDataURL('image/jpeg',0.72));say('Foto terunggah & terkompres.')};img.src=URL.createObjectURL(f)};
  const clock=async(type:'Masuk'|'Pulang',catatan='')=>{
+    const sudahMasuk=atts.some(a=>a.empId===ownEmpId&&a.date===today()&&a.type==='Masuk');
+    if(ownOff&&type==='Masuk'){say('Hari ini jadwal kamu OFF (libur/ganti hari), clock in tidak diperlukan.');return null}
+    if(ownOff&&type==='Pulang'&&!sudahMasuk){say('Hari ini jadwal kamu OFF dan belum ada clock in, clock out tidak diperlukan.');return null}
     if(settings.gps&&!gps){tandaiSalah('[data-validasi="gps"]','Ambil lokasi GPS dulu.');say('Ambil lokasi GPS dulu.');return null}
     // Swafoto opsional seperti Talenta mobile; GPS tetap mengikuti pengaturan Super Admin.
     const now=new Date();const time=now.toTimeString().slice(0,5);
@@ -1590,8 +1679,8 @@ export default function App(){
     }
     const outside=!!(gps&&(settings.radiusStrict===false?gps.dist>settings.radius:gps.dist+gps.acc>settings.radius));
     const menit=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3,5));
-    let selisih=menit(time)-menit(ownShift.start); if(selisih<-720)selisih+=1440;
-    const telat=type==='Masuk'&&selisih>toleransiTelatMenit(settings);
+    let selisih=ownShift.start?menit(time)-menit(ownShift.start):0; if(selisih<-720)selisih+=1440;
+    const telat=!ownOff&&type==='Masuk'&&selisih>toleransiTelatMenit(settings);
     const status=outside?'Di luar radius':telat?'Telat':'Tepat waktu';
     const note=catatan.trim()||(outside?'Menunggu persetujuan':selfie?'GPS + swafoto':'GPS · swafoto opsional tidak diambil');
     if(server){
@@ -1607,7 +1696,11 @@ export default function App(){
     setSelfie('');
     return {type,time,status,outside,telat,dist:gps?.dist,lemburMenit:type==='Pulang'?lemburDariClockOut(ownShift,time):0};
   };
- const openClock=(type:'Masuk'|'Pulang')=>{setClockNote('');setClockFlow({type,step:'map'});if(settings.gps)getGps(true)};
+ const openClock=(type:'Masuk'|'Pulang')=>{
+   const sudahMasuk=atts.some(a=>a.empId===ownEmpId&&a.date===today()&&a.type==='Masuk');
+   if(ownOff&&type==='Masuk')return say('Hari ini jadwal kamu OFF (libur/ganti hari), clock in tidak diperlukan.');
+   if(ownOff&&type==='Pulang'&&!sudahMasuk)return say('Hari ini jadwal kamu OFF dan belum ada clock in, clock out tidak diperlukan.');
+   setClockNote('');setClockFlow({type,step:'map'});if(settings.gps)getGps(true)};
  const submitClock=async()=>{if(!clockFlow||clockBusy)return;setClockBusy(true);const hasil=await clock(clockFlow.type,clockNote);setClockBusy(false);if(hasil)setClockFlow({type:clockFlow.type,step:'success',hasil})};
 
  const empKeBody=(emp:Emp)=>({nik:emp.nik,name:emp.name,department:emp.dept,level:emp.level,status:emp.status,gender:emp.gender,shift_name:emp.shift,join_date:emp.join||null,leave_balance:emp.leaveBalance,
@@ -1722,19 +1815,24 @@ export default function App(){
     const sumber=emps.filter(e=>(!isKaryawan||e.id===user.employeeId)&&(!e.join||e.join<=akhir)&&(!e.resignDate||e.resignDate>=awal))
       .sort((a,b)=>a.name.localeCompare(b.name));
     return sumber.map((e,idx)=>{
-      const shift=shifts.find(x=>x.name===e.shift)||shifts[0];
       const codes=Array.from({length:31},(_,i)=>{
         const day=i+1;if(day>hariDalamBulan(recapPeriod))return '';
         const date=`${recapPeriod}-${String(day).padStart(2,'0')}`;
         if(date>cutoffAbsensi||(e.join&&date<e.join)||(e.resignDate&&date>e.resignDate))return '';
+        const ed=attEdits[e.id+'|'+date];
+        const shift=shiftEfektif(e,date);
+        if(shiftOff(shift))return 'OFF';
+        if(ed?.timeOff)return ed.timeOff==='Cuti Tahunan'?'CT':ed.timeOff==='Sakit'?'SD':'CT';
         const pengajuan=reqs.find(r=>r.empId===e.id&&r.status==='Disetujui'&&['Cuti','Sakit','Izin'].includes(r.kind)&&date>=r.date&&date<=(r.endDate||r.date));
         if(pengajuan)return kodePengajuan(pengajuan);
-        const masuk=atts.find(a=>a.empId===e.id&&a.date===date&&a.type==='Masuk');
-        const pulang=atts.find(a=>a.empId===e.id&&a.date===date&&a.type==='Pulang');
+        const masukWaktu=ed?.clockIn!==undefined?ed.clockIn:atts.find(a=>a.empId===e.id&&a.date===date&&a.type==='Masuk')?.time;
+        const pulangWaktu=ed?.clockOut!==undefined?ed.clockOut:atts.find(a=>a.empId===e.id&&a.date===date&&a.type==='Pulang')?.time;
+        const masuk=masukWaktu?{time:masukWaktu}:null;
+        const pulang=pulangWaktu?{time:pulangWaktu}:null;
         if(masuk||pulang){
           const tokens=['H'];
           if(masuk&&telatDariAwalShift(shift,masuk.time)>toleransiTelatMenit(settings))tokens.push('LI');
-          if(pulang&&shift&&shift.end>shift.start&&pulang.time<shift.end)tokens.push('EO');
+          if(pulang&&shift.start&&shift.end&&shift.end>shift.start&&pulang.time<shift.end)tokens.push('EO');
           if(!masuk&&pulang)tokens.push('NCI');
           if(masuk&&!pulang&&date<today())tokens.push('NCO');
           return tokens.join('/');
@@ -1772,8 +1870,10 @@ export default function App(){
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='template-laporan-absensi-lockin.xlsx';a.click();
     say('Template laporan absensi 60 kolom terunduh (data contoh).');
   };
- const recapRows=server&&recapApi?recapApi.map((r:any)=>({e:{id:r.employee_id,nik:r.nik,name:r.name,dept:r.department} as Emp,hadir:r.hadir,telat:r.telat,izin:r.izin,sakit:r.sakit,alpha:r.alpha,lembur:r.lembur}))
-   :emps.map(e=>{const mine=atts.filter(a=>a.empId===e.id);const rq=reqs.filter(r=>r.empId===e.id&&r.status==='Disetujui');return{e,hadir:mine.filter(a=>a.type==='Masuk').length,telat:mine.filter(a=>a.type==='Masuk'&&telatDariAwalShift(shifts.find(x=>x.name===e.shift),a.time)>toleransiTelatMenit(settings)).length,izin:rq.filter(r=>r.kind==='Izin'||r.kind==='Cuti').length,sakit:rq.filter(r=>r.kind==='Sakit').length,alpha:0,lembur:Math.round(mine.filter(a=>a.type==='Pulang').reduce((t,a)=>t+lemburDariClockOut(shifts.find(x=>x.name===e.shift),a.time),0)/60*10)/10}});
+ const recapRows=server&&recapApi?recapApi.map((r:any)=>({e:{id:r.employee_id,nik:r.nik,name:r.name,dept:r.department} as Emp,hadir:r.hadir,telat:r.telat,izin:r.izin,sakit:r.sakit,alpha:r.alpha,off:r.off||0,lembur:r.lembur}))
+   :emps.map(e=>{const mine=atts.filter(a=>a.empId===e.id&&namaShiftEfektif(e,a.date)!=='OFF');const rq=reqs.filter(r=>r.empId===e.id&&r.status==='Disetujui');
+     const off=Object.entries(rosterShifts).filter(([k,v])=>k.startsWith(e.id+'|')&&v==='OFF').length+(e.shift==='OFF'?1:0);
+     return{e,hadir:mine.filter(a=>a.type==='Masuk').length,telat:mine.filter(a=>a.type==='Masuk'&&telatDariAwalShift(shiftEfektif(e,a.date),a.time)>toleransiTelatMenit(settings)).length,izin:rq.filter(r=>r.kind==='Izin'||r.kind==='Cuti').length,sakit:rq.filter(r=>r.kind==='Sakit').length,alpha:0,off,lembur:Math.round(mine.filter(a=>a.type==='Pulang').reduce((t,a)=>t+lemburDariClockOut(shiftEfektif(e,a.date),a.time),0)/60*10)/10}});
  const hitungStatus=(st:string)=>emps.filter(e=>e.status===st).length;
  const totalEmp=emps.length;
  const perempuan=emps.filter(e=>e.gender==='Perempuan').length;
@@ -1813,7 +1913,7 @@ export default function App(){
       <div className="banner info"><Icon n="info" size={17}/><span><b>Cutoff payroll:</b> hari berjalan masih sementara; tidak check-out hari ini belum dihitung NCO. Tanggal masa depan tidak dihitung absen. Total dihitung ulang dari kode harian.</span></div>
       {recapPanel==='impor'&&!isKaryawan&&<div className="panelEkspor reveal">
         <h3>Impor laporan absensi (.xlsx / .csv, 60 kolom)</h3>
-        <p className="muted">Parser membaca header bertingkat baris 4–6, mengenali kode H/A/LI/EO/NCI/NCO/SD/RI/CT/CTAB/CKA/CKM/S, membersihkan kode masa depan, lalu menghitung ulang 19 total. Jangan impor data asli ke demo publik.</p>
+        <p className="muted">Parser membaca header bertingkat baris 4–6, mengenali kode H/A/LI/EO/NCI/NCO/SD/RI/CT/CTAB/CKA/CKM/S/OFF, membersihkan kode masa depan, lalu menghitung ulang 19 total. Jangan impor data asli ke demo publik.</p>
         <div className="row wrap">
           <label className="fileBtn primaryFile">Pilih file<input type="file" accept=".xlsx,.csv" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const h=await bacaFileAbsensi(f,{periodFallback:recapPeriod,cutoff:today(),holidays:LIBUR_ABSENSI});setImporAbsensi(h);say('Pratinjau impor siap: '+h.rows.length+' karyawan, periode '+h.period+'.')}catch(err){gagal(err)}e.target.value='';}}/></label>
           <button onClick={unduhTemplateAbsensi}>Unduh template contoh</button>
@@ -1886,8 +1986,8 @@ export default function App(){
         // (termasuk koreksi Clock Out di Edit Absensi). Admin tidak input manual.
         const ed=attEdits[e.id+'|'+date];
         if(ed?.hapus)return 0;
-        const shiftNama=ed?.shift||e.shift;
-        const sh=shifts.find(x=>x.name===shiftNama)||shifts[0];
+        const sh=shiftEfektif(e,date);
+        if(shiftOff(sh))return 0;
         const pulang=ed?.clockOut!==undefined?ed.clockOut:atts.find(a=>a.empId===e.id&&a.date===date&&a.type==='Pulang')?.time;
         return lemburDariClockOut(sh,pulang);
       });
@@ -2018,7 +2118,7 @@ export default function App(){
       const bpjs=hitungBpjsKaryawan(basicSalary,info);
       const menitTelat=apiRow&&apiRow.telat_menit!=null?Number(apiRow.telat_menit)||0
         :atts.filter(a=>a.empId===e.id&&a.type==='Masuk'&&a.date.startsWith(gajiPeriod))
-          .reduce((t,a)=>t+menitPotonganTelat(shifts.find(x=>x.name===e.shift),a.time,toleransiTelatMenit(settings)),0);
+          .reduce((t,a)=>t+menitPotonganTelat(shiftEfektif(e,a.date),a.time,toleransiTelatMenit(settings)),0);
       const potonganTelat=menitTelat*(Number(settings.potonganTelatPerMenit)||0);
       const deductions=[potonganTelat,0,bpjs.jp,bpjs.kes,bpjs.jht,Number(info.potonganPph)||(apiRow?Number(apiRow.pajak)||0:0)];
       const row:BarisGaji={employeeId:e.nik,name:e.name,position:e.position||e.level,
@@ -2160,15 +2260,15 @@ export default function App(){
  const tanggalJadwal=new Date().toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
  const mobileHome=<section className="mobileHome" aria-label="Beranda mobile Lockin">
    <div className="mobileGreet"><Avatar user={user}/><div><span>{sapaan},</span><b>{user.name}</b><small>{user.role} · {modeLabel}</small></div></div>
-   <div className="mobileShiftCard">
+   <div className={'mobileShiftCard'+(ownOff?' offShiftCard':'')}>
      <div className="mobileShiftHead">Jadwal shift untuk {tanggalJadwal}</div>
      <div className="mobileShiftBody">
-       <b>{ownShiftName}</b><span>{ownShift.start} - {ownShift.end}</span>
+       <b className={ownOff?'offText':''}>{ownOff?'OFF — Libur':ownShiftName}</b><span>{jamShift(ownShift)}</span>
        <div className="mobileClockBtns">
-         <button onClick={()=>openClock('Masuk')}><Icon n="logout" size={22}/>Clock in</button>
-         <button onClick={()=>openClock('Pulang')}><Icon n="logout" size={22}/>Clock out</button>
+         <button disabled={ownOff} onClick={()=>openClock('Masuk')}><Icon n="logout" size={22}/>{ownOff?'OFF · Libur':'Clock in'}</button>
+         <button disabled={ownOff&&!clockInSaya} onClick={()=>openClock('Pulang')}><Icon n="logout" size={22}/>Clock out</button>
        </div>
-       <p>{clockOutSaya?`Anda telah berhasil clock out pada pukul ${clockOutSaya.time}`:clockInSaya?`Anda telah berhasil clock in pada pukul ${clockInSaya.time}`:'Anda belum clock in hari ini'}</p>
+       <p>{ownOff&&!clockInSaya?'Hari ini libur / ganti hari. Clock in tidak diperlukan.':clockOutSaya?`Anda telah berhasil clock out pada pukul ${clockOutSaya.time}`:clockInSaya?`Anda telah berhasil clock in pada pukul ${clockInSaya.time}`:'Anda belum clock in hari ini'}</p>
      </div>
    </div>
    <div className="mobileShortcuts">
@@ -2192,7 +2292,7 @@ export default function App(){
  const clockOverlay=clockFlow&&<div className="clockOverlay" role="dialog" aria-modal="true" aria-label={clockFlow.type==='Masuk'?'Clock in':'Clock out'}>
    {clockFlow.step==='map'?<>
      <header className="clockHead"><button aria-label="Kembali" onClick={()=>{stopCam();setClockFlow(null)}}><Icon n="chevL" size={27}/></button><h1>Clock {clockFlow.type==='Masuk'?'in':'out'}</h1><button aria-label="Muat ulang GPS" onClick={()=>getGps()}><Icon n="swap" size={24}/></button></header>
-     <div className="clockShiftChip"><span>{ownShiftName}</span><b><Icon n="calendar" size={18}/>{tanggalJadwal} ({ownShift.start} - {ownShift.end})</b></div>
+     <div className={'clockShiftChip'+(ownOff?' offShiftChip':'')}><span>{ownOff?'OFF — Libur':ownShiftName}</span><b><Icon n="calendar" size={18}/>{tanggalJadwal} ({jamShift(ownShift)})</b></div>
      <div className="clockMap"><PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={430}/></div>
      <section className="clockSheet">
        <div className="clockGpsStatus" data-validasi="gps" tabIndex={-1}>{gps?<><Icon n="pin" size={20}/><span><b>{(settings.radiusStrict===false?gps.dist<=settings.radius:gps.dist+gps.acc<=settings.radius)?'Di dalam radius ketat kantor':'Di luar radius ketat kantor'}</b><small>{gps.dist} m dari kantor · akurasi ±{gps.acc} m · batas akurasi ±{settings.gpsAccuracyMax??50} m{(settings.radiusStrict===false?gps.dist>settings.radius:gps.dist+gps.acc>settings.radius)?' · tetap tercatat, masuk persetujuan':''}</small></span></>:<><Icon n="pin" size={20}/><span><b>{gpsBusy?'Mencari lokasi GPS…':'Lokasi belum terdeteksi'}</b><small>Aktifkan izin lokasi, lalu muat ulang GPS.</small></span><button onClick={()=>getGps()}>Ambil GPS</button></>}</div>
@@ -2210,7 +2310,7 @@ export default function App(){
      <section className="clockSuccess">
        <span className="clockSuccessIcon"><Icon n="check" size={72}/></span>
        <h1>Jam {clockFlow.type==='Masuk'?'masuk':'pulang'} berhasil</h1>
-       <p>Jadwal: {tanggalJadwal}<br/><b>{ownShiftName}</b><br/>{ownShift.start}-{ownShift.end}</p>
+       <p>Jadwal: {tanggalJadwal}<br/><b className={ownOff?'offText':''}>{ownOff?'OFF — Libur':ownShiftName}</b><br/>{jamShift(ownShift)}</p>
        <strong className={clockFlow.hasil.telat||clockFlow.hasil.outside?'late':''}>{clockFlow.hasil.time}</strong>
        <span className={'clockSuccessStatus '+(clockFlow.hasil.telat||clockFlow.hasil.outside?'late':'ok')}>{clockFlow.hasil.outside?'Di luar radius · menunggu persetujuan':clockFlow.hasil.telat?'Terlambat hadir':clockFlow.type==='Masuk'?'Tepat waktu':'Clock out tercatat'}</span>
        {clockFlow.type==='Pulang'&&clockFlow.hasil.lemburMenit>0&&<span className="clockSuccessStatus ok">Lembur otomatis {formatDurasiMenit(clockFlow.hasil.lemburMenit)} dari clock out kamu</span>}
@@ -2330,7 +2430,7 @@ export default function App(){
   {view==='home'&&isKaryawan&&<>
     <section className="card heroCard essHero reveal"><div className="heroText">
       <h1>{sapaan}{namaSapaan}!</h1>
-      <div className="heroMeta"><span><Icon n="calendar" size={15}/>{new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><span><Icon n="building" size={15}/>{saya?`${saya.dept} · ${saya.level}`:settings.company}</span>{saya&&<span><Icon n="clock" size={15}/>Shift {saya.shift}</span>}</div>
+      <div className="heroMeta"><span><Icon n="calendar" size={15}/>{new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><span><Icon n="building" size={15}/>{saya?`${saya.dept} · ${saya.level}`:settings.company}</span>{saya&&<span className={ownOff?'offText':''}><Icon n="clock" size={15}/>{ownOff?'OFF — Libur':'Shift '+ownShiftName}</span>}</div>
       <small className="label">Pintasan ESS</small><div className="row wrap heroPills">
         <button className="pill" onClick={()=>go('attendance')}>Absen masuk/pulang</button>
         <button className="pill" onClick={()=>request('Cuti')}>Ajukan cuti</button>
@@ -2422,8 +2522,9 @@ export default function App(){
     const kodeCuti=(pol?:string)=>!pol?'-':pol.includes('Surat Dokter')?'SD':pol.startsWith('Sakit')?'S':pol.includes('Melahirkan')?'CM':'CT';
     const baris=daftarEmp.map(e=>{
       const ed=attEdits[e.id+'|'+attDate]||null;
-      const shiftNama=ed?.shift||e.shift;
-      const sh=shifts.find(x=>x.name===shiftNama)||shifts[0];
+      const shiftNama=namaShiftEfektif(e,attDate);
+      const sh=shiftEfektif(e,attDate);
+      const off=shiftOff(sh);
       let masuk=atts.find(a=>a.empId===e.id&&a.date===attDate&&a.type==='Masuk');
       let pulang=atts.find(a=>a.empId===e.id&&a.date===attDate&&a.type==='Pulang');
       if(ed?.hapus){masuk=undefined;pulang=undefined}
@@ -2431,19 +2532,20 @@ export default function App(){
         if(ed.clockIn!==undefined)masuk=ed.clockIn?{...(masuk||{id:-e.id,empId:e.id,date:attDate,type:'Masuk' as const,note:'Diedit manual'}),time:ed.clockIn,status:'Tepat waktu'}:undefined;
         if(ed.clockOut!==undefined)pulang=ed.clockOut?{...(pulang||{id:-1000-e.id,empId:e.id,date:attDate,type:'Pulang' as const,note:'Diedit manual'}),time:ed.clockOut,status:'Tepat waktu'}:undefined;
       }
-      const telatHitung=!!(masuk&&telatDariAwalShift(sh,masuk.time)>toleransiTelatMenit(settings));
+      const telatHitung=!off&&!!(masuk&&telatDariAwalShift(sh,masuk.time)>toleransiTelatMenit(settings));
       if(masuk)masuk={...masuk,status:telatHitung?'Telat':'Tepat waktu'};
       const otMenit=lemburDariClockOut(sh,pulang?.time); // otomatis dari clock out user
-      const kode=ed?.hapus?'-':ed?.timeOff?kodeCuti(ed.timeOff):masuk?(telatHitung?'LI':'H')+(pulang?'':'/NCO'):(attDate<today()?'A':attDate===today()?'NCI':'-');
-      return {e,masuk,pulang,sh,kode,ed,shiftNama,otMenit};
-    }).filter(({e})=>(e.name+' '+e.nik+' '+e.dept+' '+e.shift).toLowerCase().includes(attQ.toLowerCase()));
+      const kode=off?'OFF':ed?.hapus?'-':ed?.timeOff?kodeCuti(ed.timeOff):masuk?(telatHitung?'LI':'H')+(pulang?'':'/NCO'):(attDate<today()?'A':attDate===today()?'NCI':'-');
+      return {e,masuk:off?undefined:masuk,pulang:off?undefined:pulang,masukMentah:masuk,pulangMentah:pulang,sh,kode,ed,shiftNama,otMenit:off?0:otMenit,off};
+    }).filter(({e,shiftNama})=>(e.name+' '+e.nik+' '+e.dept+' '+e.shift+' '+shiftNama).toLowerCase().includes(attQ.toLowerCase()));
     const hadir=baris.filter(b=>b.masuk).length;
     const telat=baris.filter(b=>b.masuk?.status==='Telat'&&!b.ed?.timeOff).length;
-    const belum=baris.filter(b=>!b.masuk).length;
+    const belum=baris.filter(b=>!b.off&&!b.masuk).length;
+    const offCount=baris.filter(b=>b.off).length;
     const barisTampil=attStatFilter==='hadir'?baris.filter(b=>b.masuk)
       :attStatFilter==='telat'?baris.filter(b=>b.masuk?.status==='Telat'&&!b.ed?.timeOff)
-      :attStatFilter==='belum'?baris.filter(b=>!b.masuk):baris;
-    const labelFilterAtt:any={hadir:'Hadir',telat:'Telat',belum:'Belum absen / belum clock in'};
+      :attStatFilter==='belum'?baris.filter(b=>!b.off&&!b.masuk):attStatFilter==='off'?baris.filter(b=>b.off):baris;
+    const labelFilterAtt:any={hadir:'Hadir',telat:'Telat',belum:'Belum absen / belum clock in',off:'OFF (libur/ganti hari)'};
     const menuAtt=[['aktivitas','Data Aktivitas','clock'],['laporan','Laporan','report'],['potongan','Potongan','wallet'],['pengaturan','Pengaturan','gear']];
     return <>
     <div className="headRow"><div><h1 className="pageTitle">Absensi</h1><p className="muted">Data aktivitas absensi karyawan yang tercatat.</p></div>
@@ -2463,26 +2565,27 @@ export default function App(){
             {!isKaryawan&&<button className={attLock?'primary':''} onClick={()=>{setAttLock(!attLock);say(attLock?'Data absensi dibuka kuncinya.':'Data absensi dikunci — impor dan aksi dinonaktifkan.')}}><Icon n={attLock?'check':'warn'} size={17}/>{attLock?'Buka kunci':'Kunci data'}</button>}
           </div>
           {attLock&&<div className="banner warn"><Icon n="warn" size={17}/><span>Data tanggal ini terkunci. Impor dan aksi tabel dinonaktifkan sampai dibuka kuncinya.</span></div>}
-          <div className="grid4 attStats" role="group" aria-label="Filter statistik absensi">
+          <div className="grid4 attStats attStatsOff" role="group" aria-label="Filter statistik absensi">
             <button type="button" className={'stat statBtn'+(attStatFilter==='hadir'?' on':'')} aria-pressed={attStatFilter==='hadir'} onClick={()=>setAttStatFilter(attStatFilter==='hadir'?'':'hadir')}><b>{hadir}</b><span>Hadir · klik untuk daftar</span></button>
             <button type="button" className={'stat statBtn'+(attStatFilter==='telat'?' on':'')} aria-pressed={attStatFilter==='telat'} onClick={()=>setAttStatFilter(attStatFilter==='telat'?'':'telat')}><b>{telat}</b><span>Telat (LI) · klik untuk daftar</span></button>
             <button type="button" className={'stat statBtn'+(attStatFilter==='belum'?' on':'')} aria-pressed={attStatFilter==='belum'} onClick={()=>setAttStatFilter(attStatFilter==='belum'?'':'belum')}><b>{belum}</b><span>Belum clock in (NCI/A) · klik untuk daftar</span></button>
+            <button type="button" className={'stat statBtn offStat'+(attStatFilter==='off'?' on':'')} aria-pressed={attStatFilter==='off'} onClick={()=>setAttStatFilter(attStatFilter==='off'?'':'off')}><b>{offCount}</b><span>OFF · libur/ganti hari · klik daftar</span></button>
             <button type="button" className="stat statBtn" onClick={()=>go('approval')}><b>{pending}</b><span>Menunggu persetujuan · klik untuk buka</span></button>
           </div>
           {attStatFilter&&<div className="banner info"><Icon n="info" size={17}/><span>Menampilkan <b>{barisTampil.length} karyawan {labelFilterAtt[attStatFilter]}</b> pada {attDate}{attStatFilter==='belum'?' — semua user yang belum absen tampil di tabel bawah':''}.</span><button className="link" onClick={()=>setAttStatFilter('')}>Tampilkan semua</button></div>}
           <div className="tableWrap"><table className="attTable"><thead><tr>
             {!isKaryawan&&<th><input type="checkbox" aria-label="Pilih semua karyawan tampil" checked={baris.length>0&&attSel.length===baris.length} onChange={e=>setAttSel(e.target.checked?baris.map(b=>b.e.id):[])}/></th>}
             <th>Karyawan</th><th>Shift</th><th>Jadwal</th><th>Clock In</th><th>Clock Out</th><th>Kode</th><th>Kode Cuti</th><th>Total Lembur</th><th>Status</th><th>Aksi</th></tr></thead>
-            <tbody>{barisTampil.map(({e,masuk,pulang,sh,kode,ed,shiftNama,otMenit})=><tr key={e.id} className={attAksi===e.id?'attRowOpen':''}>
+            <tbody>{barisTampil.map(({e,masuk,pulang,sh,kode,ed,shiftNama,otMenit,off})=><tr key={e.id} className={attAksi===e.id?'attRowOpen':''}>
               {!isKaryawan&&<td><input type="checkbox" aria-label={'Pilih '+e.name} checked={attSel.includes(e.id)} onChange={ev=>setAttSel(ev.target.checked?[...attSel,e.id]:attSel.filter(x=>x!==e.id))}/></td>}
               <td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td>
-              <td>{shiftNama}{ed&&!ed.hapus&&<small className="cellSub">diedit manual</small>}</td><td>{sh?sh.start+' – '+sh.end:'-'}</td>
+              <td>{off?<span className="offBadge">OFF</span>:shiftNama}{ed&&!ed.hapus&&<small className="cellSub">diedit manual</small>}{!ed&&rosterShifts[e.id+'|'+attDate]&&<small className="cellSub">roster tanggal ini</small>}</td><td>{jamShift(sh)}</td>
               <td>{masuk?masuk.time:'-'}{masuk?.dist!=null&&<small className="cellSub">{masuk.dist} m dari kantor</small>}</td>
               <td>{pulang?pulang.time:'-'}</td>
-              <td><span className="attCode">{kode}</span></td>
+              <td><span className={'attCode'+(off?' offCode':'')}>{kode}</span></td>
               <td>{ed?.timeOff?kodeCuti(ed.timeOff):'-'}</td>
               <td>{fmtDurasi(otMenit)}</td>
-              <td><span className={'tag '+(ed?.hapus?'badTag':ed?.timeOff?'warnTag':masuk?(masuk.status==='Telat'?'warnTag':'ok'):'bad')}>{ed?.hapus?'Dihapus':ed?.timeOff?ed.timeOff:masuk?masuk.status:(attDate>today()?'Belum terjadwal':'Belum absen')}</span></td>
+              <td><span className={'tag '+(off?'offTag':ed?.hapus?'badTag':ed?.timeOff?'warnTag':masuk?(masuk.status==='Telat'?'warnTag':'ok'):'bad')}>{off?'OFF · Libur':ed?.hapus?'Dihapus':ed?.timeOff?ed.timeOff:masuk?masuk.status:(attDate>today()?'Belum terjadwal':'Belum absen')}</span></td>
               <td className="aksiCell">{isKaryawan
                 ?<button className="small" onClick={()=>setModal({type:'attDetail',emp:e,masuk,pulang,sh,kode,tanggal:attDate,ed})}>Lihat detail</button>
                 :<><button className="aksiBtn" aria-haspopup="menu" aria-expanded={attAksi===e.id} onClick={()=>setAttAksi(attAksi===e.id?0:e.id)}>Aksi <Icon n="chevD" size={14}/></button>
@@ -2494,7 +2597,7 @@ export default function App(){
             </tr>)}
             {barisTampil.length===0&&<tr><td colSpan={11}><p className="emptyNote">{attStatFilter?'Tidak ada karyawan pada filter '+labelFilterAtt[attStatFilter]+' tanggal ini.':'Tidak ada karyawan cocok dengan pencarian.'}</p></td></tr>}
             </tbody></table></div>
-          <p className="muted attFoot">{barisTampil.length} dari {baris.length} karyawan tampil{attSel.length?` · ${attSel.length} dipilih`:''} · Kode H hadir, LI telat, NCI belum clock in, NCO belum clock out, A tidak hadir.{!isKaryawan&&' Super Admin & Admin dapat Edit / Lihat riwayat / Hapus lewat tombol Aksi; setiap perubahan tercatat di riwayat.'}</p>
+          <p className="muted attFoot">{barisTampil.length} dari {baris.length} karyawan tampil{attSel.length?` · ${attSel.length} dipilih`:''} · Kode H hadir, LI telat, NCI belum clock in, NCO belum clock out, A tidak hadir, OFF libur/ganti hari (tidak dihitung telat/alpha/lembur).{!isKaryawan&&' Super Admin & Admin dapat Edit / Lihat riwayat / Hapus lewat tombol Aksi; setiap perubahan tercatat di riwayat.'}</p>
         </section>
         <div className="grid2">
           <section className="card reveal"><h3>Absen Masuk / Pulang — {user.name}</h3>
@@ -2505,7 +2608,7 @@ export default function App(){
               <button data-validasi="gps" onClick={()=>getGps()}><Icon n="pin" size={17}/>Ambil GPS</button>
             </div>
             <p className="muted">{gps?`Lokasi ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} · akurasi ±${gps.acc} m · jarak kantor ${gps.dist} m (radius ${settings.radius} m)`:'Lokasi belum diambil.'} Di luar radius tetap tercatat lalu masuk persetujuan, bukan penolakan otomatis.</p>
-            <div className="row"><button className="primary big" onClick={()=>openClock('Masuk')}>Absen Masuk</button><button className="big" onClick={()=>openClock('Pulang')}>Absen Pulang</button></div>
+            {ownOff&&<div className="banner offBanner"><b>Hari ini OFF — Libur / ganti hari.</b><span>Clock in tidak diperlukan dan tidak dihitung alpha.</span></div>}<div className="row"><button className="primary big" disabled={ownOff} onClick={()=>openClock('Masuk')}>{ownOff?'OFF · Libur':'Absen Masuk'}</button><button className="big" disabled={ownOff&&!clockInSaya} onClick={()=>openClock('Pulang')}>Absen Pulang</button></div>
           </section>
           <section className="card reveal attendanceSummary"><h3>Peta radius GPS kantor</h3>
             <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={300}/>
@@ -2520,7 +2623,7 @@ export default function App(){
           <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('hadir');setAttTab('aktivitas')}}><b>{hadir}</b><span>Hadir {attDate} · klik daftar</span></button>
           <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('telat');setAttTab('aktivitas')}}><b>{telat}</b><span>Telat · klik daftar</span></button>
           <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('belum');setAttTab('aktivitas')}}><b>{belum}</b><span>Belum clock in · klik daftar</span></button>
-          <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('');setAttTab('aktivitas')}}><b>{baris.length}</b><span>Total tampil · klik semua</span></button></div>
+          <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('');setAttTab('aktivitas')}}><b>{baris.length}</b><span>Total tampil · {offCount} OFF · klik semua</span></button></div>
         <div className="row wrap"><button className="primary" onClick={()=>go('recap')}>Buka Laporan Waktu</button>
         <button onClick={()=>{setPayrollTab('laporan');setPayrollReport('absensi');go('payroll')}}>Laporan Absensi Penggajian</button></div>
       </section>}
@@ -2537,7 +2640,7 @@ export default function App(){
         <tbody>{baris.filter(b=>b.masuk?.status==='Telat').map(({e,masuk,sh,otMenit})=>{
           const menit=telatDariAwalShift(sh,masuk?.time);
           const potongan=menit*(Number(settings.potonganTelatPerMenit)||0);
-          return <tr key={e.id}><td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td><td>{e.shift}</td><td>{sh?.start} <small className="cellSub">toleransi {toleransiTelatMenit(settings)} mnt</small></td><td>{masuk?.time}</td><td><b>{menit} menit</b></td><td>{isAdmin?<span className="tag">Terkunci Admin</span>:<b>Rp{potongan.toLocaleString('id-ID')}</b>}</td><td>{fmtDurasi(otMenit)}</td></tr>})}
+          return <tr key={e.id}><td><span className="attEmp"><span className="avatar sm">{initials(e.name)}</span><span><b>{e.name}</b><small>{e.nik} · {e.dept}</small></span></span></td><td>{sh?.name||e.shift}</td><td>{sh?.start} <small className="cellSub">toleransi {toleransiTelatMenit(settings)} mnt</small></td><td>{masuk?.time}</td><td><b>{menit} menit</b></td><td>{isAdmin?<span className="tag">Terkunci Admin</span>:<b>Rp{potongan.toLocaleString('id-ID')}</b>}</td><td>{fmtDurasi(otMenit)}</td></tr>})}
         {telat===0&&<tr><td colSpan={7}><p className="emptyNote">Tidak ada keterlambatan pada tanggal ini.</p></td></tr>}
         </tbody></table></div>
         {!isAdmin&&telat>0&&<p className="muted">Total potongan telat {attDate}: <b>Rp{baris.filter(b=>b.masuk?.status==='Telat').reduce((t,b)=>t+telatDariAwalShift(b.sh,b.masuk?.time)*(Number(settings.potonganTelatPerMenit)||0),0).toLocaleString('id-ID')}</b> (simulasi, masuk Rincian Gaji).</p>}
@@ -2675,12 +2778,15 @@ export default function App(){
   {view==='offboarding'&&!isKaryawan&&<ChecklistKaryawan kind="offboarding" emps={emps} checks={lifecycleChecks} akunLogin={akunLogin} selectedId={lifecycleEmpId} setSelectedId={setLifecycleEmpId} onSave={simpanChecklist} go={go} goAkun={()=>{setSettingsTab('akun');go('settings')}} server={server} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
   {view==='employees'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Data semua karyawan hanya untuk Super Admin/Admin. Sebagai User (Employee), data dirimu ada di Profil Saya (ESS).</p><button className="primary" onClick={()=>go('profile')}>Ke Profil Saya</button></section>}
   {view==='employees'&&!isKaryawan&&<Employees emps={emps.map(e=>({...e,leaveBalance:saldoCuti(e).sisa}))} onDelete={hapusKaryawan} onResign={(e:Emp)=>setModal({type:'resign',emp:e})} onReactivate={aktifkanKembali} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}} onLifecycle={(kind:JenisChecklist,id:number)=>{setLifecycleEmpId(id);go(kind)}}/>}
-  {view==='shift'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Shift Saya</h1><p className="muted">{saya?`Shift ${saya.shift} · ${saya.dept} · ${saya.level}`:'Shift belum terhubung.'} Perubahan jadwal diajukan lewat pengajuan, diatur Admin/Super Admin.</p><button className="primary" onClick={()=>request('Izin')}>Ajukan perubahan</button></section>}
-  {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola, jadwal bisa diubah di hari yang sama.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}><Icon n="plus" size={17}/>Tambah shift</button></div>
-    <div className="grid4">{shifts.map(s=><div className="shiftCard" key={s.id}><b>{s.name}</b><span>{s.start} – {s.end}</span><small>Toleransi telat {toleransiTelatMenit(settings)} menit (Pengaturan Umum & GPS)</small><button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button></div>)}</div>
-    <h3>Jadwal hari ini</h3><div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Departemen</th><th>Shift</th></tr></thead><tbody>
-    {emps.filter(e=>!sudahResign(e)).slice(0,24).map(e=><tr key={e.id}><td>{e.name}</td><td>{e.dept}</td><td><PilihCustom value={e.shift} onChange={ev=>ubahShiftKaryawan(e,ev.target.value)}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</PilihCustom></td></tr>)}
-    </tbody></table></div></section>}
+  {view==='shift'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Shift Saya</h1><p className="muted">{saya?<>{ownOff?<b className="offText">OFF — Libur / ganti hari</b>:<>Shift {ownShiftName} · {jamShift(ownShift)}</>} · {saya.dept} · {saya.level}</>:'Shift belum terhubung.'} Perubahan jadwal diajukan lewat pengajuan, diatur Admin/Super Admin.</p><button className="primary" onClick={()=>setReqForm('Perubahan shift')}>Ajukan perubahan shift</button></section>}
+  {view==='shift'&&!isKaryawan&&<section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Shift & Jadwal</h1><p className="muted">Shift fleksibel banyak pola. Roster per tanggal untuk libur/ganti hari; <b className="offText">OFF</b> tidak dihitung telat, alpha, atau lembur.</p></div><button className="primary" onClick={()=>setModal({type:'shift'})}><Icon n="plus" size={17}/>Tambah shift</button></div>
+    <div className="grid4">{pastikanShiftOff(shifts).map(s=><div className={'shiftCard'+(shiftOff(s)?' offShiftCard':'')} key={s.id}><b className={shiftOff(s)?'offText':''}>{shiftOff(s)?'OFF — Libur':s.name}</b><span>{jamShift(s)}</span><small>{shiftOff(s)?'Libur / ganti hari · bukan jam kerja':`Toleransi telat ${toleransiTelatMenit(settings)} menit (Pengaturan Umum & GPS)`}</small>{shiftOff(s)?<span className="offBadge">Shift sistem</span>:<button className="dangerLink" onClick={()=>{if(confirm('Hapus shift '+s.name+'?'))hapusShift(s)}}>Hapus</button>}</div>)}</div>
+    <div className="headRow rosterHead"><div><h3>Roster per tanggal</h3><p className="muted">Pilih tanggal, lalu atur shift efektif karyawan pada tanggal itu. Mengubah roster tidak mengubah shift bawaan. Pilih <b className="offText">OFF — Libur</b> untuk karyawan yang libur/ganti hari.</p></div>
+      <label>Tanggal roster<TanggalCustom value={rosterDate} onChange={e=>setRosterDate(e.target.value||today())}/></label></div>
+    <div className="tableWrap"><table><thead><tr><th>Karyawan</th><th>Departemen</th><th>Shift bawaan</th><th>Shift efektif {rosterDate}</th><th>Sumber</th></tr></thead><tbody>
+    {emps.filter(e=>!sudahResign(e)).slice(0,100).map(e=>{const efektif=namaShiftEfektif(e,rosterDate);const sumber=attEdits[e.id+'|'+rosterDate]?.shift?'Edit Absensi':rosterShifts[e.id+'|'+rosterDate]?'Roster tanggal ini':'Shift bawaan';return <tr key={e.id}><td><b>{e.name}</b><small className="cellSub">{e.nik}</small></td><td>{e.dept}</td><td>{e.shift==='OFF'?<span className="offBadge">OFF</span>:e.shift}<small className="cellSub"><button type="button" className="link" onClick={()=>setModal({type:'emp',emp:e})}>Ubah bawaan</button></small></td><td><PilihCustom value={efektif} onChange={ev=>simpanRosterShift(e,rosterDate,ev.target.value)}>{opsiShift(pastikanShiftOff(shifts))}</PilihCustom></td><td>{efektif==='OFF'?<span className="tag offTag">OFF · Libur</span>:<span className="tag">{sumber}</span>}</td></tr>})}
+    </tbody></table></div>
+    <p className="muted">Menampilkan maksimal 100 karyawan aktif pertama. Di mode server roster tersimpan terpusat; di Pages/local roster hanya di browser ini.</p></section>}
 
   {view==='approval'&&<section className="card reveal"><h1 className="pageTitle">{isKaryawan?'Pengajuan & Persetujuan Saya':'Persetujuan'}</h1>
     <p className="muted">{isSuper?'Kamu Super Admin: semua pengajuan diteruskan ke kamu secara default, kecuali jalur approval berdasarkan job position — kamu tetap bisa memutuskan semuanya.'
@@ -2814,7 +2920,7 @@ export default function App(){
     {cutiTab==='roster'&&<>
       <h1 className="pageTitle">Cuti Roster</h1><p className="muted">Karyawan yang sedang / akan cuti dari pengajuan disetujui</p>
       <div className="tableWrap"><table className="cutiTable"><thead><tr><th>Nama karyawan</th><th>Kebijakan</th><th>Tanggal cuti</th><th>Durasi</th><th>Shift</th></tr></thead><tbody>
-      {cutiAll.filter(r=>r.status==='Disetujui').map(r=>{const e=emps.find(x=>x.id===r.empId);return <tr key={r.id}><td><b>{empName(r.empId)}</b><small className="cellSub">{e?.dept}</small></td><td>{pol(r)}</td><td>{fmt(r.date)} – {fmt(r.endDate||r.date)}</td><td>{r.days||1} hari</td><td>{e?.shift||'-'}</td></tr>})}
+      {cutiAll.filter(r=>r.status==='Disetujui').map(r=>{const e=emps.find(x=>x.id===r.empId);return <tr key={r.id}><td><b>{empName(r.empId)}</b><small className="cellSub">{e?.dept}</small></td><td>{pol(r)}</td><td>{fmt(r.date)} – {fmt(r.endDate||r.date)}</td><td>{r.days||1} hari</td><td>{e?.shift==='OFF'?<span className="offBadge">OFF</span>:(e?.shift||'-')}</td></tr>})}
       </tbody></table></div>
       {cutiAll.filter(r=>r.status==='Disetujui').length===0&&<p className="emptyNote">Belum ada cuti disetujui.</p>}</>}
     {cutiTab==='pengaturan'&&<>
@@ -2832,13 +2938,13 @@ export default function App(){
     // out yang ia input sendiri.
     const sumber=isKaryawan?emps.filter(e=>e.id===user.employeeId):emps;
     const otomatis=sumber.flatMap(e=>{
-      const sh=shifts.find(x=>x.name===e.shift)||shifts[0];
       const tanggal=[...new Set(atts.filter(a=>a.empId===e.id&&a.type==='Pulang').map(a=>a.date))];
       return tanggal.map(date=>{
         const ed=attEdits[e.id+'|'+date];
         if(ed?.hapus)return null;
-        const shiftNama=ed?.shift||e.shift;
-        const shx=shifts.find(x=>x.name===shiftNama)||sh;
+        const shiftNama=namaShiftEfektif(e,date);
+        const shx=shiftEfektif(e,date);
+        if(shiftOff(shx))return null;
         const pulang=ed?.clockOut!==undefined?ed.clockOut:atts.find(a=>a.empId===e.id&&a.date===date&&a.type==='Pulang')?.time;
         const menit=lemburDariClockOut(shx,pulang);
         return menit>0?{key:e.id+'-'+date,e,date,shiftNama,sh:shx,pulang,menit}:null;
@@ -2872,7 +2978,7 @@ export default function App(){
   {view==='calendar'&&(()=>{const y=Math.floor(calMonth/12),m=calMonth%12;const first=new Date(y,m,1);const startDay=(first.getDay()+6)%7;const days=new Date(y,m+1,0).getDate();
     const namaBulan=first.toLocaleDateString('id-ID',{month:'long',year:'numeric'});
     const evOn=(d:number)=>{const iso=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-      return [...reqs.filter(r=>['Cuti','Sakit'].includes(r.kind)&&r.status==='Disetujui'&&r.date<=iso&&(r.endDate||r.date)>=iso).map(r=>({label:empName(r.empId).split(' ')[0],cls:'evCuti'})),
+      return [...Object.entries(rosterShifts).filter(([k,v])=>v==='OFF'&&k.split('|')[1]===iso&&( !isKaryawan||Number(k.split('|')[0])===user.employeeId)).map(([k])=>({label:'OFF '+empName(Number(k.split('|')[0])).split(' ')[0],cls:'evOff'})),...reqs.filter(r=>['Cuti','Sakit'].includes(r.kind)&&r.status==='Disetujui'&&r.date<=iso&&(r.endDate||r.date)>=iso).map(r=>({label:empName(r.empId).split(' ')[0],cls:'evCuti'})),
         ...leaveBlocks.filter(b=>b.active&&b.start<=iso&&b.end>=iso).map(()=>({label:'Blokir',cls:'evBlock'})),...holidays.filter((h:any)=>h.date===iso).map((h:any)=>({label:h.name,cls:'evLibur'}))];};
     return <section className="card reveal"><div className="headRow"><div><h1 className="pageTitle">Kalender</h1><p className="muted">Cuti disetujui, blokir cuti & hari libur perusahaan. Hari libur dipakai laporan absensi/alpha.</p></div>
     <div className="row"><button onClick={()=>setCalMonth(calMonth-1)}><Icon n="chevL" size={16}/>Sebelumnya</button><b className="calTitle">{namaBulan}</b><button onClick={()=>setCalMonth(calMonth+1)}>Berikutnya<Icon n="chevR" size={16}/></button></div></div>
@@ -2918,19 +3024,25 @@ export default function App(){
     const cutiReq=reqOrang.filter(r=>['Cuti','Sakit','Izin'].includes(r.kind));
     const lemburReq=reqOrang.filter(r=>r.kind==='Lembur');
     const attOrang=orang?atts.filter(a=>a.empId===orang.id):[];
-    const shiftOrang=shifts.find(x=>x.name===orang?.shift);
+    const shiftOrang=orang?shiftEfektif(orang,today()):undefined;
     const resignOrang=!!orang?.resignDate||orang?.status==='Resign';
     const keUmum=(sub:string)=>{setProfileTab('umum');setUmumTab(sub);setProfileOpenGroup('umum')};
     const toggleProfileGroup=(group:string)=>setProfileOpenGroup(g=>g===group?'':group);
     const profileGroupClass=(group:string)=>'profileNavMain '+(profileTab===group?'on ':'')+(profileOpenGroup===group?'open':'');
     const profileSubClass=(group:string)=>'profileSub '+(profileOpenGroup===group?'open':'closed');
     const fmtTgl=(iso:string)=>iso?new Date(iso+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):'-';
-    const shiftProfil:any={'Pagi':['PRODUKSI SHIFT 1','07:00 - 16:00'],'Siang':['PRODUKSI SHIFT 2','15:00 - 23:00'],'Malam':['PRODUKSI SHIFT 3','23:00 - 07:00'],'Kantor':['KANTOR','08:00 - 17:00']};
-    const [shiftNama,shiftJam]=shiftProfil[orang?.shift||'Pagi']||[String(orang?.shift||'-').toUpperCase(),shiftOrang?shiftOrang.start+' - '+shiftOrang.end:'-'];
+    const shiftProfil:any={'Pagi':['PRODUKSI SHIFT 1','07:00 - 16:00'],'Siang':['PRODUKSI SHIFT 2','15:00 - 23:00'],'Malam':['PRODUKSI SHIFT 3','23:00 - 07:00'],'Kantor':['KANTOR','08:00 - 17:00'],'OFF':['OFF','Libur / ganti hari']};
+    const labelShiftProfil=(nama:any)=>shiftProfil[nama]||[String(nama||'-').toUpperCase(),jamShift(shiftDariNama(nama))];
+    const [shiftNama,shiftJam]=labelShiftProfil(shiftOrang?.name||orang?.shift);
     const tanggalBulan=(bulan:string,hari:number)=>{const [y,m]=bulan.split('-').map(Number);const maks=new Date(y,m,0).getDate();return `${bulan}-${String(Math.min(hari,maks)).padStart(2,'0')}`};
+    const tanggalOffProfil=orang?[...new Set([
+      ...Object.entries(rosterShifts).filter(([k,v])=>k.startsWith(orang.id+'|')&&v==='OFF').map(([k])=>k.split('|')[1]),
+      ...Object.entries(attEdits).filter(([k,v]:any)=>k.startsWith(orang.id+'|')&&v?.shift==='OFF').map(([k])=>k.split('|')[1]),
+    ])]:[];
     const attRowsAll=[
-      ...attOrang.map(a=>({id:'att-'+a.id,requestDate:a.date,attDate:a.date,clock:(a.type==='Masuk'?'Clock masuk':'Clock pulang')+': '+a.time,status:a.status==='Di luar radius'?'Menunggu':'Disetujui',attachment:true,reason:a.note||'GPS + swafoto',approver:'Super Admin / jalur approval',approvedAt:a.date+' '+a.time,selfie:a.selfie})),
-      ...reqOrang.filter(r=>r.kind==='Koreksi Absensi').map(r=>({id:'req-'+r.id,requestDate:r.date,attDate:r.date,clock:'Koreksi absensi',status:r.status,attachment:!!r.attachment,reason:r.reason,approver:labelApprover(r),approvedAt:r.date}))]
+      ...attOrang.filter(a=>!orang||namaShiftEfektif(orang,a.date)!=='OFF').map(a=>({id:'att-'+a.id,requestDate:a.date,attDate:a.date,clock:(a.type==='Masuk'?'Clock masuk':'Clock pulang')+': '+a.time,status:a.status==='Di luar radius'?'Menunggu':'Disetujui',attachment:true,reason:a.note||'GPS + swafoto',approver:'Super Admin / jalur approval',approvedAt:a.date+' '+a.time,selfie:a.selfie,shiftNama:orang?namaShiftEfektif(orang,a.date):''})),
+      ...tanggalOffProfil.map(date=>({id:'off-'+date,requestDate:date,attDate:date,clock:'OFF — Libur / ganti hari',status:'OFF',attachment:false,reason:'Tidak dihitung telat, alpha, atau lembur',approver:'Roster / Edit Absensi',approvedAt:date,shiftNama:'OFF'})),
+      ...reqOrang.filter(r=>r.kind==='Koreksi Absensi').map(r=>({id:'req-'+r.id,requestDate:r.date,attDate:r.date,clock:'Koreksi absensi',status:r.status,attachment:!!r.attachment,reason:r.reason,approver:labelApprover(r),approvedAt:r.date,shiftNama:orang?namaShiftEfektif(orang,r.date):''}))]
       .filter((r,i,arr)=>arr.findIndex(x=>x.attDate===r.attDate&&x.clock===r.clock)===i)
       .sort((a,b)=>b.attDate.localeCompare(a.attDate));
     const attRows=attRowsAll.filter(r=>r.requestDate.startsWith(profAttMonth)&&(!profAttStatus.length||profAttStatus.includes(r.status)));
@@ -2938,7 +3050,7 @@ export default function App(){
     const attPageRows=attRows.slice((Math.min(profAttPage,attTotalPages)-1)*profAttRows,Math.min(profAttPage,attTotalPages)*profAttRows);
     const lemburRows=lemburReq.filter(r=>r.date.startsWith(profOtMonth)&&(profOtStatus==='Semua status'||r.status===profOtStatus));
     const lemburOtomatis=attOrang.filter(a=>a.type==='Pulang'&&a.date.startsWith(profOtMonth))
-      .map(a=>({a,menit:lemburDariClockOut(shiftOrang,a.time)})).filter(x=>x.menit>0)
+      .map(a=>({a,sh:orang?shiftEfektif(orang,a.date):undefined,menit:lemburDariClockOut(orang?shiftEfektif(orang,a.date):undefined,a.time)})).filter(x=>x.menit>0)
       .sort((x,y)=>y.a.date.localeCompare(x.a.date));
     const shiftRows=reqOrang.filter(r=>r.kind==='Ganti Shift'&&r.date.startsWith(profShiftMonth)&&(profShiftStatus==='Semua status'||r.status===profShiftStatus));
     const berkasPerusahaan:any[]=[];
@@ -3014,7 +3126,7 @@ export default function App(){
       </>}
       {umumTab==='pindah'&&<>
         <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Tanggal efektif <span>↕</span></th><th>Jenis pindah <span>↕</span></th><th>Item pindah</th><th>Dari</th><th>Ke</th><th>Catatan <span>↕</span></th></tr></thead><tbody>
-        {pindahRows.map((t:any,i:number)=><tr key={t.id||i}><td>{fmtTgl(t.tanggal)}</td><td>Organisasi / jabatan / shift</td><td>{orang?.name}</td><td>{t.dariDept} · {t.dariLevel} · {t.dariShift}</td><td>{t.keDept} · {t.keLevel} · {t.keShift}</td><td>{t.alasan||'-'}</td></tr>)}
+        {pindahRows.map((t:any,i:number)=><tr key={t.id||i}><td>{fmtTgl(t.tanggal)}</td><td>Organisasi / jabatan / shift</td><td>{orang?.name}</td><td>{t.dariDept} · {t.dariLevel} · <span className={t.dariShift==='OFF'?'offText':''}>{namaShiftTampil(t.dariShift)}</span></td><td>{t.keDept} · {t.keLevel} · <span className={t.keShift==='OFF'?'offText':''}>{namaShiftTampil(t.keShift)}</span></td><td>{t.alasan||'-'}</td></tr>)}
         </tbody></table></div>
         {pindahRows.length===0&&folderKosong('Belum ada data','Data riwayat pindah akan tampil di sini.')}
       </>}
@@ -3097,7 +3209,7 @@ export default function App(){
           <div className="profStatusWrap">
             <button type="button" className={'profStatusBtn'+(profAttStatusOpen?' open':'')} onClick={()=>setProfAttStatusOpen(!profAttStatusOpen)}>{profAttStatus.length?profAttStatus.join(', '):'Semua status'}<Icon n="chevD" size={16}/></button>
             {profAttStatusOpen&&<div className="profStatusMenu">
-              {[['Menunggu','Menunggu persetujuan'],['Disetujui','Disetujui'],['Ditolak','Ditolak'],['Dibatalkan','Dibatalkan']].map(([v,l])=>
+              {[['Menunggu','Menunggu persetujuan'],['Disetujui','Disetujui'],['Ditolak','Ditolak'],['Dibatalkan','Dibatalkan'],['OFF','OFF · Libur']].map(([v,l])=>
               <label key={v}><input type="checkbox" checked={profAttStatus.includes(v)} onChange={e=>{setProfAttStatus(e.target.checked?[...profAttStatus,v]:profAttStatus.filter(x=>x!==v));setProfAttPage(1)}}/>{l}</label>)}
               {profAttStatus.length>0&&<button type="button" className="small" onClick={()=>setProfAttStatus([])}>Bersihkan</button>}
             </div>}
@@ -3110,9 +3222,9 @@ export default function App(){
           <td><input type="checkbox" aria-label="Pilih baris absensi" checked={profAttSel.includes(r.id)} onChange={e=>setProfAttSel(e.target.checked?[...profAttSel,r.id]:profAttSel.filter(x=>x!==r.id))}/></td>
           <td>{fmtTgl(r.requestDate)}</td>
           <td>{fmtTgl(r.attDate)}{r.attachment&&<><br/><button type="button" className="profLink" onClick={()=>{setProfAttDetail(r);setProfAttShowMore(false)}}>Lihat lampiran</button></>}</td>
-          <td>{r.clock}</td>
-          <td>{shiftNama}<br/><small className="muted">{shiftJam}</small></td>
-          <td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status}</span></td>
+          <td className={r.status==='OFF'?'offText':''}>{r.clock}</td>
+          <td>{(()=>{const [n,j]=labelShiftProfil(r.shiftNama||shiftOrang?.name);return <><span className={r.shiftNama==='OFF'?'offText':''}>{n}</span><br/><small className="muted">{j}</small></>})()}</td>
+          <td><span className={'tag '+(r.status==='OFF'?'offTag':r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status==='OFF'?'OFF · Libur':r.status}</span></td>
           <td className="profActionCell"><button type="button" className="profActionBtn" onClick={()=>setProfAttAction(profAttAction===r.id?'':r.id)}>Aksi<Icon n="chevD" size={15}/></button>
             {profAttAction===r.id&&<div className="profActionMenu">
               <button type="button" onClick={()=>{setProfAttDetail(r);setProfAttAction('');setProfAttShowMore(false)}}>Lihat detail</button>
@@ -3133,7 +3245,7 @@ export default function App(){
         <div className="profHead"><h2 className="waktuTitle">Pengajuan lembur</h2><div className="row wrap">
           <button onClick={()=>say('Bantuan lembur: ajukan sebelum lembur, diteruskan sesuai jalur approval jabatan.')}>Bantuan</button>
           <button className="primary" onClick={()=>request('Lembur')}>Ajukan izin lembur</button></div></div>
-        <p className="muted">Durasi lembur otomatis dari clock out yang kamu input sendiri setelah jam pulang shift ({shiftOrang?.end||'-'}). Admin tidak menginput durasi lembur.</p>
+        <p className="muted">Durasi lembur otomatis dari clock out yang kamu input sendiri setelah jam pulang shift efektif tanggal itu. Tanggal <b className="offText">OFF</b> tidak menghasilkan lembur. Admin tidak menginput durasi lembur.</p>
         <div className="profCard">
         <div className="profToolbar">
           <label className="profMonth"><BulanCustom value={profOtMonth} onChange={e=>setProfOtMonth(e.target.value)} aria-label="Bulan lembur"/><Icon n="calendar" size={17}/></label>
@@ -3141,7 +3253,7 @@ export default function App(){
           <button className="iconBtn profExport" aria-label="Ekspor lembur" onClick={()=>exportExcel('lembur-profil.xlsx',[['Tanggal','Clock out','Durasi lembur','Sumber'],...lemburOtomatis.map(x=>[x.a.date,x.a.time,formatDurasiMenit(x.menit),'Otomatis clock out'])])}><Icon n="external" size={18}/></button>
         </div>
         <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Tanggal lembur</th><th>Jam pulang shift</th><th>Clock out kamu</th><th>Durasi lembur</th><th>Sumber</th></tr></thead><tbody>
-        {lemburOtomatis.map(x=><tr key={x.a.id}><td>{fmtTgl(x.a.date)}</td><td>{shiftOrang?.end||'-'}</td><td><b>{x.a.time}</b></td><td><b>{formatDurasiMenit(x.menit)}</b></td><td><span className="tag ok">Otomatis clock out</span></td></tr>)}
+        {lemburOtomatis.map(x=><tr key={x.a.id}><td>{fmtTgl(x.a.date)}</td><td>{x.sh?.end||'-'}</td><td><b>{x.a.time}</b></td><td><b>{formatDurasiMenit(x.menit)}</b></td><td><span className="tag ok">Otomatis clock out</span></td></tr>)}
         </tbody></table></div>
         {lemburOtomatis.length===0&&folderKosong('Belum ada lembur','Lembur muncul otomatis setelah kamu clock out melewati jam pulang shift.')}
         {lemburRows.length>0&&<><h3>Pengajuan izin lembur</h3><div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th>Tanggal</th><th>Alasan</th><th>Status</th></tr></thead><tbody>
@@ -3159,7 +3271,7 @@ export default function App(){
           <PilihCustom className="profSelect" value={profShiftStatus} onChange={e=>setProfShiftStatus(e.target.value)} aria-label="Status shift"><option>Semua status</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option><option>Dibatalkan</option></PilihCustom>
         </div>
         <div className="tableWrap profTableWrap"><table className="profTable"><thead><tr><th><input type="checkbox" aria-label="Pilih semua shift"/></th><th>Tanggal pengajuan <span>↕</span></th><th>Tanggal ganti shift <span>↕</span></th><th>Shift saat ini</th><th>Shift baru</th><th>Status <span>↕</span></th></tr></thead><tbody>
-        {shiftRows.map(r=><tr key={r.id}><td><input type="checkbox" aria-label="Pilih baris shift"/></td><td>{fmtTgl(r.date)}</td><td>{fmtTgl(r.date)}<br/><small className="muted">{r.reason}</small></td><td>{shiftNama}<br/><small className="muted">{shiftJam}</small></td><td>PRODUKSI SHIFT 2<br/><small className="muted">15:00 - 23:00</small></td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status}</span></td></tr>)}
+        {shiftRows.map(r=>{const lama=labelShiftProfil(r.detail?.shiftLama||orang?.shift);const baru=labelShiftProfil(r.detail?.shiftBaru);return <tr key={r.id}><td><input type="checkbox" aria-label="Pilih baris shift"/></td><td>{fmtTgl(r.date)}</td><td>{fmtTgl(r.date)}<br/><small className="muted">{r.reason}</small></td><td><span className={r.detail?.shiftLama==='OFF'?'offText':''}>{lama[0]}</span><br/><small className="muted">{lama[1]}</small></td><td><span className={r.detail?.shiftBaru==='OFF'?'offText':''}>{baru[0]}</span><br/><small className="muted">{baru[1]}</small></td><td><span className={'tag '+(r.status==='Disetujui'?'ok':r.status==='Ditolak'?'bad':'warnTag')}>{r.status==='Menunggu'?'Menunggu persetujuan':r.status}</span></td></tr>})}
         </tbody></table></div>
         {shiftRows.length===0&&folderKosong('Pengajuan shift','Pengajuan ganti shift kamu akan tampil di sini.')}
         </div>
@@ -3380,8 +3492,8 @@ export default function App(){
       say('Pengaturan tersimpan.')}}>
       <fieldset disabled={!isSuper} className="settingsFields">
       <label>Nama perusahaan<input name="company" defaultValue={settings.company} required/></label>
-      <label>Garis lintang kantor<input name="lat" type="number" step="any" min="-90" max="90" defaultValue={settings.lat} required/></label>
-      <label>Garis bujur kantor<input name="lng" type="number" step="any" min="-180" max="180" defaultValue={settings.lng} required/></label>
+      <label>Garis lintang kantor<input key={"lat-"+settings.lat} name="lat" type="number" step="any" min="-90" max="90" defaultValue={settings.lat} required/></label>
+      <label>Garis bujur kantor<input key={"lng-"+settings.lng} name="lng" type="number" step="any" min="-180" max="180" defaultValue={settings.lng} required/></label>
       <label>Radius GPS (meter)<input name="radius" type="number" min="10" max="5000" defaultValue={settings.radius} required/></label>
       <label>Batas akurasi GPS (meter)<input name="gpsAccuracyMax" type="number" min="10" max="200" defaultValue={settings.gpsAccuracyMax??50} required/><small className="muted">Absensi ditolak bila akurasi GPS lebih buruk dari batas ini. Default ketat: 50 m.</small></label>
       <label className="check"><input name="radiusStrict" type="checkbox" defaultChecked={settings.radiusStrict!==false}/> Radius ketat: jarak + akurasi GPS harus ≤ radius</label>
@@ -3396,6 +3508,27 @@ export default function App(){
       <button type="button" onClick={async()=>{try{const r=await fetch('/api/health');const j=await r.json();say('Backend: '+j.status+' · DB: '+j.database+' · mode: '+modeLabel)}catch{say('Backend belum terhubung — mode lokal. Deploy VPS untuk API + PostgreSQL.')}}}>Cek backend</button>
       {!server&&<button type="button" onClick={()=>{if(confirm('Kosongkan semua data Lockin di browser ini? Akun, karyawan, absensi, dan pengajuan lokal akan terhapus.')){Object.keys(localStorage).filter(k=>k.startsWith('lockin-')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('lockin-versi-data',VERSI_DATA_LOCKIN);location.reload()}}}>Kosongkan data lokal</button>}</div>
     </form>
+    {isSuper&&<section className="calibrationCard" aria-label="Kalibrasi titik kantor dari GPS">
+      <div className="headRow"><div><h3>Kalibrasi titik kantor dari GPS</h3>
+      <p className="muted">Berdiri di titik kantor yang ingin dijadikan pusat radius, preferably di area terbuka. Lockin mengambil beberapa sampel GPS presisi selama beberapa detik, memilih sampel akurat, membuang outlier, lalu menghitung rata-rata tertimbang akurasi. Titik lama tidak berubah sampai kamu menekan konfirmasi simpan.</p></div>
+      <button type="button" className="primary" disabled={kalibrasiBusy} onClick={ambilKalibrasiGps}><Icon n="target" size={17}/>{kalibrasiBusy?'Mengambil sampel GPS…':'Ambil titik kantor dari GPS saat ini'}</button></div>
+      <div className={server?'banner info':'banner warn'}><Icon n="info" size={17}/><span>{server?'Mode server: setelah konfirmasi, titik tersimpan terpusat di server/PostgreSQL dan semua HP memakai titik yang sama.':'Mode Pages/local: hasil kalibrasi hanya tersimpan di browser ini. HP/browser lain tidak ikut berubah; titik terpusat untuk semua HP tersedia setelah deploy VPS.'} Radius tetap read-only di menu Absensi dan mode radius ketat tidak berubah.</span></div>
+      {kalibrasiProgres&&<p className="calibrationProgress" role="status"><span className="calibrationPulse"/> {kalibrasiProgres}</p>}
+      {kalibrasiGps&&<div className="calibrationResult">
+        <div className="grid4 statGrid">
+          <div className="stat"><span>Koordinat hasil</span><b>{kalibrasiGps.lat.toFixed(7)}, {kalibrasiGps.lng.toFixed(7)}</b></div>
+          <div className="stat"><span>Akurasi sampel</span><b>terbaik ±{kalibrasiGps.akurasiTerbaik} m</b><small>rata-rata ±{kalibrasiGps.akurasiRataRata} m · estimasi hasil ±{kalibrasiGps.akurasiEstimasi} m</small></div>
+          <div className="stat"><span>Sampel dipakai</span><b>{kalibrasiGps.jumlahDipakai} dari {kalibrasiGps.jumlahSampel}</b><small>sebaran maksimum {kalibrasiGps.sebaranMeter} m</small></div>
+          <div className="stat"><span>Jarak dari titik lama</span><b>{kalibrasiGps.jarakDariTitikLama} m</b><small>lama {settings.lat.toFixed(7)}, {settings.lng.toFixed(7)}</small></div>
+        </div>
+        <PetaRadius lat={kalibrasiGps.lat} lng={kalibrasiGps.lng} radius={settings.radius} height={300}
+          gps={{lat:settings.lat,lng:settings.lng,acc:0,dist:kalibrasiGps.jarakDariTitikLama}} gpsLabel="Titik lama"/>
+        <p className="muted">Pin “Kantor” pada pratinjau adalah titik hasil kalibrasi; titik biru adalah titik lama. Periksa jaraknya masuk akal sebelum menyimpan. Bila hasil melompat jauh dari kantor, batalkan dan ulangi di area terbuka.</p>
+        <div className="row wrap"><button type="button" className="primary" onClick={simpanKalibrasiGps}>Konfirmasi & simpan titik kantor</button>
+        <button type="button" onClick={()=>{setKalibrasiGps(null);say('Kalibrasi dibatalkan. Titik kantor lama tidak berubah.')}}>Batalkan hasil</button>
+        <button type="button" disabled={kalibrasiBusy} onClick={ambilKalibrasiGps}>Ambil ulang</button></div>
+      </div>}
+    </section>}
     <h3 className="appsTitle">Peta Radius GPS Kantor</h3>
     <PetaRadius lat={settings.lat} lng={settings.lng} radius={settings.radius} gps={gps} height={320}
       editable={isSuper} onPick={(la,ln)=>simpanInfoPerusahaan({...settings,lat:la,lng:ln})}/>
@@ -3511,7 +3644,7 @@ export default function App(){
       <label>Jabatan (job position)<PilihCustom name="level" defaultValue={modal.emp?.level}><option>Operator</option><option>Staf</option><option>Pemimpin</option><option>Manajer</option></PilihCustom></label>
       <label>Status<PilihCustom name="status" defaultValue={modal.emp?.status}><option>Tetap</option><option>Percobaan</option><option>Kontrak</option><option>Pelatihan</option><option>Resign</option></PilihCustom></label>
       <label>Jenis kelamin<PilihCustom name="gender" defaultValue={modal.emp?.gender}><option>Perempuan</option><option>Laki-laki</option></PilihCustom></label>
-      <label>Shift<PilihCustom name="shift" defaultValue={modal.emp?.shift}>{shifts.map(s=><option key={s.id}>{s.name}</option>)}</PilihCustom></label>
+      <label>Shift<PilihCustom name="shift" defaultValue={modal.emp?.shift}>{opsiShift(pastikanShiftOff(shifts))}</PilihCustom></label>
       <label>Sisa cuti tahunan (otomatis)<input name="leaveBalance" type="number" readOnly value={modal.emp?saldoCuti(modal.emp).sisa:0}/><small className="muted">0 sebelum genap 1 tahun; tahun genap prorata bulan genap–Desember; Januari berikutnya 12. Penyesuaian lewat Transaksi Cuti.</small></label>
       <button className="primary big">Simpan</button></form>}
     {modal.type==='resign'&&<form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
@@ -3539,7 +3672,7 @@ export default function App(){
       {r.policy&&<div className="kv"><span>Kebijakan / jenis</span><b>{r.policy}</b></div>}
       <div className="kv"><span>Alasan / deskripsi</span><b>{r.reason||'-'}</b></div>
       {r.detail?.total!=null&&<div className="kv"><span>Total pengajuan</span><b>{rpMobile(r.detail.total)}</b></div>}
-      {r.detail?.shiftBaru&&<div className="kv"><span>Perubahan shift</span><b>{r.detail.shiftLama} → {r.detail.shiftBaru}</b></div>}
+      {r.detail?.shiftBaru&&<div className="kv"><span>Perubahan shift</span><b>{namaShiftTampil(r.detail.shiftLama)} → <span className={r.detail.shiftBaru==='OFF'?'offText':''}>{namaShiftTampil(r.detail.shiftBaru)}</span></b></div>}
       {r.detail?.field&&<div className="kv"><span>Perubahan data</span><b>{r.detail.field}: {r.detail.oldValue||'-'} → {r.detail.newValue}</b></div>}
       <div className="kv"><span>Diteruskan ke</span><b>{labelApprover(r)}</b></div>
       <div className="kv"><span>Status</span><b>{r.status}</b></div>
@@ -3611,7 +3744,7 @@ export default function App(){
       <div className="kv"><span>ID karyawan</span><b>{e.nik}</b></div>
       <div className="kv"><span>Departemen</span><b>{e.dept}</b></div>
       <div className="kv"><span>Tanggal</span><b>{modal.tanggal}</b></div>
-      <div className="kv"><span>Shift / jadwal</span><b>{e.shift} · {modal.sh?modal.sh.start+' – '+modal.sh.end:'-'}</b></div>
+      <div className="kv"><span>Shift / jadwal</span><b className={shiftOff(modal.sh)?'offText':''}>{shiftOff(modal.sh)?'OFF — Libur / ganti hari':(modal.shiftNama||e.shift)+' · '+jamShift(modal.sh)}</b></div>
       <div className="kv"><span>Clock In</span><b>{modal.masuk?modal.masuk.time:'-'}</b></div>
       <div className="kv"><span>Clock Out</span><b>{modal.pulang?modal.pulang.time:'-'}</b></div>
       <div className="kv"><span>Kode</span><b>{modal.kode}</b></div>
@@ -3634,7 +3767,7 @@ export default function App(){
       <div className="kv"><span>Karyawan</span><b>{e.name}</b></div>
       <div className="kv"><span>ID karyawan · Departemen</span><b>{e.nik} · {e.dept}</b></div>
       <div className="kv"><span>Tanggal</span><b>{modal.tanggal}</b></div>
-      <div className="kv"><span>Shift</span><b>{modal.shiftNama}{modal.sh?' ('+modal.sh.start+' – '+modal.sh.end+')':''}</b></div>
+      <div className="kv"><span>Shift</span><b className={shiftOff(modal.sh)?'offText':''}>{shiftOff(modal.sh)?'OFF — Libur / ganti hari':modal.shiftNama+' ('+jamShift(modal.sh)+')'}</b></div>
       <h3>Detail log</h3>
       {modal.masuk&&<div className="attLogItem"><span className="avatar sm">{initials(e.name)}</span><div><b>{e.name}</b><small>{e.nik} · {e.dept} — {modal.tanggal}, {modal.masuk.time} WIB</small><p>Clock in dari absensi langsung pukul <b>{modal.masuk.time}</b> (Asia/Jakarta UTC+07:00){modal.masuk.dist!=null?` · ${modal.masuk.dist} m dari kantor`:''}.</p></div></div>}
       {logs.map((l:any)=><div className="attLogItem" key={l.id}><span className="avatar sm">{initials(l.oleh)}</span><div><b>{l.oleh}</b><small>{l.role} — {fmtWaktu(l.waktu)} WIB</small><p><span className={'tag '+(l.aksi==='Hapus'?'badTag':'warnTag')}>{l.aksi}</span> {l.detail}</p></div></div>)}
@@ -3836,7 +3969,7 @@ function Employees({emps,onDelete,onResign,onReactivate,server,query,setQuery,sa
   {tampil.map((e:Emp)=><tr key={e.id} className={empAksi===e.id?'attRowOpen':''}><td><button type="button" className="empNameBtn" onClick={()=>bukaProfil(e.id)} title={'Lihat profil '+e.name} aria-label={'Lihat profil '+e.name}><span className="avatar sm">{initials(e.name)}</span><span className="empNameText">{e.name}{e.position&&<small className="cellSub">{e.position}</small>}</span></button></td><td>{e.nik}</td><td>{e.dept}</td><td>{e.levelRaw||e.level}</td>
   <td><span className={'tag '+(resign(e)?'badTag':'ok')}>{resign(e)?'Resign':e.status}</span></td>
   {cakupan!=='aktif'&&<><td>{resign(e)?(e.resignDate||'-'):'-'}</td><td>{resign(e)?(e.resignReason||'-'):'-'}</td></>}
-  <td>{e.shift}</td><td>{e.leaveBalance} hari</td>
+  <td>{e.shift==='OFF'?<span className="offBadge">OFF</span>:e.shift}</td><td>{e.leaveBalance} hari</td>
   <td className="aksiCell"><button className="aksiBtn" aria-haspopup="menu" aria-expanded={empAksi===e.id} onClick={()=>setEmpAksi(empAksi===e.id?0:e.id)}>Aksi <Icon n="chevD" size={14}/></button>
     {empAksi===e.id&&<div className="aksiMenu" role="menu">
       <button onClick={()=>{setEmpAksi(0);bukaProfil(e.id)}}>Lihat profil</button>
@@ -4367,7 +4500,7 @@ function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:a
           <small className="muted">Menentukan jalur approval pengajuannya.</small></label>
         <label>Status kepegawaian<PilihCustom value={d.status} onChange={e=>set('status',e.target.value)}>
           <option>Tetap</option><option>Percobaan</option><option>Kontrak</option></PilihCustom></label>
-        <label>Shift<PilihCustom value={d.shift} onChange={e=>set('shift',e.target.value)}>{shifts.map((x:any)=><option key={x.id}>{x.name}</option>)}</PilihCustom></label>
+        <label>Shift<PilihCustom value={d.shift} onChange={e=>set('shift',e.target.value)}>{opsiShift(pastikanShiftOff(shifts))}</PilihCustom></label>
         <label>Sisa cuti tahunan (otomatis dari tanggal bergabung)<input data-wizard-field="leaveBalance" readOnly type="number" value={infoCutiTahunan({join:d.join},[],[],today()).sisa}/><small className="muted">Belum genap 1 tahun = 0. Tahun genap: prorata bulan genap–Desember, aktif tepat tanggal genap.</small></label>
         <label>Lokasi kerja<input value={d.location} onChange={e=>set('location',e.target.value)}/></label>
       </div>
@@ -4446,14 +4579,14 @@ function PindahKaryawan({emps,shifts,transfers,say,go,exportExcel,onCreate,onImp
     <h2>Buat pindah karyawan</h2>
     <div className="form2">
       <label>Karyawan<PilihCustom data-validasi="pindah-karyawan" value={d.empId} onChange={e=>setD({...d,empId:Number(e.target.value)})}>
-        {emps.map((e:any)=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level} · {e.shift}</option>)}</PilihCustom></label>
+        {emps.map((e:any)=><option key={e.id} value={e.id}>{e.name} — {e.dept} · {e.level} · {namaShiftTampil(e.shift)}</option>)}</PilihCustom></label>
       <label>Tanggal efektif<TanggalCustom data-validasi="pindah-tanggal" required value={d.tanggal} onChange={e=>setD({...d,tanggal:e.target.value})}/></label>
       <label>Ke departemen<PilihCustom value={d.keDept} onChange={e=>setD({...d,keDept:e.target.value})}>{DEPTS.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom></label>
       <label>Ke jabatan<PilihCustom value={d.keLevel} onChange={e=>setD({...d,keLevel:e.target.value})}>{JABATAN.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom></label>
-      <label>Ke shift<PilihCustom value={d.keShift} onChange={e=>setD({...d,keShift:e.target.value})}>{shifts.map((x:any)=><option key={x.id}>{x.name}</option>)}</PilihCustom></label>
+      <label>Ke shift<PilihCustom value={d.keShift} onChange={e=>setD({...d,keShift:e.target.value})}>{opsiShift(pastikanShiftOff(shifts))}</PilihCustom></label>
       <label>Alasan pindah<input value={d.alasan} onChange={e=>setD({...d,alasan:e.target.value})} placeholder="cth. kebutuhan produksi"/></label>
     </div>
-    {emp&&<p className="muted">{emp.name}: {emp.dept} · {emp.level} · {emp.shift} → <b>{d.keDept} · {d.keLevel} · {d.keShift}</b>, efektif {d.tanggal}.</p>}
+    {emp&&<p className="muted">{emp.name}: {emp.dept} · {emp.level} · {namaShiftTampil(emp.shift)} → <b>{d.keDept} · {d.keLevel} · <span className={d.keShift==='OFF'?'offText':''}>{namaShiftTampil(d.keShift)}</span></b>, efektif {d.tanggal}.</p>}
     <div className="row wrap"><button className="primary" onClick={buat}>Simpan pindah</button>
     <button onClick={()=>setForm(false)}>Batal</button></div>
   </div>}

@@ -361,7 +361,7 @@ export async function buatXlsxBaris(semuaBaris:string[][],opts:OpsiXlsx={}):Prom
     }
     if(codeCols.has(c)&&v){
       const tokens=v.toUpperCase().split('/').map(x=>x.trim());
-      if(tokens.some(k=>k==='A'||k==='S'))return S.codeA;
+      if(tokens.some(k=>k==='A'||k==='S'||k==='OFF'))return S.codeA;
       if(tokens.some(k=>['SD','RI','CT','CTAB','CKA','CKM'].includes(k)))return S.codeInfo;
       if(tokens.some(k=>['LI','EO','NCI','NCO'].includes(k)))return S.codeWarn;
       if(tokens.includes('H'))return S.codeH;
@@ -612,7 +612,7 @@ export const ATTENDANCE_TOTAL_HEADERS=['Total Present','Total Present Workday','
 export const ATTENDANCE_CODE_LABELS:Record<string,string>={
   H:'Hadir',A:'Absen',LI:'Terlambat masuk',EO:'Pulang awal',NCI:'Tidak check-in',NCO:'Tidak check-out',
   SD:'Sakit dengan surat dokter',RI:'Sakit rawat inap',CT:'Cuti tahunan',CTAB:'Cuti tahunan setengah hari',
-  CKA:'Cuti khitanan anak',CKM:'Cuti keluarga meninggal',S:'Sakit tanpa surat dokter',
+  CKA:'Cuti khitanan anak',CKM:'Cuti keluarga meninggal',S:'Sakit tanpa surat dokter',OFF:'Libur / ganti hari (OFF)',
 };
 export type BarisAbsensi={
   no:number;employeeId:string;name:string;department:string;branch:string;position:string;level:string;
@@ -646,7 +646,8 @@ export function hitungTotalAbsensi(row:Pick<BarisAbsensi,'codes'|'joinDate'|'res
     if(holiday==='company')company++; else if(holiday==='national')national++; else if(holiday==='special')special++;
     const tokens=tokenKode(row.codes[day-1]||'');
     const has=(k:string)=>tokens.includes(k);
-    if(weekend)t[4]++;
+    if(weekend||has('OFF'))t[4]++;
+    if(has('OFF'))continue;
     if(has('H')){t[0]++; if(weekend||holiday)t[2]++; else t[1]++;}
     if(has('A')||has('S'))t[8]++;
     if(has('CKM'))t[9]++;

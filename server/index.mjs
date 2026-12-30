@@ -130,10 +130,11 @@ const demo = {
   seq: 1000,
   employees: [],
   shifts: [
-    { id: 1, name: 'Pagi', start_time: '07:00', end_time: '15:00', grace_minutes: 10 },
-    { id: 2, name: 'Siang', start_time: '15:00', end_time: '23:00', grace_minutes: 10 },
-    { id: 3, name: 'Malam', start_time: '23:00', end_time: '07:00', grace_minutes: 10 },
-    { id: 4, name: 'Kantor', start_time: '08:00', end_time: '17:00', grace_minutes: 15 },
+    { id: 1, name: 'Pagi', start_time: '07:00', end_time: '15:00', grace_minutes: 10, is_off: false },
+    { id: 2, name: 'Siang', start_time: '15:00', end_time: '23:00', grace_minutes: 10, is_off: false },
+    { id: 3, name: 'Malam', start_time: '23:00', end_time: '07:00', grace_minutes: 10, is_off: false },
+    { id: 4, name: 'Kantor', start_time: '08:00', end_time: '17:00', grace_minutes: 15, is_off: false },
+    { id: 5, name: 'OFF', start_time: null, end_time: null, grace_minutes: 0, is_off: true },
   ],
   attendance: [],
   requests: [],
@@ -194,10 +195,44 @@ async function ambilKaryawan(id) {
   const { rows } = await pool.query('SELECT * FROM employees WHERE id=$1 AND active', [id]);
   return rows[0] || null;
 }
+const SHIFT_OFF = { id: 5, name: 'OFF', start_time: null, end_time: null, grace_minutes: 0, is_off: true };
+const shiftOff = (x) => !!x && (x.is_off === true || x.isOff === true ||
+  String(x.name || x || '').trim().toUpperCase() === 'OFF');
+const normalisasiShift = (x) => shiftOff(x) ? { ...SHIFT_OFF, id: x.id || SHIFT_OFF.id } : { ...x, is_off: false };
+const pastikanShiftOff = (daftar = []) => {
+  const bersih = (daftar || []).filter(Boolean).map(normalisasiShift);
+  const off = bersih.find(shiftOff) || SHIFT_OFF;
+  return [...bersih.filter((x) => !shiftOff(x)), off];
+};
+async function ambilSemuaShift() {
+  if (!pool) return pastikanShiftOff(demo.shifts);
+  const { rows } = await pool.query('SELECT * FROM shifts ORDER BY is_off, start_time NULLS LAST, name');
+  return pastikanShiftOff(rows);
+}
 async function ambilShift(nama) {
+  if (String(nama || '').trim().toUpperCase() === 'OFF') {
+    if (!pool) return demo.shifts.find(shiftOff) || SHIFT_OFF;
+    const { rows } = await pool.query("SELECT * FROM shifts WHERE upper(name)='OFF' OR is_off=true LIMIT 1");
+    return normalisasiShift(rows[0] || SHIFT_OFF);
+  }
   if (!pool) return demo.shifts.find((s) => s.name === nama) || null;
   const { rows } = await pool.query('SELECT * FROM shifts WHERE name=$1', [nama]);
-  return rows[0] || null;
+  return rows[0] ? normalisasiShift(rows[0]) : null;
+}
+async function namaShiftEfektif(emp, date) {
+  const edits = await ambilRecords('attendance_edits');
+  const ed = edits.find((r) => r.record_key === `${emp.id}|${date}`)?.payload;
+  if (ed?.shift) return ed.shift;
+  const roster = await ambilRecords('roster_shifts');
+  const r = roster.find((x) => x.record_key === `${emp.id}_${date}`)?.payload;
+  return r?.shift || emp.shift_name || 'Pagi';
+}
+async function shiftEfektif(emp, date) {
+  return (await ambilShift(await namaShiftEfektif(emp, date))) || SHIFT_OFF;
+}
+function petaShiftEfektif(emp, edits, roster) {
+  return (date) => edits.get(`${emp.id}|${date}`)?.shift ||
+    roster.get(`${emp.id}_${date}`)?.shift || emp.shift_name || 'Pagi';
 }
 
 async function ambilRute() {
@@ -227,7 +262,7 @@ async function bolehMemutuskan(user, r) {
 // tetapi tetap di PostgreSQL dengan filter employee_id + aturan role server.
 const DOMAIN_RECORD = ['leave_transactions','leave_blocks','holidays','master_items','transfers',
   'prorate_rows','ptkp','profile_sections','employee_assets','data_changes','attendance_edits',
-  'payroll_components','leave_policies'];
+  'payroll_components','leave_policies','roster_shifts','announcements'];
 const recordKeyValid = (v) => /^[A-Za-z0-9:_-]{1,120}$/.test(String(v||''));
 function bolehBacaRecord(user, domain, row) {
   if (user.role === 'super_admin') return true;
@@ -824,6 +859,7 @@ app.post('/api/auth/change-password', auth, bungkus(async (req, res) => {
 const menitJam = (t) => { const [a, b] = String(t || '').split(':').map(Number);
   return Number.isFinite(a) && Number.isFinite(b) ? a * 60 + b : null; };
 const telatDariAwalShift = (shift, clockIn) => {
+  if (shiftOff(shift)) return 0;
   const masuk = menitJam(clockIn), awal = menitJam(shift?.start_time ?? shift?.start);
   if (masuk == null || awal == null) return 0;
   let d = masuk - awal; if (d < -720) d += 1440; if (d > 720) d -= 1440;
@@ -835,6 +871,7 @@ const toleransiTelatMenit = (settings) => {
   return Number.isFinite(n) ? Math.min(240, Math.max(0, Math.round(n))) : 5;
 };
 const lemburDariClockOut = (shift, clockOut) => {
+  if (shiftOff(shift)) return 0;
   const pulang = menitJam(clockOut), awal = menitJam(shift?.start_time ?? shift?.start),
     akhir = menitJam(shift?.end_time ?? shift?.end);
   if (pulang == null || awal == null || akhir == null) return 0;
@@ -937,7 +974,7 @@ function validasiKaryawan(body) {
   const d = {
     nik: teks(body?.nik, 40), source_employee_id: teks(body?.source_employee_id ?? body?.nik, 80), name: teks(body?.name), department: teks(body?.department, 60),
     level: teks(body?.level, 40) || 'Operator', status: teks(body?.status, 20) || 'Tetap',
-    gender: teks(body?.gender, 20) || null, shift_name: teks(body?.shift_name ?? body?.shift, 40) || 'Pagi',
+    gender: teks(body?.gender, 20) || null, shift_name: (teks(body?.shift_name ?? body?.shift, 40) || 'Pagi').toUpperCase() === 'OFF' ? 'OFF' : (teks(body?.shift_name ?? body?.shift, 40) || 'Pagi'),
     join_date: tgl(body?.join_date ?? body?.join),
     leave_balance: body?.leave_balance == null || body?.leave_balance === '' ? null : Number(body.leave_balance),
     position: teks(body?.position, 80), level_raw: teks(body?.level_raw, 40),
@@ -1198,15 +1235,15 @@ app.put('/api/employee-checklists/:employeeId/:kind', auth, hanya('super_admin',
 
 // ---------- shift ----------
 app.get('/api/shifts', auth, bungkus(async (_req, res) => {
-  if (!pool) return res.json(demo.shifts);
-  const { rows } = await pool.query('SELECT * FROM shifts ORDER BY start_time, name');
-  res.json(rows);
+  res.json(await ambilSemuaShift());
 }));
 app.post('/api/shifts', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {
   const name = teks(req.body?.name, 40);
   const start = teks(req.body?.start_time ?? req.body?.start, 5);
   const end = teks(req.body?.end_time ?? req.body?.end, 5);
   const grace = Number(req.body?.grace_minutes ?? req.body?.grace ?? 10);
+  if (name.toUpperCase() === 'OFF')
+    return res.status(409).json({ error: 'OFF adalah shift sistem libur/ganti hari dan tidak bisa dibuat ulang.' });
   if (!name || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end))
     return res.status(400).json({ error: 'Nama shift, jam masuk, dan jam pulang wajib format HH:MM.' });
   if (!Number.isInteger(grace) || grace < 0 || grace > 240)
@@ -1214,23 +1251,29 @@ app.post('/api/shifts', auth, hanya('super_admin', 'admin'), bungkus(async (req,
   if (!pool) {
     if (demo.shifts.some((s) => s.name.toLowerCase() === name.toLowerCase()))
       return res.status(409).json({ error: 'Nama shift sudah ada.' });
-    const s = { id: ++demo.seq, name, start_time: start, end_time: end, grace_minutes: grace };
+    const s = { id: ++demo.seq, name, start_time: start, end_time: end, grace_minutes: grace, is_off: false };
     demo.shifts.push(s);
     return res.status(201).json(s);
   }
+  const ada = (await pool.query('SELECT id FROM shifts WHERE lower(name)=lower($1) LIMIT 1', [name])).rows[0];
+  if (ada) return res.status(409).json({ error: 'Nama shift sudah ada.' });
   const { rows } = await pool.query(
-    'INSERT INTO shifts(name,start_time,end_time,grace_minutes) VALUES($1,$2,$3,$4) RETURNING *', [name, start, end, grace]);
-  res.status(201).json(rows[0]);
+    'INSERT INTO shifts(name,start_time,end_time,grace_minutes,is_off) VALUES($1,$2,$3,$4,false) RETURNING *', [name, start, end, grace]);
+  res.status(201).json(normalisasiShift(rows[0]));
 }));
 app.delete('/api/shifts/:id', auth, hanya('super_admin', 'admin'), bungkus(async (req, res) => {
   if (!pool) {
     const target = demo.shifts.find((s) => s.id === Number(req.params.id));
+    if (shiftOff(target)) return res.status(409).json({ error: 'OFF adalah shift sistem libur/ganti hari dan tidak bisa dihapus.' });
     if (target && demo.employees.some((e)=>e.active && e.shift_name===target.name))
       return res.status(409).json({ error:'Shift masih dipakai karyawan aktif. Pindahkan jadwal mereka dulu.' });
     const i = demo.shifts.findIndex((s) => s.id === Number(req.params.id));
     if (i < 0) return res.status(404).json({ error: 'Shift tidak ditemukan.' });
     demo.shifts.splice(i, 1);
   } else {
+    const target = (await pool.query('SELECT * FROM shifts WHERE id=$1', [req.params.id])).rows[0];
+    if (!target) return res.status(404).json({ error: 'Shift tidak ditemukan.' });
+    if (shiftOff(target)) return res.status(409).json({ error: 'OFF adalah shift sistem libur/ganti hari dan tidak bisa dihapus.' });
     const dipakai = (await pool.query('SELECT COUNT(*)::int AS n FROM employees e JOIN shifts s ON s.name=e.shift_name WHERE s.id=$1 AND e.active',[req.params.id])).rows[0].n;
     if (dipakai) return res.status(409).json({ error:'Shift masih dipakai '+dipakai+' karyawan aktif. Pindahkan jadwal mereka dulu.' });
     const { rowCount } = await pool.query('DELETE FROM shifts WHERE id=$1', [req.params.id]);
@@ -1256,6 +1299,20 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
   employeeId = Number(employeeId);
   const emp = await ambilKaryawan(employeeId);
   if (!emp) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
+  const shiftHariIni = await shiftEfektif(emp, hariIni());
+  if (shiftOff(shiftHariIni)) {
+    let sudahMasuk = false;
+    if (!pool) sudahMasuk = demo.attendance.some((a) => a.employee_id === employeeId && a.work_date === hariIni() && a.type === 'Masuk');
+    else sudahMasuk = Boolean((await pool.query(
+      "SELECT 1 FROM attendance WHERE employee_id=$1 AND work_date=$2 AND type='Masuk' LIMIT 1",
+      [employeeId, hariIni()])).rows[0]);
+    if (type === 'Masuk')
+      return res.status(409).json({ error: 'Hari ini jadwal Anda OFF (libur/ganti hari), clock in tidak diperlukan.', shift: 'OFF' });
+    if (type === 'Pulang' && !sudahMasuk)
+      return res.status(409).json({ error: 'Hari ini jadwal Anda OFF dan belum ada clock in, clock out tidak diperlukan.', shift: 'OFF' });
+    // Sudah clock in sebelum roster diubah ke OFF: Pulang tetap boleh untuk
+    // menutup hari, tetapi status tidak telat dan lembur dihitung 0.
+  }
 
   const settings = await ambilSettings();
   const lat = req.body?.lat ?? req.body?.latitude ?? null;
@@ -1288,9 +1345,9 @@ app.post('/api/attendance/clock', auth, bungkus(async (req, res) => {
     : distance + Math.ceil(accuracy || 0) > settings.radius);
   let status = 'Tepat waktu';
   if (outside) status = 'Di luar radius';
-  else if (type === 'Masuk') {
-    const shift = await ambilShift(emp.shift_name);
-    if (shift) {
+  else if (type === 'Masuk' && !shiftOff(shiftHariIni)) {
+    const shift = shiftHariIni;
+    if (shift?.start_time) {
       const jam = jamZona(new Date());
       const keMenit = (s) => Number(String(s).slice(0, 2)) * 60 + Number(String(s).slice(3, 5));
       let selisih = keMenit(jam) - keMenit(shift.start_time);
@@ -1426,9 +1483,15 @@ app.put('/api/attendance/edit', auth, hanya('super_admin','admin'), bungkus(asyn
   if (!Number.isInteger(empId) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !edit || typeof edit!=='object')
     return res.status(400).json({ error:'Karyawan, tanggal, dan isi edit absensi wajib valid.' });
   const emp = await ambilKaryawan(empId); if (!emp) return res.status(404).json({error:'Karyawan tidak ditemukan.'});
-  const bersih = { shift:teks(edit.shift,40), clockIn:teks(edit.clockIn,5), clockOut:teks(edit.clockOut,5),
-    kemarin:!!edit.kemarin, timeOff:teks(edit.timeOff,80), hapus:!!edit.hapus,
-    otBefore:'00:00', otBeforeBreak:'00:00', otAfter:'00:00', otAfterBreak:'00:00' };
+  const namaShift = teks(edit.shift,40).toUpperCase() === 'OFF' ? 'OFF' : teks(edit.shift,40);
+  if (namaShift && !(await ambilShift(namaShift)))
+    return res.status(400).json({error:'Shift tidak ditemukan.'});
+  const bersih = namaShift === 'OFF'
+    ? { shift:'OFF', clockIn:'', clockOut:'', kemarin:false, timeOff:'', hapus:!!edit.hapus,
+        otBefore:'00:00', otBeforeBreak:'00:00', otAfter:'00:00', otAfterBreak:'00:00' }
+    : { shift:namaShift, clockIn:teks(edit.clockIn,5), clockOut:teks(edit.clockOut,5),
+        kemarin:!!edit.kemarin, timeOff:teks(edit.timeOff,80), hapus:!!edit.hapus,
+        otBefore:'00:00', otBeforeBreak:'00:00', otAfter:'00:00', otAfterBreak:'00:00' };
   for (const jam of [bersih.clockIn,bersih.clockOut]) if (jam && !/^\d{2}:\d{2}$/.test(jam))
     return res.status(400).json({error:'Jam absensi harus format HH:MM.'});
   const key = `${empId}|${date}`;
@@ -1446,6 +1509,22 @@ app.get('/api/attendance/history', auth, hanya('super_admin','admin'), bungkus(a
      ORDER BY created_at DESC LIMIT 300`, [empId||null,date])).rows;
   res.json({ rows });
 }));
+
+async function terapkanGantiShift(r, user, client = pool) {
+  if (r.kind !== 'Ganti Shift') return;
+  const emp = await ambilKaryawan(r.employee_id);
+  const tujuanRaw = teks(r.detail?.shiftBaru, 40);
+  const tujuan = tujuanRaw.toUpperCase() === 'OFF' ? 'OFF' : tujuanRaw;
+  if (!emp || !tujuan || !(await ambilShift(tujuan))) return;
+  const date = String(r.request_date).slice(0, 10);
+  const key = `${emp.id}_${date}`;
+  if (tujuan === emp.shift_name) {
+    if (!pool) await hapusRecord('roster_shifts', key);
+    else await client.query('DELETE FROM lockin_records WHERE domain=$1 AND record_key=$2', ['roster_shifts', key]);
+  } else {
+    await simpanRecord('roster_shifts', key, emp.id, { empId: emp.id, date, shift: tujuan }, user, client);
+  }
+}
 
 // ---------- pengajuan / persetujuan ----------
 app.get('/api/requests', auth, bungkus(async (req, res) => {
@@ -1507,6 +1586,21 @@ app.post('/api/requests', auth, bungkus(async (req, res) => {
   const detail = { ...detailMasuk, files: Array.isArray(detailMasuk.files) ? detailMasuk.files.map((x)=>teks(x,180)).filter(Boolean) : [] };
   if (kind === 'Lembur' && (req.user.role === 'admin' || employeeId !== Number(req.user.employee_id)))
     return res.status(403).json({ error: 'Lembur tidak diinput Admin/orang lain. Durasi lembur otomatis dari clock out user sendiri setelah jam pulang shift.' });
+  if (kind === 'Ganti Shift') {
+    const tujuanRaw = teks(detail.shiftBaru, 40);
+    const tujuan = tujuanRaw.toUpperCase() === 'OFF' ? 'OFF' : tujuanRaw;
+    if (!tujuan || !(await ambilShift(tujuan)))
+      return res.status(400).json({ error: 'Shift tujuan tidak ditemukan.' });
+    detail.shiftBaru = tujuan;
+    detail.shiftLama = teks(detail.shiftLama, 40).toUpperCase() === 'OFF' ? 'OFF' : (teks(detail.shiftLama, 40) || pemohon.shift_name);
+  }
+  if (kind === 'Lembur') {
+    const shiftDipilih = teks(detail.shift, 40);
+    if (shiftDipilih.toUpperCase() === 'OFF' || (await namaShiftEfektif(pemohon, date)) === 'OFF')
+      return res.status(400).json({ error: 'Tanggal itu OFF (libur/ganti hari), lembur tidak bisa diajukan.' });
+    if (shiftDipilih && !(await ambilShift(shiftDipilih)))
+      return res.status(400).json({ error: 'Shift lembur tidak ditemukan.' });
+  }
   if (['Cuti','Sakit','Izin'].includes(kind)) {
     const blokir = await blokirCutiBentrok(employeeId, policy, date, endDate);
     if (blokir) return res.status(400).json({ error:`Tanggal tersebut masuk blokir cuti (${blokir.start} s.d. ${blokir.end}${blokir.reason?': '+blokir.reason:''}). Pengajuan ditolak otomatis.` });
@@ -1571,7 +1665,8 @@ app.post('/api/requests/:id/decide', auth, bungkus(async (req, res) => {
       await simpanRecord('leave_transactions', 'req-'+r.id, r.employee_id,
         {id:'req-'+r.id,empId:r.employee_id,policy:'Cuti Tahunan',type:'Pemakaian',amount:-hari,start:String(r.request_date).slice(0,10),end:String(r.end_date||r.request_date).slice(0,10),note:'Pengajuan cuti tahunan disetujui',created:hariIni()}, req.user);
     }
-    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind});
+    if (decision === 'Disetujui') await terapkanGantiShift(r, req.user);
+    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind,shiftBaru:r.detail?.shiftBaru||null});
     return res.json(r);
   }
   const client = await pool.connect();
@@ -1591,7 +1686,8 @@ app.post('/api/requests/:id/decide', auth, bungkus(async (req, res) => {
          start:String(r.request_date).slice(0,10),end:String(r.end_date||r.request_date).slice(0,10),
          note:'Pengajuan cuti tahunan disetujui',created:hariIni()},req.user,client);
     }
-    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind},client);
+    if (decision === 'Disetujui') await terapkanGantiShift(r, req.user, client);
+    await catatAudit(req.user,'request.decide','request',r.id,r.employee_id,{decision,kind:r.kind,shiftBaru:r.detail?.shiftBaru||null},client);
     await client.query('COMMIT');
     res.json(rows[0]);
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; }
@@ -1646,6 +1742,23 @@ app.put('/api/records/:domain/:key', auth, bungkus(async (req, res) => {
   const employeeId = req.body?.employee_id == null ? (payload.empId ?? payload.employee_id ?? null) : req.body.employee_id;
   if (!bolehTulisRecord(req.user, domain, employeeId, key))
     return res.status(403).json({ error: 'Akun Anda tidak punya izin mengubah data ini.' });
+  if (domain === 'roster_shifts') {
+    const empId = Number(payload.empId ?? employeeId);
+    const date = teks(payload.date, 10);
+    const shiftRaw = teks(payload.shift, 40);
+    const shift = shiftRaw.toUpperCase() === 'OFF' ? 'OFF' : shiftRaw;
+    if (!Number.isInteger(empId) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || key !== `${empId}_${date}` || !shift || !(await ambilShift(shift)))
+      return res.status(400).json({ error: 'Roster tidak valid: karyawan, tanggal, kunci, dan shift harus cocok.' });
+    if (!(await ambilKaryawan(empId))) return res.status(404).json({ error: 'Karyawan roster tidak ditemukan.' });
+    payload.empId = empId; payload.date = date; payload.shift = shift;
+  }
+  if (domain === 'attendance_edits' && payload.shift) {
+    const shiftRaw = teks(payload.shift, 40);
+    const shift = shiftRaw.toUpperCase() === 'OFF' ? 'OFF' : shiftRaw;
+    if (!(await ambilShift(shift))) return res.status(400).json({ error: 'Shift edit absensi tidak ditemukan.' });
+    payload.shift = shift;
+    if (shift === 'OFF') { payload.clockIn = ''; payload.clockOut = ''; payload.kemarin = false; payload.timeOff = ''; }
+  }
   const row = await simpanRecord(domain, key, employeeId, payload, req.user);
   await catatAudit(req.user, 'record.put', domain, key, employeeId, {});
   res.json({ record: row });
@@ -1816,6 +1929,10 @@ app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) =>
   else await pool.query(
     "INSERT INTO settings(key,value) VALUES('office',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=$1::jsonb",
     [JSON.stringify(s)]);
+  if (lama.lat !== s.lat || lama.lng !== s.lng || lama.radius !== s.radius)
+    await catatAudit(req.user, 'settings.gps', 'settings', 'office', null,
+      { lat_lama: lama.lat, lng_lama: lama.lng, lat_baru: s.lat, lng_baru: s.lng,
+        jarak_m: distM(lama.lat, lama.lng, s.lat, s.lng), radius_lama: lama.radius, radius_baru: s.radius });
   res.json(s);
 }));
 
@@ -1878,26 +1995,29 @@ app.get('/api/payroll', auth, bungkus(async (req, res) => {
   const month = teks(req.query.month,7) || hariIni().slice(0,7);
   if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({error:'Bulan harus format YYYY-MM.'});
   let emps, shifts, atts;
-  if (!pool) { emps=demo.employees.filter(e=>e.active); shifts=demo.shifts; atts=demo.attendance; }
+  if (!pool) { emps=demo.employees.filter(e=>e.active); shifts=await ambilSemuaShift(); atts=demo.attendance; }
   else { emps=(await pool.query('SELECT * FROM employees WHERE active ORDER BY name')).rows;
-    shifts=(await pool.query('SELECT * FROM shifts')).rows;
+    shifts=await ambilSemuaShift();
     atts=(await pool.query("SELECT * FROM attendance WHERE to_char(work_date,'YYYY-MM')=$1",[month])).rows; }
   if (req.user.role==='karyawan') emps=emps.filter(e=>e.id===req.user.employee_id);
   const st=await ambilSettings();
   const tarifLembur=Number(st.tarifLemburPerJam)||25000, tarifTelat=Number(st.potonganTelatPerMenit)||0;
   const komponen=new Map((await ambilRecords('payroll_components')).map(r=>[Number(r.employee_id),r.payload]));
   const edits=new Map((await ambilRecords('attendance_edits')).map(r=>[r.record_key,r.payload]));
+  const roster=new Map((await ambilRecords('roster_shifts')).map(r=>[r.record_key,r.payload]));
   const rows=emps.map(e=>{
     const k=komponen.get(e.id)||{};
     const pokok=Math.max(0,Number(k.gajiPokok)||0);
     const tunjanganProfesi=Math.max(0,Number(k.tunjanganProfesi)||0);
     const tunjanganPosisi=Math.max(0,Number(k.tunjanganPosisi)||0);
-    const sh=shifts.find(x=>x.name===e.shift_name)||shifts[0];
+    const namaEfektif=petaShiftEfektif(e,edits,roster);
     const mine=atts.filter(a=>a.employee_id===e.id && String(a.work_date).slice(0,7)===month);
-    const tanggal=[...new Set(mine.map(a=>String(a.work_date).slice(0,10)))];
+    const tanggalEdit=[...edits.keys()].filter(k=>k.startsWith(e.id+'|')&&k.slice(String(e.id).length+1).startsWith(month)).map(k=>k.split('|')[1]);
+    const tanggal=[...new Set([...mine.map(a=>String(a.work_date).slice(0,10)),...tanggalEdit])];
     let lemburMenit=0,telatMenit=0;
     for(const tgl of tanggal){ const ed=edits.get(e.id+'|'+tgl); if(ed?.hapus) continue;
-      const shx=shifts.find(x=>x.name===(ed?.shift||e.shift_name))||sh;
+      const shx=shifts.find(x=>x.name===namaEfektif(tgl))||SHIFT_OFF;
+      if(shiftOff(shx)) continue;
       const masuk=ed?.clockIn!==undefined?ed.clockIn:(mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Masuk')?jamZona(mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Masuk').clock_time):'');
       const pulang=ed?.clockOut!==undefined?ed.clockOut:(mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Pulang')?jamZona(mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Pulang').clock_time):'');
       lemburMenit+=lemburDariClockOut(shx,pulang);
@@ -1922,28 +2042,31 @@ app.get('/api/recap', auth, bungkus(async (req, res) => {
   const month=teks(req.query.month,7)||hariIni().slice(0,7);
   if(!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({error:'Bulan harus format YYYY-MM.'});
   let emps,shifts,atts,reqs;
-  if(!pool){emps=demo.employees.filter(e=>e.active);shifts=demo.shifts;atts=demo.attendance;reqs=demo.requests;}
+  if(!pool){emps=demo.employees.filter(e=>e.active);shifts=await ambilSemuaShift();atts=demo.attendance;reqs=demo.requests;}
   else{emps=(await pool.query('SELECT * FROM employees WHERE active ORDER BY name')).rows;
-    shifts=(await pool.query('SELECT * FROM shifts')).rows;
+    shifts=await ambilSemuaShift();
     atts=(await pool.query("SELECT * FROM attendance WHERE to_char(work_date,'YYYY-MM')=$1",[month])).rows;
     reqs=(await pool.query('SELECT * FROM requests WHERE status=$1',['Disetujui'])).rows;}
   const st=await ambilSettings();
   const holidays=new Set((await ambilRecords('holidays')).map(r=>r.payload?.date).filter(Boolean));
   const edits=new Map((await ambilRecords('attendance_edits')).map(r=>[r.record_key,r.payload]));
+  const roster=new Map((await ambilRecords('roster_shifts')).map(r=>[r.record_key,r.payload]));
   const [y,m]=month.split('-').map(Number), jumlahHari=new Date(y,m,0).getDate(), hariIniStr=hariIni();
   let rows=emps.map(e=>{
-    const sh=shifts.find(x=>x.name===e.shift_name)||shifts[0];
+    const namaEfektif=petaShiftEfektif(e,edits,roster);
     const mine=atts.filter(a=>a.employee_id===e.id&&String(a.work_date).slice(0,7)===month);
-    const tanggalMasuk=new Set(), tanggalCuti=new Set();
+    const tanggalMasuk=new Set(), tanggalCuti=new Set(), tanggalOff=new Set();
     let telat=0,lemburMenit=0;
     for(let d=1;d<=jumlahHari;d++){const tgl=`${month}-${String(d).padStart(2,'0')}`;const ed=edits.get(e.id+'|'+tgl);
+      const shx=shifts.find(x=>x.name===namaEfektif(tgl))||SHIFT_OFF;
+      if(shiftOff(shx)){tanggalOff.add(tgl);continue;}
       if(ed?.hapus) continue;
       const masukRow=mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Masuk');
       const pulangRow=mine.find(a=>String(a.work_date).slice(0,10)===tgl&&a.type==='Pulang');
       const masuk=ed?.clockIn!==undefined?ed.clockIn:(masukRow?jamZona(masukRow.clock_time):'');
       const pulang=ed?.clockOut!==undefined?ed.clockOut:(pulangRow?jamZona(pulangRow.clock_time):'');
-      if(masuk){tanggalMasuk.add(tgl);const mm=telatDariAwalShift(shifts.find(x=>x.name===(ed?.shift||e.shift_name))||sh,masuk);if(mm>toleransiTelatMenit(st))telat++;}
-      lemburMenit+=lemburDariClockOut(shifts.find(x=>x.name===(ed?.shift||e.shift_name))||sh,pulang);
+      if(masuk){tanggalMasuk.add(tgl);const mm=telatDariAwalShift(shx,masuk);if(mm>toleransiTelatMenit(st))telat++;}
+      lemburMenit+=lemburDariClockOut(shx,pulang);
       if(ed?.timeOff) tanggalCuti.add(tgl);
     }
     const disetujui=reqs.filter(r=>r.employee_id===e.id&&r.status==='Disetujui');
@@ -1955,13 +2078,13 @@ app.get('/api/recap', auth, bungkus(async (req, res) => {
     for(let d=1;d<=jumlahHari;d++){const tgl=`${month}-${String(d).padStart(2,'0')}`;
       if(tgl>=hariIniStr) continue; const dow=new Date(tgl+'T00:00:00').getDay();
       if(dow===0||dow===6||holidays.has(tgl)) continue;
-      if(!tanggalMasuk.has(tgl)&&!tanggalCuti.has(tgl)) alpha++;
+      if(!tanggalMasuk.has(tgl)&&!tanggalCuti.has(tgl)&&!tanggalOff.has(tgl)) alpha++;
     }
     return {employee_id:e.id,nik:e.nik,name:e.name,department:e.department,
       hadir:tanggalMasuk.size,telat,
       izin:disetujui.filter(r=>['Izin','Cuti'].includes(r.kind)&&String(r.request_date).startsWith(month)).length,
       sakit:disetujui.filter(r=>r.kind==='Sakit'&&String(r.request_date).startsWith(month)).length,
-      alpha,lembur:Math.round(lemburMenit/60*10)/10};
+      alpha,off:tanggalOff.size,lembur:Math.round(lemburMenit/60*10)/10};
   });
   if(req.user.role==='karyawan') rows=rows.filter(r=>r.employee_id===req.user.employee_id);
   res.json(rows);

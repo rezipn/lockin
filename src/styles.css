@@ -2362,3 +2362,36 @@ td .customField{margin:0;min-width:150px}
  .slipRow{gap:12px;padding:8px 0}.slipRow span{font-size:14px;line-height:1.4}.slipRow b{font-size:14px}
  .slipRow.info{padding:10px}
 }
+
+/* ===== Shift OFF (libur/ganti hari) + kalibrasi GPS kantor ===== */
+.offText{color:#b42318!important;font-weight:800}
+.offBadge{display:inline-flex;align-items:center;min-height:26px;padding:3px 9px;border-radius:999px;background:#fee4e2;color:#b42318;font-weight:800;letter-spacing:.02em}
+.offTag{background:#fee4e2!important;color:#b42318!important;border-color:#fecdca!important}
+.offCode{background:#fee4e2!important;color:#b42318!important;border-color:#fecdca!important}
+.offBanner{background:#fff1f0!important;color:#7a271a!important;border:1px solid #fecdca}
+.offBanner span{color:#7a271a!important}
+.customTrigger.shiftOffOption{color:#b42318;border-color:#fecdca;background:#fff7f6;font-weight:800}
+.customOption.shiftOffOption{color:#b42318;font-weight:800}
+.customOption.shiftOffOption:hover,.customOption.shiftOffOption.active{background:#fff1f0}
+.customOption.shiftOffOption.selected{background:#fee4e2;color:#912018}
+.shiftCard.offShiftCard{border-color:#fecdca;background:linear-gradient(145deg,#fff7f6,#fee4e2)}
+.mobileShiftCard.offShiftCard .mobileShiftHead{background:#b42318}
+.mobileShiftCard.offShiftCard{border-color:#fecdca}
+.mobileShiftCard.offShiftCard .mobileClockBtns button:disabled{opacity:.55;cursor:not-allowed}
+.clockShiftChip.offShiftChip{border-color:#fecdca;background:#fff1f0;color:#7a271a}
+.attStatsOff{grid-template-columns:repeat(5,minmax(0,1fr))}
+.offStat b{color:#b42318}
+.offStat.on{border-color:#f04438!important;background:#fff1f0!important;box-shadow:0 0 0 3px rgba(240,68,56,.14)}
+.rosterHead{align-items:flex-end;gap:16px;margin-top:22px}
+.rosterHead label{min-width:220px}
+.calibrationCard{margin-top:22px;padding:20px;border:1px solid #b9d6f2;border-radius:18px;background:linear-gradient(145deg,#f4f9ff,#fff)}
+.calibrationCard h3{margin:0 0 6px;font-size:20px}
+.calibrationCard .headRow{align-items:flex-start}
+.calibrationProgress{display:flex;align-items:center;gap:10px;font-weight:700;color:#175cd3}
+.calibrationPulse{width:12px;height:12px;border-radius:50%;background:#1570ef;box-shadow:0 0 0 0 rgba(21,112,239,.45);animation:calibrationPulse 1.2s infinite}
+@keyframes calibrationPulse{70%{box-shadow:0 0 0 12px rgba(21,112,239,0)}100%{box-shadow:0 0 0 0 rgba(21,112,239,0)}}
+.calibrationResult{display:grid;gap:14px;margin-top:16px}
+.calibrationResult .stat small{display:block;margin-top:4px;color:#667085;line-height:1.45}
+@media(max-width:900px){.attStatsOff{grid-template-columns:repeat(2,minmax(0,1fr))}.rosterHead label{width:100%}.calibrationCard{padding:16px}.calibrationCard .headRow{display:grid}.calibrationCard .headRow .primary{width:100%}}
+@media(prefers-reduced-motion:reduce){.calibrationPulse{animation:none}}
+.evOff{background:#fee4e2!important;color:#b42318!important;border-color:#fecdca!important;font-weight:800}
