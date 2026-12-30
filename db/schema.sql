@@ -40,7 +40,12 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value JSONB NOT NULL)
 -- admin lama (tertinggi) -> super_admin; supervisor lama -> admin (input/monitor,
 -- tanpa gaji/pajak; approval kini Super Admin atau jabatan yang ditunjuk jalur).
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
-UPDATE users SET role='super_admin' WHERE role='admin';
+-- Hanya migrasi lama sekali: promosikan admin tertua HANYA bila belum ada
+-- super_admin sama sekali. Menjalankan migrate ulang tidak menaikkan Admin baru.
+UPDATE users SET role='super_admin'
+ WHERE role='admin'
+   AND NOT EXISTS (SELECT 1 FROM users WHERE role='super_admin')
+   AND id=(SELECT MIN(id) FROM users WHERE role='admin');
 UPDATE users SET role='admin' WHERE role='supervisor';
 ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('super_admin','admin','karyawan'));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS photo TEXT;

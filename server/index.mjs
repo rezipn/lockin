@@ -15,7 +15,8 @@ const SECRET = process.env.JWT_SECRET || 'dev-only-change-me';
 const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || path.join(root, 'uploads'));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-if (process.env.NODE_ENV === 'production' && (!process.env.DATABASE_URL || SECRET === 'dev-only-change-me' || SECRET.length < 32)) {
+const PRODUKSI_LIKE = process.env.NODE_ENV === 'production' || Boolean(process.env.DATABASE_URL || process.env.DOMAIN);
+if (PRODUKSI_LIKE && (!process.env.DATABASE_URL || SECRET === 'dev-only-change-me' || SECRET.length < 32)) {
   console.error('Production wajib DATABASE_URL dan JWT_SECRET acak minimal 32 karakter di .env. Berhenti.');
   process.exit(1);
 }
@@ -85,7 +86,7 @@ const auth = async (req, res, next) => {
 const hanya = (...roles) => (req, res, next) =>
   roles.includes(req.user.role) ? next() : res.status(403).json({ error: 'Akun Anda tidak punya izin untuk aksi ini.' });
 const buatTokenSesi = (user) => sign({ id:user.id, name:user.name, role:user.role, email:user.email,
-  employee_id:user.employee_id ?? null, photo:user.photo||null,
+  employee_id:user.employee_id ?? null,
   password_changed_at:user.password_changed_at||null, tv:Number(user.token_version ?? user.tv ?? 0),
   exp: Date.now() + 864e5 });
 const bungkus = (fn) => (req, res) => fn(req, res).catch((e) => {
@@ -308,6 +309,7 @@ function basisUrl(req) {
   const dariEnv = (process.env.APP_URL || '').trim().replace(/\/$/, '');
   if (dariEnv) return dariEnv;
   if (process.env.DOMAIN) return 'https://' + process.env.DOMAIN.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  if (pool || PRODUKSI_LIKE) throw new Error('APP_URL/DOMAIN wajib diisi untuk tautan email produksi.');
   return `${req.protocol}://${req.get('host')}`;
 }
 async function kirimEmailAkun({ to, name, purpose, link, expiresAt }) {
@@ -413,7 +415,7 @@ function batasiPercobaan(req, kunci, maks = 12, jendelaMs = 15 * 60 * 1000) {
 }
 async function verifikasiCaptcha(req, res) {
   if (!captchaSiap) {
-    if (process.env.NODE_ENV === 'production' && captchaWajib) {
+    if (PRODUKSI_LIKE && captchaWajib) {
       res.status(503).json({ error: 'Captcha produksi belum dikonfigurasi di server. Hubungi IT.' }); return false;
     }
     if (req.body?.captchaSimulation !== true) {
@@ -504,7 +506,7 @@ app.post('/api/auth/setup', bungkus(async (req, res) => {
   if (!name || !emailValid(email)) { catatPercobaanGagal(req,'setup'); return res.status(400).json({ error: 'Nama dan email valid Super Admin wajib diisi. ID karyawan dibuat otomatis mulai JWN0000.' }); }
   if (password.length < 8) return res.status(400).json({ error: 'Kata sandi Super Admin minimal 8 karakter.' });
   if (password !== konfirmasi) return res.status(400).json({ error: 'Konfirmasi kata sandi tidak sama.' });
-  if (process.env.NODE_ENV === 'production') {
+  if (PRODUKSI_LIKE) {
     const wajib = process.env.SETUP_TOKEN || '';
     const diberi = typeof req.body?.setup_token === 'string' ? req.body.setup_token : '';
     const cocok = wajib.length >= 16 && diberi.length === wajib.length
@@ -687,9 +689,19 @@ app.post('/api/accounts/invite', auth, hanya('super_admin', 'admin'), bungkus(as
   if (!emp) return res.status(404).json({ error: 'Karyawan tidak ditemukan atau sudah tidak aktif.' });
   if (emp.status === 'Resign' || emp.resign_date) return res.status(400).json({ error: 'Karyawan resign tidak dibuatkan akun login. Aktifkan kembali dulu bila memang kembali bekerja.' });
   let u = null;
+  const jagaUndanganPending = (daftar) => {
+    const pending = daftar.find((x) => !x.activated_at);
+    if (!pending) return null;
+    if (req.user.role === 'admin' && pending.role !== 'karyawan')
+      return 'Admin tidak boleh mengubah undangan pending Admin/Super Admin.';
+    if (Number(pending.employee_id) !== employeeId || pending.email !== email)
+      return 'Email/karyawan ini sudah punya undangan pending berbeda. Gunakan Kirim ulang undangan.';
+    return null;
+  };
   if (!pool) {
     const bentrok = demo.users.filter((x) => x.email === email || Number(x.employee_id) === employeeId);
     if (bentrok.some((x) => x.activated_at)) return res.status(409).json({ error: 'Karyawan/email ini sudah punya akun aktif.' });
+    const tolak = jagaUndanganPending(bentrok); if (tolak) return res.status(409).json({ error: tolak });
     u = bentrok[0] || null;
     if (u) Object.assign(u, { email, name: emp.name, role, employee_id: employeeId, invited_by: req.user.id, invited_at: new Date().toISOString() });
     else { u = { id: ++demo.seq, email, password: null, name: emp.name, role, employee_id: employeeId,
@@ -700,6 +712,7 @@ app.post('/api/accounts/invite', auth, hanya('super_admin', 'admin'), bungkus(as
       'SELECT * FROM users WHERE lower(email)=$1 OR employee_id=$2 LIMIT 2', [email, employeeId]);
     if (bentrok.some((x) => x.activated_at)) return res.status(409).json({ error: 'Karyawan/email ini sudah punya akun aktif.' });
     if (bentrok.length > 1) return res.status(409).json({ error: 'Email dan karyawan terhubung ke akun berbeda. Periksa data akun dulu.' });
+    const tolak = jagaUndanganPending(bentrok); if (tolak) return res.status(409).json({ error: tolak });
     if (bentrok[0]) {
       const { rows } = await pool.query(
         'UPDATE users SET email=$1,name=$2,role=$3,employee_id=$4,invited_by=$5,invited_at=now() WHERE id=$6 RETURNING *',
@@ -1364,6 +1377,8 @@ app.get('/api/attendance', auth, bungkus(async (req, res) => {
     if (tanggal) { nilai.push(tanggal); syarat.push(`a.work_date=$${nilai.length}`); }
     if (dari) { nilai.push(dari); syarat.push(`a.work_date>=$${nilai.length}`); }
     if (sampai) { nilai.push(sampai); syarat.push(`a.work_date<=$${nilai.length}`); }
+    if (req.user.role === 'karyawan') { nilai.push(req.user.employee_id); syarat.push(`a.employee_id=$${nilai.length}`); }
+    else if (req.query.employee_id) { nilai.push(Number(req.query.employee_id)); syarat.push(`a.employee_id=$${nilai.length}`); }
     nilai.push(limit);
     rows = (await pool.query(
       `SELECT a.*, e.name AS employee_name FROM attendance a LEFT JOIN employees e ON e.id=a.employee_id
@@ -1380,21 +1395,27 @@ app.get('/api/attendance', auth, bungkus(async (req, res) => {
   rows = rows.slice(0, limit).map((a) => ({
     ...a,
     work_date: String(a.work_date).slice(0, 10),
-    selfie_url: a.selfie_path && req.user.role !== 'karyawan' ? `/api/attendance/selfie/${a.selfie_path}` : null,
+    selfie_url: a.selfie_path ? `/api/attendance/selfie/${a.selfie_path}` : null,
     selfie_path: undefined,
   }));
   res.json(rows);
 }));
 
 // Lihat selfie: hanya Super Admin/Admin, nama file dijaga dari path traversal.
-app.get('/api/attendance/selfie/:file', auth, hanya('super_admin', 'admin'), (req, res) => {
+app.get('/api/attendance/selfie/:file', auth, bungkus(async (req, res) => {
   const nama = path.basename(req.params.file);
+  if (req.user.role === 'karyawan') {
+    let milik = false;
+    if (!pool) milik = demo.attendance.some((a)=>a.selfie_path===nama && Number(a.employee_id)===Number(req.user.employee_id));
+    else milik = Boolean((await pool.query('SELECT 1 FROM attendance WHERE selfie_path=$1 AND employee_id=$2 LIMIT 1',[nama,req.user.employee_id])).rows[0]);
+    if (!milik) return res.status(403).json({ error:'Selfie ini bukan milik Anda.' });
+  }
   if (!/^[\w.-]+\.jpg$/.test(nama)) return res.status(400).json({ error: 'Nama file tidak valid.' });
   const penuh = path.resolve(UPLOAD_DIR, nama);
   if (!penuh.startsWith(UPLOAD_DIR + path.sep) || !fs.existsSync(penuh))
     return res.status(404).json({ error: 'Foto selfie tidak ditemukan.' });
   res.type('jpg').sendFile(penuh);
-});
+}));
 
 
 // Edit/hapus absensi oleh Super Admin/Admin: override tersimpan server +
@@ -1460,11 +1481,26 @@ app.post('/api/requests', auth, bungkus(async (req, res) => {
   const pemohon = employeeId ? await ambilKaryawan(employeeId) : null;
   if (!pemohon) return res.status(400).json({ error: 'Pilih karyawan yang mengajukan.' });
   employeeId = Number(employeeId);
-  const policy = teks(req.body?.policy, 80) || (kind === 'Cuti' ? 'Cuti Tahunan' : '');
+  const POLICY_VALID = { Cuti:['Cuti Tahunan','Cuti Melahirkan','Izin Khusus'],
+    Sakit:['Sakit Dengan Surat Dokter','Sakit Tanpa Surat Dokter'], Izin:['Izin Khusus','Cuti Tahunan'] };
+  let policy = teks(req.body?.policy, 80) || (kind === 'Cuti' ? 'Cuti Tahunan' : '');
+  if (POLICY_VALID[kind] && !POLICY_VALID[kind].includes(policy))
+    return res.status(400).json({ error:'Kebijakan tidak dikenal untuk jenis pengajuan ini.' });
+  if (kind === 'Cuti' && policy !== 'Cuti Melahirkan') policy = policy === 'Izin Khusus' ? policy : 'Cuti Tahunan';
   const endDate = /^\d{4}-\d{2}-\d{2}$/.test(teks(req.body?.end_date, 10)) ? teks(req.body?.end_date, 10) : date;
   if (endDate < date) return res.status(400).json({ error:'Tanggal akhir tidak boleh sebelum tanggal mulai.' });
-  const days = Math.max(1, Math.min(365, Number(req.body?.days) ||
-    Math.round((new Date(endDate) - new Date(date)) / 86400000) + 1));
+  // Hari selalu dihitung server dari tanggal; angka days dari klien diabaikan.
+  const days = Math.round((new Date(endDate) - new Date(date)) / 86400000) + 1;
+  if (days > 365) return res.status(400).json({ error:'Rentang pengajuan maksimal 365 hari.' });
+  if (['Cuti','Sakit','Izin'].includes(kind)) {
+    let semua;
+    if (!pool) semua = demo.requests;
+    else semua = (await pool.query('SELECT * FROM requests WHERE employee_id=$1',[employeeId])).rows;
+    const tumpang = semua.find((r)=>Number(r.employee_id)===employeeId && ['Cuti','Sakit','Izin'].includes(r.kind)
+      && ['Menunggu','Disetujui'].includes(r.status)
+      && String(r.request_date).slice(0,10) <= endDate && String(r.end_date||r.request_date).slice(0,10) >= date);
+    if (tumpang) return res.status(400).json({ error:'Tanggal bentrok dengan pengajuan '+tumpang.kind+' yang masih '+tumpang.status+'.' });
+  }
   const detailMasuk = (req.body?.detail && typeof req.body.detail==='object' && !Array.isArray(req.body.detail)) ? req.body.detail : {};
   if (JSON.stringify(detailMasuk).length > 50000) return res.status(413).json({error:'Detail pengajuan terlalu besar.'});
   const lampiranMasuk = Array.isArray(req.body?.attachments) ? req.body.attachments.slice(0,5) : [];
