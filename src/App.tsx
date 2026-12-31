@@ -942,7 +942,7 @@ export default function App(){
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
  const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attStatFilter,setAttStatFilter]=useState(''); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
  const [settings,setSettings]=useState(()=>{const tersimpan:any=load('settings',{});const lat=Number(tersimpan?.lat),lng=Number(tersimpan?.lng),radius=Number(tersimpan?.radius);
-  return {company:'PT Jumpwin Sports Indonesia',gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',toleransiTelatMenit:5,tarifLemburPerJam:25000,potonganTelatPerMenit:1000,cutiTahunanPerTahun:12,...tersimpan,
+  return {company:'PT Jumpwin Sports Indonesia',gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',toleransiTelatMenit:5,otpEmailEnabled:true,tarifLemburPerJam:25000,potonganTelatPerMenit:1000,cutiTahunanPerTahun:12,...tersimpan,
     lat:Number.isFinite(lat)&&lat>=-90&&lat<=90?lat:-6.9667,
     lng:Number.isFinite(lng)&&lng>=-180&&lng<=180?lng:110.4167,
     radius:Number.isFinite(radius)&&radius>=10&&radius<=5000?radius:200}});
@@ -994,6 +994,8 @@ export default function App(){
  // nominal gaji + nomor rekening tidak boleh menetap di browser demo.
  const [snapshotGaji,setSnapshotGaji]=useState<any>(null);
  const [loginPw,setLoginPw]=useState('');
+ const [otpChallenge,setOtpChallenge]=useState<any>(null); const [otpDigits,setOtpDigits]=useState<string[]>(['','','','','','']);
+ const [otpRemember,setOtpRemember]=useState(true); const [otpBusy,setOtpBusy]=useState(false); const [otpSeconds,setOtpSeconds]=useState(0);
  const [setupServer,setSetupServer]=useState<boolean|null>(null);
  const [setupForm,setSetupForm]=useState({name:'',email:'',nik:'JWN0000',phone:'',dept:'HR & GA',password:'',confirmation:'',setupToken:''});
  const [setupBusy,setSetupBusy]=useState(false); const [peranWizard,setPeranWizard]=useState('karyawan');
@@ -1035,6 +1037,8 @@ export default function App(){
  useEffect(()=>{if(token)localStorage.setItem('lockin-token',token);else localStorage.removeItem('lockin-token')},[token]);
  useEffect(()=>{if(mode==='lokal'){localStorage.setItem('lockin-holidays',JSON.stringify(holidays));localStorage.setItem('lockin-masterItems',JSON.stringify(masterItems));localStorage.setItem('lockin-prorateRows',JSON.stringify(prorateRows));localStorage.setItem('lockin-announcements',JSON.stringify(announcements))}},[holidays,masterItems,prorateRows,announcements,mode]);
  useEffect(()=>{if(promoPause||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const t=setInterval(()=>setSlide(s=>(s+1)%SPONSOR.length),5000);return ()=>clearInterval(t)},[promoPause]);
+ useEffect(()=>{if(!otpChallenge)return;const hitung=()=>{const akhir=Number(otpChallenge.resendAt||0);setOtpSeconds(Math.max(0,Math.ceil((akhir-Date.now())/1000)))};
+   hitung();const t=setInterval(hitung,500);return ()=>clearInterval(t)},[otpChallenge]);
  useEffect(()=>{if(view!=='profile')return;if(profilPertama.current){profilPertama.current=false;return}
    if(window.innerWidth>900)return;const t=setTimeout(()=>document.querySelector('.profileMain')?.scrollIntoView({behavior:'smooth',block:'start'}),80);return ()=>clearTimeout(t)},[view,profileTab,umumTab,waktuTab]);
  // Ripple halus dari titik kursor/sentuhan untuk navigasi (sidebar, topbar, bottom nav)
@@ -1195,6 +1199,71 @@ export default function App(){
    sc.addEventListener('load',render); render();
    return ()=>{sc?.removeEventListener('load',render); try{if(id!=null&&w.turnstile)w.turnstile.remove(id)}catch{}};
  },[captchaCfg,user,loginMode]);
+ const samarkanEmail=(email:string)=>{const[nama,domain]=String(email||'').split('@');if(!nama||!domain)return'email terdaftar';
+   return (nama.length<=2?nama[0]+'*':nama.slice(0,2)+'*'.repeat(Math.min(6,nama.length-2)))+'@'+domain};
+ const bacaBrowserDipercayaLokal=()=>{try{const v=JSON.parse(localStorage.getItem('lockin-trusted-browser')||'null');
+   return v&&Number(v.expiresAt)>Date.now()?v:null}catch{return null}};
+ const simpanBrowserDipercayaLokal=async(akun:any)=>{const token=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
+   localStorage.setItem('lockin-trusted-browser',JSON.stringify({accountId:akun.id,email:akun.email,tokenHash:await hashDemo(token),expiresAt:Date.now()+30*24*3600*1000}))};
+ const cabutBrowserDipercayaLokal=()=>{try{localStorage.removeItem('lockin-trusted-browser')}catch{}};
+ const mulaiTantanganOtp=async(akun:any)=>{
+   const kode=String(Math.floor(Math.random()*1000000)).padStart(6,'0');
+   const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+   setOtpDigits(['','','','','','']);setOtpRemember(true);setLoginPw('');
+   setOtpChallenge({local:true,id,accountId:akun.id,email:akun.email,maskedEmail:samarkanEmail(akun.email),
+     codeHash:await hashDemo(id+':'+akun.id+':'+kode),demoOtp:kode,demo:true,emailSent:false,
+     expiresAt:Date.now()+5*60*1000,lastSentAt:Date.now(),resendAt:Date.now()+60*1000,attempts:0,resends:0});
+ };
+ const selesaikanMasukServer=async(j:any)=>{
+   setToken(j.token);setOtpChallenge(null);setOtpDigits(['','','','','','']);setLoginPw('');
+   setUser({name:j.user.name,role:ROLE_LABEL[j.user.role]||j.user.role,roleKey:j.user.role,email:j.user.email,employeeId:j.user.employee_id,photo:j.user.photo||'',passwordChangedAt:j.user.password_changed_at||''});
+   await muatServer(j.token);say('Berhasil masuk. Data dimuat dari server.');
+ };
+ const verifikasiOtp=async()=>{
+   if(!otpChallenge||otpBusy)return;
+   const kode=otpDigits.join('');
+   if(!/^\d{6}$/.test(kode)){setApiError('Masukkan kode OTP 6 digit dari email Anda.');tandaiSalah('.otpBoxes input','Kode OTP wajib 6 digit.');return}
+   setOtpBusy(true);setApiError('');
+   try{
+     if(otpChallenge.local){
+       if(Date.now()>otpChallenge.expiresAt)throw new Error('Kode OTP sudah kedaluwarsa. Tekan Kirim ulang kode atau masuk ulang.');
+       if(otpChallenge.attempts>=5)throw new Error('Kode OTP dibatalkan karena terlalu banyak percobaan salah. Masuk ulang untuk meminta kode baru.');
+       const cocok=await hashDemo(otpChallenge.id+':'+otpChallenge.accountId+':'+kode)===otpChallenge.codeHash;
+       if(!cocok){const attempts=otpChallenge.attempts+1;setOtpChallenge({...otpChallenge,attempts});
+         throw new Error(attempts>=5?'Kode OTP salah dan sudah dibatalkan. Masuk ulang untuk meminta kode baru.':`Kode OTP salah. Sisa percobaan ${5-attempts} kali.`)}
+       const akun=akunLogin.find((a:any)=>a.id===otpChallenge.accountId&&a.status==='Aktif');
+       if(!akun)throw new Error('Akun tidak ditemukan. Masuk ulang.');
+       if(otpRemember)await simpanBrowserDipercayaLokal(akun);
+       setOtpChallenge(null);setOtpDigits(['','','','','','']);
+       setUser({name:akun.name,role:ROLE_LABEL[akun.role],roleKey:akun.role,email:akun.email,employeeId:akun.employee_id});
+       say(otpRemember?'OTP benar. Browser ini dipercaya 30 hari.':'OTP benar. Browser ini tidak disimpan sebagai browser dipercaya.');
+       return;
+     }
+     const j=await api('/api/auth/otp/verify','',{method:'POST',body:JSON.stringify({challengeId:otpChallenge.challengeId,code:kode,rememberBrowser:otpRemember})});
+     await selesaikanMasukServer(j);
+   }catch(err){gagal(err)}finally{setOtpBusy(false)}
+ };
+ const kirimUlangOtp=async()=>{
+   if(!otpChallenge||otpBusy||otpSeconds>0)return;
+   setOtpBusy(true);setApiError('');
+   try{
+     if(otpChallenge.local){
+       if(otpChallenge.resends>=3)throw new Error('Batas kirim ulang OTP tercapai. Masuk ulang setelah beberapa menit.');
+       const akun=akunLogin.find((a:any)=>a.id===otpChallenge.accountId);
+       if(!akun)throw new Error('Akun tidak ditemukan. Masuk ulang.');
+       const kode=String(Math.floor(Math.random()*1000000)).padStart(6,'0');
+       setOtpDigits(['','','','','','']);
+       setOtpChallenge({...otpChallenge,demoOtp:kode,codeHash:await hashDemo(otpChallenge.id+':'+akun.id+':'+kode),
+         expiresAt:Date.now()+5*60*1000,lastSentAt:Date.now(),resendAt:Date.now()+60*1000,attempts:0,resends:otpChallenge.resends+1});
+       setLoginInfo('MODE DEMO: email tidak dikirim. Kode demo baru ditampilkan di layar ini untuk presentasi.');
+       return;
+     }
+     const j=await api('/api/auth/otp/resend','',{method:'POST',body:JSON.stringify({challengeId:otpChallenge.challengeId})});
+     setOtpDigits(['','','','','','']);
+     setOtpChallenge({...otpChallenge,...j,resendAt:Date.now()+(Number(j.resendAfterSeconds)||60)*1000});
+     setLoginInfo(j.demo?'MODE DEMO: email tidak dikirim. Kode demo baru ditampilkan di layar ini untuk presentasi.':'Kode OTP baru sudah dikirim ke email terdaftar.');
+   }catch(err){gagal(err)}finally{setOtpBusy(false)}
+ };
  const masuk=async()=>{
    const identifier=loginMode==='employee'?loginId.trim():loginMode==='phone'?loginPhone.trim():loginEmail.trim();
    if(!identifier){const m=loginLang==='id'?'Identitas wajib diisi dulu.':'Enter your identifier first.';setApiError(m);tandaiSalah('[data-login-field="identifier"]',m);return}
@@ -1212,13 +1281,20 @@ export default function App(){
            ?[emps.find(e=>e.id===a.employee_id)?.nik,emps.find(e=>e.id===a.employee_id)?.sourceId].some(v=>(normalisasiIdKaryawan(v)||String(v||'').replace(/\s+/g,'').toUpperCase())===(normalisasiIdKaryawan(identifier)||identifier.replace(/\s+/g,'').toUpperCase()))
            :norm(emps.find(e=>e.id===a.employee_id)?.phone||'')===norm(identifier)));
        if(!akun||akun.passwordHash!==await hashDemo(loginPw))throw new Error('Identitas atau kata sandi salah. Akun yang baru diundang harus diaktifkan dulu lewat tautan aktivasi.');
+       const dipercaya=bacaBrowserDipercayaLokal();
+       if(settings.otpEmailEnabled!==false&&!(dipercaya&&Number(dipercaya.accountId)===Number(akun.id)&&dipercaya.email===akun.email)){
+         await mulaiTantanganOtp(akun);return;
+       }
+       setLoginPw('');
        setUser({name:akun.name,role:ROLE_LABEL[akun.role],roleKey:akun.role,email:akun.email,employeeId:akun.employee_id});
        return;
      }
      const j=await api('/api/auth/login','',{method:'POST',body:JSON.stringify({identifierType:loginMode,identifier,email:loginEmail,password:loginPw,captchaToken,captchaSimulation:!captchaCfg?.captcha?.siteKey&&captchaOk})});
-     setToken(j.token);
-     setUser({name:j.user.name,role:ROLE_LABEL[j.user.role]||j.user.role,roleKey:j.user.role,email:j.user.email,employeeId:j.user.employee_id,photo:j.user.photo||'',passwordChangedAt:j.user.password_changed_at||''});
-     await muatServer(j.token); say('Berhasil masuk. Data dimuat dari server.');
+     if(j.otpRequired){setOtpDigits(['','','','','','']);setOtpRemember(true);setLoginPw('');
+       setOtpChallenge({...j,resendAt:Date.now()+(Number(j.resendAfterSeconds)||60)*1000});
+       setLoginInfo(j.demo?'MODE DEMO: email tidak dikirim karena server demo belum memakai SMTP. Kode demo ditampilkan untuk presentasi.':'');
+       return}
+     await selesaikanMasukServer(j);
    }catch(e){gagal(e);setCaptchaOk(false);setCaptchaToken('')}finally{setLoginBusy(false)}
  };
  const lupaSandi=async()=>{
@@ -1290,7 +1366,7 @@ export default function App(){
        const akun=akunLogin.find((a:any)=>a.token===aktivasi.token&&a.status!=='Aktif'&&new Date(a.expiresAt).getTime()>Date.now());
        if(!akun)throw new Error('Tautan sudah kedaluwarsa atau sudah dipakai. Minta Super Admin/Admin mengirim ulang undangan.');
        const aktif={...akun,status:'Aktif',token:'',passwordHash:await hashDemo(aktivasiPw),activated_at:new Date().toISOString()};
-       setAkunLogin(akunLogin.map((a:any)=>a.id===akun.id?aktif:a));
+       setAkunLogin(akunLogin.map((a:any)=>a.id===akun.id?aktif:a));await simpanBrowserDipercayaLokal(aktif);
        setUser({name:akun.name,role:ROLE_LABEL[akun.role],roleKey:akun.role,email:akun.email,employeeId:akun.employee_id});
        history.replaceState(null,'',location.pathname+location.search);setAktivasi(null);
        say('Akun berhasil diaktifkan. Kamu sudah masuk.');
@@ -1315,7 +1391,7 @@ export default function App(){
        if(akunLogin.length)throw new Error('Akun sudah ada. Setup Super Admin hanya untuk Lockin yang masih kosong.');
        const emp:Emp={id:Date.now(),nik,name:nama,dept:setupForm.dept,level:'Manajer',status:'Tetap',gender:'',shift:'Kantor',join:today(),leaveBalance:0,email,phone:setupForm.phone.trim()};
        const akun={id:Date.now()+1,name:nama,email,role:'super_admin',employee_id:emp.id,employee_name:nama,employee_code:nik,status:'Aktif',passwordHash:await hashDemo(setupForm.password),activated_at:new Date().toISOString()};
-       simpanNomorIdBerikutnya(1);setEmps([emp]);setAkunLogin([akun]);
+       simpanNomorIdBerikutnya(1);setEmps([emp]);setAkunLogin([akun]);await simpanBrowserDipercayaLokal(akun);
        setUser({name:nama,role:ROLE_LABEL.super_admin,roleKey:'super_admin',email,employeeId:emp.id});
      }
      setSetupForm({...setupForm,password:'',confirmation:'',setupToken:''});
@@ -1352,6 +1428,42 @@ export default function App(){
        <div className="captchaMark"><Icon n="check" size={25}/><b>Lockin Verify</b><small>{en?'Demo simulation':'Simulasi demo'}</small></div></>}
    </div>;
    const passwordField=<label className="loginField"><span>{en?'Password':'Kata sandi'}</span><span className="pwWrap"><input data-login-field="password" type={showPw?'text':'password'} autoComplete="current-password" value={loginPw} onChange={e=>setLoginPw(e.target.value)} onKeyDown={e=>e.key==='Enter'&&masuk()}/><button type="button" aria-label={showPw?(en?'Hide password':'Sembunyikan kata sandi'):(en?'Show password':'Tampilkan kata sandi')} onClick={()=>setShowPw(!showPw)}><Icon n="eye" size={21}/></button></span></label>;
+   if(otpChallenge){
+     const aturDigit=(i:number,v:string)=>{
+       const bersih=v.replace(/\D/g,'');
+       if(bersih.length>1){const potong=bersih.slice(0,6).split('');const baru=[...otpDigits];
+         potong.forEach((d,j)=>{if(i+j<6)baru[i+j]=d});setOtpDigits(baru);
+         document.querySelector<HTMLInputElement>(`[data-otp-index="${Math.min(5,i+potong.length)}"]`)?.focus();return}
+       const baru=[...otpDigits];baru[i]=bersih;setOtpDigits(baru);
+       if(bersih&&i<5)document.querySelector<HTMLInputElement>(`[data-otp-index="${i+1}"]`)?.focus();
+     };
+     return <div className="loginPage"><main className="loginMain"><section className="loginCard activationCard otpCard reveal" aria-label="Verifikasi OTP email Lockin">
+       <div className="loginBrand"><div className="brandLockin"><img className="lockinLogo" src="lockin-logo.svg" alt="Logo Lockin"/><div><span>lockin</span><b>account</b></div></div></div>
+       <h1>Masukkan OTP untuk melakukan verifikasi</h1>
+       <p className="otpIntro">{otpChallenge.demo
+         ?<>MODE DEMO · EMAIL TIDAK DIKIRIM. Di VPS, OTP dikirim ke <b>{otpChallenge.maskedEmail}</b>. Untuk presentasi, kode demo ditampilkan di bawah.</>
+         :<>OTP telah dikirim melalui email ke <b>{otpChallenge.maskedEmail}</b>. Verifikasi ini diperlukan karena perusahaan Anda telah mengaktifkan autentikasi dua faktor untuk browser baru.</>}</p>
+       {otpChallenge.demo&&<div className="banner warn otpDemo" role="status"><Icon n="warn" size={17}/><span><b>DEMO · DATA DUMMY</b><br/>Kode demo: <code>{otpChallenge.demoOtp}</code>. Ini bukan email nyata dan tidak boleh dipakai di production.</span></div>}
+       {apiError&&<div className="banner error" role="alert">{apiError}</div>}
+       {loginInfo&&<div className="banner info" role="status">{loginInfo}</div>}
+       <div className="otpBoxes" role="group" aria-label="Kode OTP 6 digit">
+         {otpDigits.map((d,i)=><input key={i} data-otp-index={i} value={d} inputMode="numeric" autoComplete={i===0?'one-time-code':'off'}
+           aria-label={'Digit OTP '+(i+1)} maxLength={6} autoFocus={i===0}
+           onChange={e=>aturDigit(i,e.target.value)}
+           onKeyDown={e=>{if(e.key==='Enter')verifikasiOtp();
+             if(e.key==='Backspace'&&!otpDigits[i]&&i>0)document.querySelector<HTMLInputElement>(`[data-otp-index="${i-1}"]`)?.focus()}}/>)}
+       </div>
+       <label className="check otpRemember"><input type="checkbox" checked={otpRemember} onChange={e=>setOtpRemember(e.target.checked)}/>
+         <span>Jangan tanyakan lagi di browser ini<small>Browser dipercaya 30 hari dan bisa dicabut dari Pengaturan Akun.</small></span></label>
+       <button className="loginSubmit" disabled={otpBusy} onClick={verifikasiOtp}>{otpBusy?'Memverifikasi…':'Verifikasi'}</button>
+       <p className="otpResend">Tidak menerima OTP? {otpSeconds>0
+         ?<span>Kirim ulang dalam 00:{String(otpSeconds).padStart(2,'0')}</span>
+         :<button type="button" disabled={otpBusy} onClick={kirimUlangOtp}>Kirim ulang kode</button>}</p>
+       <div className="otpDivider"><span>atau</span></div>
+       <button type="button" className="otpBack" disabled={otpBusy} onClick={()=>{setOtpChallenge(null);setOtpDigits(['','','','','','']);setApiError('');setLoginInfo('')}}>Kembali ke halaman masuk</button>
+       <p className="loginHint">Kode berlaku 5 menit, sekali pakai, maksimal 5 percobaan salah. Jangan bagikan OTP kepada siapa pun.</p>
+     </section></main>{toast&&<div className="toast">{toast}</div>}</div>;
+   }
    if(aktivasi){
      return <div className="loginPage"><main className="loginMain"><section className="loginCard activationCard reveal" aria-label="Aktivasi akun Lockin">
        <div className="loginBrand"><div className="brandLockin"><img className="lockinLogo" src="lockin-logo.svg" alt="Logo Lockin"/><div><span>lockin</span><b>account</b></div></div></div>
@@ -1409,7 +1521,7 @@ export default function App(){
          <p className="loginModeLine"><span className={'modeTag '+(server?'server':'local')}>{mode==='memeriksa'?(en?'Checking server…':'Memeriksa server…'):modeLabel}</span>{!server&&<small>MODE LOKAL · BROWSER INI</small>}</p>
          {mode==='lokal'&&<section className="sampleLogin" aria-label="Akun data contoh">
            <b>Data contoh sudah aktif</b>
-           <p>Rezi = Super Admin (JWN0000) · Redo = Admin (JWN0001) · 5 karyawan dummy (JWN0002–JWN0006). Belum ada data absensi. Semua akun sudah aktif, jadi tidak perlu aktivasi email.</p>
+           <p>Rezi = Super Admin (JWN0000) · Redo = Admin (JWN0001) · 5 karyawan dummy (JWN0002–JWN0006). Belum ada data absensi. Semua akun sudah aktif, jadi tidak perlu aktivasi email. Browser baru tetap diminta OTP demo berlabel jelas; email asli tidak dikirim dari Pages.</p>
            <p>Kata sandi semua akun contoh: <code>{KATA_SANDI_CONTOH}</code></p>
            <div>
              {AKUN_CONTOH.slice(0,3).map(a=><button type="button" key={a.id} onClick={()=>{setLoginMode('email');setLoginEmail(a.email||'');setLoginPw(KATA_SANDI_CONTOH);setApiError('');setLoginInfo('Akun contoh '+a.name+' terisi. Centang “Saya bukan robot”, lalu klik Masuk.')}}>{a.name} · {ROLE_LABEL[a.role]}</button>)}
@@ -3491,7 +3603,7 @@ export default function App(){
             if(j.token){setToken(j.token);localStorage.setItem('lockin-token',j.token)}setUser({...user,passwordChangedAt:j.password_changed_at});}catch(err){return gagal(err)}}
           else{const akunSaya=akunLogin.find((a:any)=>a.email===user.email||a.employee_id===user.employeeId);
             if(!akunSaya||akunSaya.passwordHash!==await hashDemo(saatIni)){tandaiSalahForm(e.currentTarget,'saatIni','Kata sandi saat ini salah.');return say('Kata sandi saat ini salah.');}
-            const hashBaru=await hashDemo(baru);setAkunLogin(akunLogin.map((a:any)=>a.id===akunSaya.id?{...a,passwordHash:hashBaru,password_changed_at:new Date().toISOString()}:a));
+            const hashBaru=await hashDemo(baru);cabutBrowserDipercayaLokal();setAkunLogin(akunLogin.map((a:any)=>a.id===akunSaya.id?{...a,passwordHash:hashBaru,password_changed_at:new Date().toISOString()}:a));
             setUser({...user,passwordChangedAt:new Date().toISOString()});}
           (e.target as HTMLFormElement).reset();say('Kata sandi berhasil diganti.');}}>
           <label>Kata sandi saat ini<input name="saatIni" type="password" autoComplete="current-password" required/></label>
@@ -3505,6 +3617,12 @@ export default function App(){
           <button className="primary" onClick={()=>go('payroll')}>{isKaryawan?'Lihat slip gaji saya':'Lihat penggajian & pajak'}</button></>}
         <h3 className="appsTitle">Sesi</h3>
         <p className="muted">Mode: {modeLabel} · {settings.company}</p>
+        <p className="muted">OTP email browser baru: <b>{settings.otpEmailEnabled!==false?'Aktif':'Nonaktif'}</b>. Browser yang dipercaya berlaku 30 hari.</p>
+        <div className="row wrap"><button type="button" className="danger" onClick={async()=>{
+          if(!confirm('Cabut browser dipercaya akun Anda? Login berikutnya wajib OTP email.'))return;
+          try{if(server){const j=await api('/api/auth/trusted-browsers/revoke',token,{method:'POST',body:'{}'});say(j.message)}
+            else{cabutBrowserDipercayaLokal();say('Browser dipercaya demo lokal sudah dicabut. Login berikutnya wajib OTP demo.')}}
+          catch(err){gagal(err)}}}>Cabut browser dipercaya</button></div>
         <button onClick={keluar}><Icon n="logout" size={17}/> Keluar</button>
       </div>
     </div>
@@ -3570,7 +3688,7 @@ export default function App(){
 
   {view==='settings'&&<section className="card reveal"><h1 className="pageTitle">Pengaturan{settingsTab==='akun'?' · Akun Login & Aktivasi':settingsTab==='approval'?' · Jalur Approval':settingsTab==='akses'?' · 3 Akses Lockin':' · Umum & GPS'}</h1>
     {!isSuper&&<div className="banner warn">Pengaturan perusahaan & jalur approval hanya diubah Super Admin. {isAdmin?'Admin tetap bisa input karyawan, saldo cuti, absensi, dan jadwal.':''}</div>}
-    {settingsTab==='umum'&&<><form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on',toleransiTelatMenit:Math.min(240,Math.max(0,Math.round(Number(f.get('toleransiTelatMenit'))||0))),potonganTelatPerMenit:Math.max(0,Number(f.get('potonganTelatPerMenit'))||0),tarifLemburPerJam:Math.max(0,Number(f.get('tarifLemburPerJam'))||0),cutiTahunanPerTahun:Math.max(0,Number(f.get('cutiTahunanPerTahun'))||0)};
+    {settingsTab==='umum'&&<><form className="formGrid" onSubmit={async e=>{e.preventDefault();if(!isSuper)return say('Hanya Super Admin yang bisa mengubah pengaturan.');const f=new FormData(e.currentTarget);const baru={...settings,company:String(f.get('company')),lat:Number(f.get('lat')),lng:Number(f.get('lng')),radius:Number(f.get('radius')),gpsAccuracyMax:Number(f.get('gpsAccuracyMax')),radiusStrict:f.get('radiusStrict')==='on',selfie:f.get('selfie')==='on',gps:f.get('gps')==='on',toleransiTelatMenit:Math.min(240,Math.max(0,Math.round(Number(f.get('toleransiTelatMenit'))||0))),potonganTelatPerMenit:Math.max(0,Number(f.get('potonganTelatPerMenit'))||0),tarifLemburPerJam:Math.max(0,Number(f.get('tarifLemburPerJam'))||0),cutiTahunanPerTahun:Math.max(0,Number(f.get('cutiTahunanPerTahun'))||0),otpEmailEnabled:f.get('otpEmailEnabled')==='on'};
       if(server){try{const tersimpan=await api('/api/settings',token,{method:'PUT',body:JSON.stringify(baru)});
         setSettings((lama:any)=>({...lama,...tersimpan,quota:'unlimited'}));await muatServer(token)}catch(err){return gagal(err)}}
       else{simpanSettingsLokal(baru);setSettings(baru)}
@@ -3584,6 +3702,7 @@ export default function App(){
       <label className="check"><input name="radiusStrict" type="checkbox" defaultChecked={settings.radiusStrict!==false}/> Radius ketat: jarak + akurasi GPS harus ≤ radius</label>
       <label className="check"><input name="selfie" type="checkbox" defaultChecked={settings.selfie}/> Tampilkan swafoto opsional</label>
       <label className="check"><input name="gps" type="checkbox" defaultChecked={settings.gps}/> Wajib GPS</label>
+      <label className="check"><input name="otpEmailEnabled" type="checkbox" defaultChecked={settings.otpEmailEnabled!==false}/> OTP email untuk login browser baru<small className="muted">Setelah kata sandi benar, browser yang belum dipercaya wajib memasukkan OTP 6 digit dari email. Browser yang dicentang dipercaya 30 hari. Di Pages/demo email tidak dikirim dan kode demo diberi label jelas.</small></label>
       <label>Toleransi keterlambatan (menit)<input name="toleransiTelatMenit" type="number" min="0" max="240" step="1" defaultValue={settings.toleransiTelatMenit??5} required/><small className="muted">Default 5 menit, berlaku semua shift. Masuk dalam toleransi = Tepat waktu tanpa potongan. Lewat toleransi = Telat, potongan dihitung dari awal jam masuk shift.</small></label>
       <label>Potongan telat (Rp/menit, dari awal shift)<input name="potonganTelatPerMenit" type="number" min="0" defaultValue={settings.potonganTelatPerMenit??1000}/></label>
       <label>Tarif lembur (Rp/jam, dari clock out user)<input name="tarifLemburPerJam" type="number" min="0" defaultValue={settings.tarifLemburPerJam??25000}/></label>
@@ -3627,11 +3746,17 @@ export default function App(){
     {configStatus&&<div className="grid3">
       <div className="stat"><span>Database</span><b>{configStatus.database}</b></div>
       <div className="stat"><span>SMTP email</span><b>{configStatus.smtpConfigured?'Terkonfigurasi':'Belum'}</b></div>
+      <div className="stat"><span>OTP email browser baru</span><b>{configStatus.otpEmailEnabled?'Aktif':'Nonaktif'}{configStatus.otpEnvDisabled?' (saklar .env)':''}</b><small>{configStatus.smtpConfigured?'OTP dikirim via SMTP.':'SMTP belum siap: login browser baru gagal tertutup, kode tidak ditampilkan.'}</small></div>
       <div className="stat"><span>Captcha</span><b>{configStatus.captchaConfigured?configStatus.captchaProvider:'Belum'} {configStatus.captchaRequired?'(wajib)':''}</b></div>
       <div className="stat"><span>SAML SSO</span><b>Belum diimplementasikan{configStatus.ssoConfigPresent?' (env ada)':''}</b></div>
       <div className="stat"><span>APP_URL</span><b>{configStatus.appUrlConfigured?'Terkonfigurasi':'Belum'}</b></div>
       <div className="stat"><span>Peta produksi</span><b>{configStatus.mapTileConfigured?'Kunci peta terkonfigurasi':'Tile demo/OpenStreetMap'}</b></div>
     </div>}
+    <div className="row wrap"><button type="button" className="danger" onClick={async()=>{
+      if(!confirm('Cabut semua browser dipercaya? Semua user wajib OTP email pada login berikutnya.'))return;
+      try{if(server){const j=await api('/api/settings/otp/revoke-all',token,{method:'POST',body:'{}'});say(j.message)}
+        else{cabutBrowserDipercayaLokal();say('Browser dipercaya demo lokal sudah dicabut. Login berikutnya wajib OTP demo.')}}
+      catch(err){gagal(err)}}}>Cabut semua browser dipercaya</button></div>
     {server&&<form className="row wrap" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);
       try{await api('/api/settings/email-test',token,{method:'POST',body:JSON.stringify({to:String(f.get('to'))})});say('Email tes terkirim. Cek inbox/spam.')}catch(err){gagal(err)}}}>
       <input name="to" type="email" required placeholder="Email tujuan tes SMTP"/>

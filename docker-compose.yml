@@ -29,6 +29,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      OTP_EMAIL_ENABLED: ${OTP_EMAIL_ENABLED:-true}
       UPLOAD_DIR: /app/uploads
       MAP_TILE_ORIGIN: ${MAP_TILE_ORIGIN:-}
     volumes:

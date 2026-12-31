@@ -139,8 +139,8 @@ const demo = {
   attendance: [],
   requests: [],
   approvalRoutes: { ...RUTE_DEFAULT },
-  settings: { company: 'PT Jumpwin Sports Indonesia', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true, quota: 'unlimited', toleransiTelatMenit: 5 },
-  accountTokens: [],
+  settings: { company: 'PT Jumpwin Sports Indonesia', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true, quota: 'unlimited', toleransiTelatMenit: 5, otpEmailEnabled: true },
+  accountTokens: [], otpChallenges: [], trustedBrowsers: [],
   users: [],
   checklists: {}, records: {}, audit: [], files: [], // domain workspace + audit + berkas
   nextEmployeeCode: 0,
@@ -202,7 +202,7 @@ async function simpanNomorIdBerikutnya(client, nomor) {
 const SETTINGS_AWAL = {
   company: 'PT Jumpwin Sports Indonesia', lat: -6.9667, lng: 110.4167, radius: 200, gpsAccuracyMax: 50, radiusStrict: true, selfie: true, gps: true,
   industry: 'Manufaktur garmen', company_email: '', company_phone: '',
-  address: '', npwp: '', signature: '', quota: 'unlimited', toleransiTelatMenit: 5,
+  address: '', npwp: '', signature: '', quota: 'unlimited', toleransiTelatMenit: 5, otpEmailEnabled: true,
 };
 async function ambilSettings() {
   if (!pool) return { ...SETTINGS_AWAL, ...demo.settings };
@@ -357,6 +357,154 @@ const blokirCutiBentrok = async (employeeId, policy, start, end) => {
 // database hanya menyimpan hash SHA-256 token.
 const emailSiap = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM && (!process.env.SMTP_USER || process.env.SMTP_PASS));
 const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+// OTP email browser baru (mirip Talenta): kode 6 digit hanya dikirim setelah
+// kata sandi benar dan browser belum dipercaya. Server/DB hanya menyimpan
+// HMAC kode; kode mentah hanya ada di email (atau respons demo berlabel di
+// server demo non-produksi tanpa SMTP). Browser dipercaya 30 hari memakai
+// token acak cookie HttpOnly; DB hanya menyimpan hash token dan token bisa
+// dicabut user/Super Admin. OTP_EMAIL_ENABLED=false adalah saklar darurat
+// .env bila SMTP bermasalah; pengaturan harian tetap di Pengaturan Super Admin.
+const OTP_TTL_MS = (process.env.NODE_ENV === 'test' && Number(process.env.OTP_TTL_SECONDS) > 0)
+  ? Number(process.env.OTP_TTL_SECONDS) * 1000 : 5 * 60 * 1000;
+const OTP_RESEND_MS = (process.env.NODE_ENV === 'test' && Number(process.env.OTP_RESEND_SECONDS) >= 0 && process.env.OTP_RESEND_SECONDS !== '')
+  ? Number(process.env.OTP_RESEND_SECONDS) * 1000 : 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_MAX_RESENDS = 3;
+const TRUSTED_BROWSER_MS = 30 * 24 * 3600 * 1000;
+const otpDemoMode = () => !pool && !PRODUKSI_LIKE && !emailSiap();
+const samarkanEmail = (email) => {
+  const [nama, domain] = String(email || '').split('@');
+  if (!nama || !domain) return 'email terdaftar';
+  const tampil = nama.length <= 2 ? nama[0] + '*' : nama.slice(0, 2) + '*'.repeat(Math.min(6, nama.length - 2));
+  return tampil + '@' + domain;
+};
+const hashOtp = (challengeId, userId, kode) => crypto.createHmac('sha256', SECRET)
+  .update(`lockin-otp:${challengeId}:${userId}:${kode}`).digest('hex');
+const buatKodeOtp = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+const bacaCookie = (req, nama) => {
+  const mentah = String(req.headers.cookie || '');
+  for (const bagian of mentah.split(';')) {
+    const i = bagian.indexOf('=');
+    if (i > 0 && bagian.slice(0, i).trim() === nama) {
+      try { return decodeURIComponent(bagian.slice(i + 1).trim()); } catch { return ''; }
+    }
+  }
+  return '';
+};
+const cookieBrowserDipercaya = (req, token, maksDetik) => {
+  const aman = process.env.NODE_ENV === 'production' || req.secure || req.headers['x-forwarded-proto'] === 'https';
+  return `lockin_trusted=${encodeURIComponent(token || '')}; Path=/api/auth; Max-Age=${maksDetik}; HttpOnly; SameSite=Lax${aman ? '; Secure' : ''}`;
+};
+async function kirimEmailMentah({ to, subject, text }) {
+  if (!emailSiap()) return { sent: false, reason: 'SMTP belum dikonfigurasi' };
+  const port = Number(process.env.SMTP_PORT || 587);
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST, port,
+    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465,
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' } : undefined,
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
+  });
+  await transporter.sendMail({ from: process.env.SMTP_FROM, to, subject, text });
+  return { sent: true };
+}
+async function kirimEmailOtp(user, kode) {
+  return kirimEmailMentah({ to: user.email, subject: 'Kode OTP masuk Lockin',
+    text: `Halo ${user.name},\n\nKode OTP untuk masuk Lockin dari browser baru:\n\n${kode}\n\nKode berlaku 5 menit dan hanya bisa dipakai sekali. Jangan bagikan kode ini kepada siapa pun, termasuk yang mengaku Admin/IT. Jika Anda tidak merasa masuk dari browser baru, abaikan email ini dan segera ganti kata sandi.\n\nLockin HRIS & Absensi` });
+}
+async function otpEmailAktif() {
+  if (process.env.OTP_EMAIL_ENABLED === 'false') return false;
+  const st = await ambilSettings();
+  return st.otpEmailEnabled !== false;
+}
+async function browserDipercaya(req, user) {
+  const token = bacaCookie(req, 'lockin_trusted');
+  if (!token) return false;
+  const hash = hashToken(token);
+  let row = null;
+  if (!pool) row = demo.trustedBrowsers.find((x) => x.token_hash === hash);
+  else row = (await pool.query('SELECT * FROM trusted_browsers WHERE token_hash=$1', [hash])).rows[0];
+  if (!row || Number(row.user_id) !== Number(user.id) || row.revoked_at ||
+      new Date(row.expires_at).getTime() <= Date.now() ||
+      Number(row.token_version || 0) !== Number(user.token_version || 0)) return false;
+  if (!pool) row.last_used_at = new Date().toISOString();
+  else await pool.query('UPDATE trusted_browsers SET last_used_at=now() WHERE id=$1', [row.id]).catch(() => {});
+  return true;
+}
+async function buatBrowserDipercaya(req, res, user) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + TRUSTED_BROWSER_MS);
+  const row = { id: crypto.randomUUID(), user_id: user.id, token_hash: hashToken(token),
+    token_version: Number(user.token_version || 0), expires_at: expiresAt.toISOString(),
+    revoked_at: null, created_at: new Date().toISOString(), last_used_at: new Date().toISOString(),
+    user_agent: teks(req.headers['user-agent'], 240) };
+  if (!pool) demo.trustedBrowsers.push(row);
+  else await pool.query(
+    `INSERT INTO trusted_browsers(id,user_id,token_hash,token_version,expires_at,user_agent)
+     VALUES($1,$2,$3,$4,$5,$6)`, [row.id, row.user_id, row.token_hash, row.token_version, row.expires_at, row.user_agent]);
+  res.setHeader('Set-Cookie', cookieBrowserDipercaya(req, token, Math.floor(TRUSTED_BROWSER_MS / 1000)));
+  return row;
+}
+async function cabutBrowserDipercaya(userId = null) {
+  if (!pool) {
+    let n = 0;
+    demo.trustedBrowsers.forEach((x) => {
+      if (!x.revoked_at && (userId == null || Number(x.user_id) === Number(userId))) {
+        x.revoked_at = new Date().toISOString(); n++;
+      }
+    });
+    return n;
+  }
+  const hasil = userId == null
+    ? await pool.query('UPDATE trusted_browsers SET revoked_at=now() WHERE revoked_at IS NULL')
+    : await pool.query('UPDATE trusted_browsers SET revoked_at=now() WHERE revoked_at IS NULL AND user_id=$1', [userId]);
+  return hasil.rowCount || 0;
+}
+async function buatTantanganOtp(req, user) {
+  const id = crypto.randomUUID();
+  const kode = buatKodeOtp();
+  const kini = new Date();
+  const row = { id, user_id: user.id, code_hash: hashOtp(id, user.id, kode),
+    token_version: Number(user.token_version || 0), attempts: 0, resend_count: 0,
+    last_sent_at: kini.toISOString(), expires_at: new Date(kini.getTime() + OTP_TTL_MS).toISOString(),
+    used_at: null, created_at: kini.toISOString() };
+  if (!pool) {
+    demo.otpChallenges.forEach((x) => {
+      if (Number(x.user_id) === Number(user.id) && !x.used_at) x.used_at = kini.toISOString();
+    });
+    demo.otpChallenges.push(row);
+  } else {
+    await pool.query('UPDATE login_otp_challenges SET used_at=now() WHERE user_id=$1 AND used_at IS NULL', [user.id]);
+    await pool.query(
+      `INSERT INTO login_otp_challenges(id,user_id,code_hash,token_version,last_sent_at,expires_at)
+       VALUES($1,$2,$3,$4,$5,$6)`, [row.id, row.user_id, row.code_hash, row.token_version, row.last_sent_at, row.expires_at]);
+  }
+  return { row, kode };
+}
+async function batalkanTantanganOtp(id) {
+  if (!pool) {
+    const row = demo.otpChallenges.find((x) => x.id === id);
+    if (row && !row.used_at) row.used_at = new Date().toISOString();
+  } else await pool.query('UPDATE login_otp_challenges SET used_at=now() WHERE id=$1 AND used_at IS NULL', [id]);
+}
+async function kirimTantanganOtp(req, res, user, tantangan, kode) {
+  const demoMode = otpDemoMode();
+  if (!demoMode) {
+    try {
+      const hasil = await kirimEmailOtp(user, kode);
+      if (!hasil.sent) throw new Error(hasil.reason || 'SMTP belum siap');
+    } catch (e) {
+      await batalkanTantanganOtp(tantangan.id).catch(() => {});
+      console.error('Gagal mengirim OTP email:', e?.message || e);
+      return res.status(503).json({ error: 'Kode OTP belum bisa dikirim karena SMTP belum siap atau gagal. Hubungi Super Admin/IT; jangan bagikan kata sandi Anda.' });
+    }
+  }
+  await catatAudit(user, 'auth.otp_sent', 'user', user.id, user.employee_id ?? null,
+    { demo: demoMode, email_masked: samarkanEmail(user.email) }).catch(() => {});
+  return res.json({ otpRequired: true, challengeId: tantangan.id,
+    maskedEmail: samarkanEmail(user.email), expiresInSeconds: Math.round(OTP_TTL_MS / 1000),
+    resendAfterSeconds: Math.ceil(OTP_RESEND_MS / 1000), emailSent: !demoMode, demo: demoMode,
+    ...(demoMode ? { demoOtp: kode, message: 'MODE DEMO: email tidak dikirim karena server demo belum memakai SMTP. Kode demo hanya untuk presentasi.' } : {}) });
+}
 const buatTokenAkun = () => crypto.randomBytes(32).toString('base64url');
 const emailValid = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
 function basisUrl(req) {
@@ -368,22 +516,13 @@ function basisUrl(req) {
 }
 async function kirimEmailAkun({ to, name, purpose, link, expiresAt }) {
   if (!emailSiap()) return { sent: false, reason: 'SMTP belum dikonfigurasi' };
-  const port = Number(process.env.SMTP_PORT || 587);
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465,
-    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' } : undefined,
-    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
-  });
   const aktivasi = purpose === 'activation';
   const subject = aktivasi ? 'Aktifkan akun Lockin Anda' : 'Reset kata sandi Lockin';
   const batas = new Date(expiresAt).toLocaleString('id-ID', { timeZone: process.env.TZ || 'Asia/Jakarta' });
   const text = `Halo ${name},\n\n${aktivasi
     ? 'Akun Lockin Anda sudah dibuat oleh Admin. Buka tautan berikut di HP Anda untuk membuat kata sandi sendiri dan mengaktifkan akun:'
     : 'Buka tautan berikut untuk membuat kata sandi Lockin baru:'}\n\n${link}\n\nTautan sekali pakai ini berlaku sampai ${batas} WIB. Jangan bagikan tautan ini kepada siapa pun. Jika Anda tidak merasa meminta email ini, abaikan saja.\n\nLockin HRIS & Absensi`;
-  await transporter.sendMail({ from: process.env.SMTP_FROM, to, subject, text });
-  return { sent: true };
+  return kirimEmailMentah({ to, subject, text });
 }
 async function pastikanSkema() {
   if (!pool) return;
@@ -543,6 +682,7 @@ app.get('/api/auth/options', bungkus(async (_req, res) => {
     captcha: { provider: CAPTCHA_PROVIDER, siteKey: captchaSiap ? CAPTCHA_SITE_KEY : '', required: captchaWajib, simulation: !captchaSiap },
     ssoConfigured: false, ssoConfigPresent: Boolean(process.env.SAML_IDP_METADATA_URL && process.env.SAML_ENTITY_ID && process.env.SAML_ACS_URL),
     passwordResetEmailConfigured: emailSiap(), emailConfigured: emailSiap(),
+    otpEmailEnabled: await otpEmailAktif(), otpDemoMode: otpDemoMode(),
   });
 }));
 // Setup pertama: hanya berjalan saat belum ada akun sama sekali. Di
@@ -604,6 +744,7 @@ app.post('/api/auth/setup', bungkus(async (req, res) => {
     finally { client.release(); }
   }
   const user = akunPublik(u);
+  await buatBrowserDipercaya(req, res, u).catch(() => {});
   res.status(201).json({ ok: true, token: buatTokenSesi({ ...user, token_version: u.token_version }), user });
 }));
 app.post('/api/auth/login', bungkus(async (req, res) => {
@@ -636,7 +777,138 @@ app.post('/api/auth/login', bungkus(async (req, res) => {
   }
   if (!u) { catatPercobaanGagal(req, kunciLogin); return res.status(401).json({ error: 'Identitas atau kata sandi salah.' }); }
   const user = { id: u.id, name: u.name, role: u.role, email: u.email, employee_id: u.employee_id ?? null, photo: u.photo || null, password_changed_at: u.password_changed_at || null };
+  if (await otpEmailAktif() && !(await browserDipercaya(req, u))) {
+    const kunciOtp = 'otp-send:' + u.id;
+    if (terlaluBanyakPercobaan(req, kunciOtp, 5, 15 * 60 * 1000))
+      return res.status(429).json({ error: 'Terlalu banyak permintaan kode OTP. Tunggu 15 menit lalu coba lagi.' });
+    catatPercobaanGagal(req, kunciOtp, 15 * 60 * 1000);
+    const { row, kode } = await buatTantanganOtp(req, u);
+    return kirimTantanganOtp(req, res, u, row, kode);
+  }
   res.json({ token: buatTokenSesi({ ...user, token_version: u.token_version }), user });
+}));
+app.post('/api/auth/otp/verify', bungkus(async (req, res) => {
+  const challengeId = teks(req.body?.challengeId, 80);
+  const kode = teks(req.body?.code, 12).replace(/\D/g, '');
+  const ingatBrowser = req.body?.rememberBrowser === true;
+  if (!challengeId || !/^\d{6}$/.test(kode))
+    return res.status(400).json({ error: 'Masukkan kode OTP 6 digit dari email Anda.' });
+  const kunciOtp = 'otp-verify:' + challengeId;
+  if (terlaluBanyakPercobaan(req, kunciOtp, OTP_MAX_ATTEMPTS, 15 * 60 * 1000))
+    return res.status(429).json({ error: 'Terlalu banyak percobaan OTP. Masuk ulang untuk meminta kode baru.' });
+  let tantangan = null, u = null;
+  if (!pool) {
+    tantangan = demo.otpChallenges.find((x) => x.id === challengeId) || null;
+    if (tantangan) u = demo.users.find((x) => Number(x.id) === Number(tantangan.user_id)) || null;
+  } else {
+    const { rows } = await pool.query(
+      `SELECT c.*, u.email,u.name,u.role,u.employee_id,u.photo,u.password_changed_at,
+              u.activated_at,u.disabled_at,u.token_version AS user_token_version
+       FROM login_otp_challenges c JOIN users u ON u.id=c.user_id WHERE c.id=$1`, [challengeId]);
+    if (rows[0]) {
+      tantangan = rows[0];
+      u = { id: rows[0].user_id, email: rows[0].email, name: rows[0].name, role: rows[0].role,
+        employee_id: rows[0].employee_id, photo: rows[0].photo,
+        password_changed_at: rows[0].password_changed_at, activated_at: rows[0].activated_at,
+        disabled_at: rows[0].disabled_at, token_version: rows[0].user_token_version };
+    }
+  }
+  if (!tantangan || !u || tantangan.used_at || !u.activated_at || u.disabled_at ||
+      Number(tantangan.token_version || 0) !== Number(u.token_version || 0))
+    return res.status(400).json({ error: 'Kode OTP sudah tidak berlaku. Masuk ulang untuk meminta kode baru.' });
+  if (new Date(tantangan.expires_at).getTime() <= Date.now()) {
+    // Challenge sengaja tidak dibatalkan di sini: tombol Kirim ulang masih
+    // boleh membuat kode baru selama sesi OTP belum lewat 15 menit.
+    return res.status(400).json({ error: 'Kode OTP sudah kedaluwarsa. Tekan Kirim ulang kode atau masuk ulang.' });
+  }
+  if (Number(tantangan.attempts || 0) >= OTP_MAX_ATTEMPTS) {
+    await batalkanTantanganOtp(challengeId).catch(() => {});
+    return res.status(429).json({ error: 'Kode OTP dibatalkan karena terlalu banyak percobaan salah. Masuk ulang untuk meminta kode baru.' });
+  }
+  const hash = hashOtp(challengeId, u.id, kode);
+  const cocok = hash.length === String(tantangan.code_hash).length &&
+    crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(String(tantangan.code_hash)));
+  if (!cocok) {
+    catatPercobaanGagal(req, kunciOtp, 15 * 60 * 1000);
+    let attempts = Number(tantangan.attempts || 0) + 1;
+    if (!pool) tantangan.attempts = attempts;
+    else attempts = (await pool.query(
+      'UPDATE login_otp_challenges SET attempts=attempts+1 WHERE id=$1 RETURNING attempts', [challengeId])).rows[0].attempts;
+    const sisa = Math.max(0, OTP_MAX_ATTEMPTS - Number(attempts));
+    if (sisa === 0) await batalkanTantanganOtp(challengeId).catch(() => {});
+    await catatAudit(u, 'auth.otp_failed', 'user', u.id, u.employee_id ?? null, { attempts }).catch(() => {});
+    return res.status(401).json({ error: sisa > 0
+      ? `Kode OTP salah. Sisa percobaan ${sisa} kali.`
+      : 'Kode OTP salah dan sudah dibatalkan. Masuk ulang untuk meminta kode baru.' });
+  }
+  if (!pool) tantangan.used_at = new Date().toISOString();
+  else {
+    const hasil = await pool.query(
+      'UPDATE login_otp_challenges SET used_at=now() WHERE id=$1 AND used_at IS NULL AND expires_at>now()', [challengeId]);
+    if (!hasil.rowCount) return res.status(400).json({ error: 'Kode OTP sudah dipakai atau kedaluwarsa. Masuk ulang untuk meminta kode baru.' });
+  }
+  if (ingatBrowser) await buatBrowserDipercaya(req, res, u);
+  await catatAudit(u, 'auth.otp_verified', 'user', u.id, u.employee_id ?? null,
+    { remember_browser: ingatBrowser }).catch(() => {});
+  const user = { id: u.id, name: u.name, role: u.role, email: u.email, employee_id: u.employee_id ?? null,
+    photo: u.photo || null, password_changed_at: u.password_changed_at || null };
+  res.json({ token: buatTokenSesi({ ...user, token_version: u.token_version }), user,
+    browserTrusted: ingatBrowser, trustedDays: ingatBrowser ? 30 : 0 });
+}));
+app.post('/api/auth/otp/resend', bungkus(async (req, res) => {
+  const challengeId = teks(req.body?.challengeId, 80);
+  if (!challengeId) return res.status(400).json({ error: 'Sesi OTP tidak ditemukan. Masuk ulang.' });
+  let tantangan = null, u = null;
+  if (!pool) {
+    tantangan = demo.otpChallenges.find((x) => x.id === challengeId) || null;
+    if (tantangan) u = demo.users.find((x) => Number(x.id) === Number(tantangan.user_id)) || null;
+  } else {
+    const { rows } = await pool.query(
+      `SELECT c.*, u.email,u.name,u.role,u.employee_id,u.photo,u.password_changed_at,
+              u.activated_at,u.disabled_at,u.token_version AS user_token_version
+       FROM login_otp_challenges c JOIN users u ON u.id=c.user_id WHERE c.id=$1`, [challengeId]);
+    if (rows[0]) {
+      tantangan = rows[0];
+      u = { id: rows[0].user_id, email: rows[0].email, name: rows[0].name, role: rows[0].role,
+        employee_id: rows[0].employee_id, photo: rows[0].photo,
+        password_changed_at: rows[0].password_changed_at, activated_at: rows[0].activated_at,
+        disabled_at: rows[0].disabled_at, token_version: rows[0].user_token_version };
+    }
+  }
+  if (!tantangan || !u || tantangan.used_at || !u.activated_at || u.disabled_at ||
+      Number(tantangan.token_version || 0) !== Number(u.token_version || 0) ||
+      Date.now() - new Date(tantangan.created_at).getTime() > 15 * 60 * 1000)
+    return res.status(400).json({ error: 'Sesi OTP sudah berakhir. Masuk ulang untuk meminta kode baru.' });
+  if (Number(tantangan.resend_count || 0) >= OTP_MAX_RESENDS)
+    return res.status(429).json({ error: 'Batas kirim ulang OTP tercapai. Masuk ulang setelah beberapa menit.' });
+  const tungguMs = OTP_RESEND_MS - (Date.now() - new Date(tantangan.last_sent_at).getTime());
+  if (tungguMs > 0)
+    return res.status(429).json({ error: `Tunggu ${Math.ceil(tungguMs / 1000)} detik sebelum mengirim ulang kode.` });
+  const kunciOtp = 'otp-send:' + u.id;
+  if (terlaluBanyakPercobaan(req, kunciOtp, 5, 15 * 60 * 1000))
+    return res.status(429).json({ error: 'Terlalu banyak permintaan kode OTP. Tunggu 15 menit lalu coba lagi.' });
+  catatPercobaanGagal(req, kunciOtp, 15 * 60 * 1000);
+  const kode = buatKodeOtp();
+  const kini = new Date();
+  const expiresAt = new Date(kini.getTime() + OTP_TTL_MS);
+  if (!pool) {
+    tantangan.code_hash = hashOtp(challengeId, u.id, kode);
+    tantangan.attempts = 0; tantangan.resend_count = Number(tantangan.resend_count || 0) + 1;
+    tantangan.last_sent_at = kini.toISOString(); tantangan.expires_at = expiresAt.toISOString();
+  } else await pool.query(
+    `UPDATE login_otp_challenges
+     SET code_hash=$1, attempts=0, resend_count=resend_count+1, last_sent_at=now(), expires_at=$2
+     WHERE id=$3 AND used_at IS NULL`,
+    [hashOtp(challengeId, u.id, kode), expiresAt, challengeId]);
+  return kirimTantanganOtp(req, res, u, tantangan, kode);
+}));
+app.post('/api/auth/trusted-browsers/revoke', auth, bungkus(async (req, res) => {
+  const jumlah = await cabutBrowserDipercaya(req.user.id);
+  res.setHeader('Set-Cookie', cookieBrowserDipercaya(req, '', 0));
+  await catatAudit(req.user, 'auth.trusted_browsers_revoked', 'user', req.user.id,
+    req.user.employee_id ?? null, { count: jumlah }).catch(() => {});
+  res.json({ ok: true, revoked: jumlah,
+    message: 'Browser dipercaya akun Anda sudah dicabut. Login berikutnya wajib OTP email.' });
 }));
 app.post('/api/auth/forgot', bungkus(async (req, res) => {
   const identifier = teks(req.body?.identifier, 160);
@@ -714,6 +986,7 @@ app.post('/api/auth/activate', bungkus(async (req, res) => {
     finally { client.release(); }
   }
   const user = akunPublik(u);
+  await buatBrowserDipercaya(req, res, u).catch(() => {});
   res.json({ ok: true, message: catatan.purpose === 'activation' ? 'Akun berhasil diaktifkan.' : 'Kata sandi berhasil diganti.',
     token: buatTokenSesi({ ...user, token_version: u.token_version }), user });
 }));
@@ -861,6 +1134,8 @@ app.post('/api/auth/change-password', auth, bungkus(async (req, res) => {
     if (!u || u.password !== saatIni) return res.status(401).json({ error: 'Kata sandi saat ini salah.' });
     u.password = baru; u.token_version = Number(u.token_version||0)+1;
     u.password_changed_at = new Date().toISOString();
+    await cabutBrowserDipercaya(u.id);
+    res.setHeader('Set-Cookie', cookieBrowserDipercaya(req, '', 0));
     return res.json({ ok: true, password_changed_at: u.password_changed_at, token: buatTokenSesi(u) });
   }
   const { rows } = await pool.query('SELECT password_hash FROM users WHERE id=$1', [req.user.id]);
@@ -869,6 +1144,8 @@ app.post('/api/auth/change-password', auth, bungkus(async (req, res) => {
   const upd = await pool.query(
     'UPDATE users SET password_hash=$1, password_changed_at=now(), token_version=token_version+1 WHERE id=$2 RETURNING password_changed_at,token_version',
     [hashPw(baru), req.user.id]);
+  await cabutBrowserDipercaya(req.user.id);
+  res.setHeader('Set-Cookie', cookieBrowserDipercaya(req, '', 0));
   res.json({ ok: true, password_changed_at: upd.rows[0].password_changed_at, token: buatTokenSesi({ ...req.user, token_version: upd.rows[0].token_version }) });
 }));
 
@@ -2053,6 +2330,7 @@ app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) =>
     potonganTelatPerMenit: req.body?.potonganTelatPerMenit == null ? (lama.potonganTelatPerMenit ?? 1000) : Math.max(0, Number(req.body.potonganTelatPerMenit) || 0),
     cutiTahunanPerTahun: req.body?.cutiTahunanPerTahun == null ? (lama.cutiTahunanPerTahun ?? 12) : Math.max(0, Math.min(365, Number(req.body.cutiTahunanPerTahun) || 0)),
     toleransiTelatMenit: req.body?.toleransiTelatMenit == null ? (lama.toleransiTelatMenit ?? 5) : Number(req.body.toleransiTelatMenit),
+    otpEmailEnabled: req.body?.otpEmailEnabled == null ? lama.otpEmailEnabled !== false : req.body.otpEmailEnabled === true,
   };
   if (typeof req.body?.signature === 'string') {
     const sig = req.body.signature;
@@ -2074,6 +2352,9 @@ app.put('/api/settings', auth, hanya('super_admin'), bungkus(async (req, res) =>
   else await pool.query(
     "INSERT INTO settings(key,value) VALUES('office',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=$1::jsonb",
     [JSON.stringify(s)]);
+  if ((lama.otpEmailEnabled !== false) !== s.otpEmailEnabled)
+    await catatAudit(req.user, s.otpEmailEnabled ? 'settings.otp_email_enabled' : 'settings.otp_email_disabled',
+      'settings', 'office', null, { smtp_configured: emailSiap() });
   if (lama.lat !== s.lat || lama.lng !== s.lng || lama.radius !== s.radius)
     await catatAudit(req.user, 'settings.gps', 'settings', 'office', null,
       { lat_lama: lama.lat, lng_lama: lama.lng, lat_baru: s.lat, lng_baru: s.lng,
@@ -2087,7 +2368,15 @@ app.get('/api/settings/config-status', auth, hanya('super_admin'), bungkus(async
     captchaConfigured:captchaSiap, captchaRequired:captchaWajib, captchaProvider:CAPTCHA_PROVIDER,
     ssoImplemented:false, ssoConfigPresent:Boolean(process.env.SAML_IDP_METADATA_URL),
     appUrlConfigured:Boolean(process.env.APP_URL||process.env.DOMAIN),
-    mapTileConfigured:Boolean(process.env.VITE_MAP_TILE_URL||process.env.MAP_TILE_ORIGIN) });
+    mapTileConfigured:Boolean(process.env.VITE_MAP_TILE_URL||process.env.MAP_TILE_ORIGIN),
+    otpEmailEnabled:await otpEmailAktif(), otpEmailSetting:(await ambilSettings()).otpEmailEnabled !== false,
+    otpEnvDisabled:process.env.OTP_EMAIL_ENABLED === 'false', otpDemoMode:otpDemoMode() });
+}));
+app.post('/api/settings/otp/revoke-all', auth, hanya('super_admin'), bungkus(async (req,res)=>{
+  const jumlah = await cabutBrowserDipercaya(null);
+  res.setHeader('Set-Cookie', cookieBrowserDipercaya(req, '', 0));
+  await catatAudit(req.user,'settings.otp_trusted_browsers_revoked_all','settings','otp',null,{count:jumlah});
+  res.json({ok:true,revoked:jumlah,message:'Semua browser dipercaya sudah dicabut. Login berikutnya wajib OTP email.'});
 }));
 app.post('/api/settings/email-test', auth, hanya('super_admin'), bungkus(async (req,res)=>{
   const to=teks(req.body?.to,160).toLowerCase();

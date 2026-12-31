@@ -285,3 +285,37 @@ ALTER TABLE employees ADD CONSTRAINT employees_nik_jwn_check
   CHECK (active = false OR nik ~ '^JWN[0-9]+$');
 CREATE INDEX IF NOT EXISTS idx_employees_source_tersimpan
   ON employees (upper(source_employee_id)) WHERE active = true;
+
+-- OTP email untuk login browser baru (mirip Talenta). Kode 6 digit hanya
+-- disimpan sebagai HMAC, berlaku 5 menit, sekali pakai, maks 5 percobaan
+-- salah dan 3 kirim ulang. Browser dipercaya 30 hari memakai token acak
+-- cookie HttpOnly; database hanya menyimpan hash token dan dapat dicabut.
+CREATE TABLE IF NOT EXISTS login_otp_challenges (
+  id TEXT PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  token_version INT NOT NULL DEFAULT 0,
+  attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  resend_count INT NOT NULL DEFAULT 0 CHECK (resend_count >= 0),
+  last_sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_login_otp_user
+  ON login_otp_challenges(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_login_otp_expiry
+  ON login_otp_challenges(expires_at) WHERE used_at IS NULL;
+CREATE TABLE IF NOT EXISTS trusted_browsers (
+  id TEXT PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT UNIQUE NOT NULL,
+  token_version INT NOT NULL DEFAULT 0,
+  user_agent TEXT NOT NULL DEFAULT '',
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  last_used_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_trusted_browsers_user
+  ON trusted_browsers(user_id, expires_at DESC) WHERE revoked_at IS NULL;

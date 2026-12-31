@@ -123,6 +123,20 @@ npm run build && npm start     # http://localhost:3000
   tanpa SMTP server/UI jujur menyatakan belum terkirim. Lupa kata sandi selalu
   menjawab generik agar tidak membocorkan akun terdaftar.
 - Percobaan login/reset dibatasi per IP (login 12/15 menit, reset 5/15 menit).
+- **OTP email browser baru:** Super Admin mengaktifkan/menonaktifkan di
+  Pengaturan → Umum & GPS dan melihat status SMTP tanpa secret. Setelah kata
+  sandi benar, browser yang belum dipercaya menerima OTP 6 digit ke email akun
+  via SMTP. Kode berlaku 5 menit, sekali pakai, hanya HMAC-nya disimpan,
+  maksimal 5 percobaan salah dan 3 kirim ulang (jeda 60 detik). Pilihan
+  “Jangan tanyakan lagi di browser ini” membuat cookie HttpOnly browser
+  dipercaya 30 hari; tokennya hanya ter-hash di DB dan bisa dicabut user dari
+  Pengaturan Akun atau semua user oleh Super Admin. Browser baru, incognito,
+  cookie terhapus, kedaluwarsa, dicabut, atau kata sandi diganti = OTP lagi.
+  Di GitHub Pages/demo tanpa SMTP email **tidak dikirim**; UI menampilkan kode
+  demo berlabel “MODE DEMO · EMAIL TIDAK DIKIRIM” hanya untuk presentasi.
+  Di production tanpa SMTP, login browser baru gagal tertutup dan kode tidak
+  ditampilkan. `OTP_EMAIL_ENABLED=false` di `.env` hanya saklar darurat bila
+  SMTP bermasalah.
 
 ## Backup & restore-check (wajib sebelum data asli)
 - Backup satu paket (PostgreSQL custom-format + uploads + checksum):
@@ -175,7 +189,7 @@ npm run build && npm start     # http://localhost:3000
   `supervisor` lama → `admin`.
 
 ## API ringkas (semua kecuali health & login wajib `Authorization: Bearer <token>`)
-`GET /api/health` · `GET /api/auth/options` · `POST /api/auth/login` · `POST /api/auth/forgot` · `POST /api/auth/sso/start` · `GET /api/auth/me` ·
+`GET /api/health` · `GET /api/auth/options` · `POST /api/auth/login` · `POST /api/auth/otp/verify` · `POST /api/auth/otp/resend` · `POST /api/auth/trusted-browsers/revoke` · `POST /api/auth/forgot` · `POST /api/auth/sso/start` · `GET /api/auth/me` ·
 `PUT /api/auth/profile` · `PUT /api/auth/photo` · `POST /api/auth/change-password` ·
 `GET/POST /api/employees` (`?semua=1` Super Admin/Admin: termasuk resign, untuk ekspor) ·
 `PUT/DELETE /api/employees/:id` · `POST /api/employees/import` (massal, maks 5.000 baris) ·
