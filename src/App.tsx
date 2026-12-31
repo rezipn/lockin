@@ -58,7 +58,7 @@ const fieldSudahBenar=(el:FieldValidasi)=>{
   return el.checkValidity();
 };
 
-type View = 'home'|'profile'|'employees'|'onboarding'|'offboarding'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'attendance'|'timeoff'|'overtime'|'calendar'|'liveness'|'shift'|'approval'|'recap'|'payroll'|'company'|'settings'|'inbox'|'account';
+type View = 'home'|'profile'|'employees'|'onboarding'|'offboarding'|'addEmployee'|'transfer'|'resignation'|'prorate'|'ptkp'|'attendance'|'timeoff'|'overtime'|'calendar'|'shift'|'approval'|'recap'|'payroll'|'company'|'settings'|'inbox'|'account';
 type Emp = { id:number; nik:string; name:string; dept:string; level:string; status:string; gender:string; shift:string; join:string; leaveBalance:number; email?:string; phone?:string; birthPlace?:string; birthDate?:string; marital?:string; religion?:string; blood?:string; address?:string;
   // hasil impor/ekspor Excel 54 kolom (opsional; sensitif hanya Super Admin)
   position?:string; levelRaw?:string; statusRaw?:string; resignDate?:string; resignReason?:string; endDate?:string; signDate?:string;
@@ -397,8 +397,8 @@ const Icon=({n,size=20}:{n:string;size?:number})=>n==='grid'?<svg className="ic"
 /* Skeleton transisi menu: bentuk shell Lockin (topbar, sidebar, banner,
    kartu, tabel) + spinner. Hanya tampil selama pergantian menu singkat. */
 type SkeletonVariant='dashboard'|'table'|'form'|'profile'|'cards';
-const LABEL_VIEW:Record<View,string>={home:'Beranda',profile:'Profil Karyawan',employees:'Daftar Karyawan',onboarding:'Onboarding',offboarding:'Offboarding',addEmployee:'Tambah Karyawan',transfer:'Pindah Karyawan',resignation:'Pengunduran Diri',prorate:'Prorata',ptkp:'Status PTKP',attendance:'Absensi',timeoff:'Cuti',overtime:'Lembur',calendar:'Kalender',liveness:'Liveness',shift:'Penjadwal',approval:'Persetujuan',recap:'Laporan Waktu',payroll:'Penggajian',company:'Info Perusahaan',settings:'Pengaturan',inbox:'Inbox',account:'Pengaturan Akun'};
-const variantSkeleton=(v:View):SkeletonVariant=>v==='home'?'dashboard':v==='profile'?'profile':['settings','account','company','addEmployee'].includes(v)?'form':['calendar','shift','liveness'].includes(v)?'cards':'table';
+const LABEL_VIEW:Record<View,string>={home:'Beranda',profile:'Profil Karyawan',employees:'Daftar Karyawan',onboarding:'Onboarding',offboarding:'Offboarding',addEmployee:'Tambah Karyawan',transfer:'Pindah Karyawan',resignation:'Pengunduran Diri',prorate:'Prorata',ptkp:'Status PTKP',attendance:'Absensi',timeoff:'Cuti',overtime:'Lembur',calendar:'Kalender',shift:'Penjadwal',approval:'Persetujuan',recap:'Laporan Waktu',payroll:'Penggajian',company:'Info Perusahaan',settings:'Pengaturan',inbox:'Inbox',account:'Pengaturan Akun'};
+const variantSkeleton=(v:View):SkeletonVariant=>v==='home'?'dashboard':v==='profile'?'profile':['settings','account','company','addEmployee'].includes(v)?'form':['calendar','shift'].includes(v)?'cards':'table';
 function SkeletonHalaman({label,variant,leaving}:{label:string;variant:SkeletonVariant;leaving?:boolean}){
   const bar=(cls='')=><span className={'skelBar '+cls} aria-hidden="true"/>;
   const spinner=(cls='')=><span className={'skelSpinner '+cls} aria-hidden="true"/>;
@@ -1000,7 +1000,7 @@ export default function App(){
  const [reqs,setReqs]=useState<Req[]>(()=>load('reqs',[]));
  const [toast,setToast]=useState(''); const [modal,setModal]=useState<any>(null);
  const [query,setQuery]=useState(''); const [drawer,setDrawer]=useState(false); const [pop,setPop]=useState('');
- const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attStatFilter,setAttStatFilter]=useState(''); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [liveStep,setLiveStep]=useState(0); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
+ const [flyOpen,setFlyOpen]=useState(''); const [settingsTab,setSettingsTab]=useState('umum'); const [attTab,setAttTab]=useState('aktivitas'); const [attDate,setAttDate]=useState(today()); const [attQ,setAttQ]=useState(''); const [attLock,setAttLock]=useState(false); const [attSel,setAttSel]=useState<number[]>([]); const [attStatFilter,setAttStatFilter]=useState(''); const [attAksi,setAttAksi]=useState(0); const [attEdits,setAttEdits]=useState<any>(()=>load('attEdits',{})); const [attLog,setAttLog]=useState<any[]>(()=>load('attLog',[])); const [cutiTab,setCutiTab]=useState('pengajuan'); const [cutiYear,setCutiYear]=useState('2026'); const [cutiStatus,setCutiStatus]=useState('Semua status'); const [cutiQ,setCutiQ]=useState(''); const [cutiSel,setCutiSel]=useState<number[]>([]); const [cutiAksi,setCutiAksi]=useState(0); const [cutiFilter,setCutiFilter]=useState(false); const [cutiPolicy,setCutiPolicy]=useState('Semua kebijakan'); const [calMonth,setCalMonth]=useState(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()}); const [slide,setSlide]=useState(0); const [tilt,setTilt]=useState({x:0,y:0}); const [promoPause,setPromoPause]=useState(false); const [announceTab,setAnnounceTab]=useState('Pengumuman'); const [dashFilter,setDashFilter]=useState<{card:string;group:string;q:string}|null>(null); const [dashSel,setDashSel]=useState<Record<string,{cabang:string[];org:string[]}>>({}); const [inboxCat,setInboxCat]=useState('Kotak Masuk'); const [inboxQ,setInboxQ]=useState(''); const [inboxSel,setInboxSel]=useState<number[]>([]); const [inboxRead,setInboxRead]=useState<number[]>([]); const [inboxGone,setInboxGone]=useState<number[]>([]); const [inboxPage,setInboxPage]=useState(1); const [exportJobs,setExportJobs]=useState<any[]>(()=>load('exports',[])); const [reqSheet,setReqSheet]=useState(false); const [reqForm,setReqForm]=useState<string|null>(null); const [inboxTab,setInboxTab]=useState<'notif'|'approval'>('notif'); const [inboxApprovalCat,setInboxApprovalCat]=useState(''); const [inboxBanner,setInboxBanner]=useState(true); const [dataChanges,setDataChanges]=useState<any[]>(()=>load('dataChanges',[]));
  const [settings,setSettings]=useState(()=>{const tersimpan:any=load('settings',{});const lat=Number(tersimpan?.lat),lng=Number(tersimpan?.lng),radius=Number(tersimpan?.radius);
   return {company:'PT Jumpwin Sports Indonesia',gpsAccuracyMax:50,radiusStrict:true,selfie:true,gps:true,industry:'Manufaktur garmen',company_email:'',company_phone:'',address:'',npwp:'',signature:'',quota:'unlimited',toleransiTelatMenit:5,otpEmailEnabled:true,tarifLemburPerJam:25000,potonganTelatPerMenit:1000,cutiTahunanPerTahun:12,...tersimpan,
     lat:Number.isFinite(lat)&&lat>=-90&&lat<=90?lat:-6.9667,
@@ -1180,7 +1180,7 @@ export default function App(){
  const go=(v:View,paksa=false)=>{
    setDrawer(false);setPop('');setFlyOpen('');
    if(v===view&&!paksa){window.scrollTo({top:0,behavior:'smooth'});return}
-   const urutan:View[]=['home','profile','employees','onboarding','offboarding','addEmployee','transfer','resignation','prorate','ptkp','attendance','timeoff','overtime','calendar','liveness','shift','approval','recap','payroll','company','settings','inbox','account'];
+   const urutan:View[]=['home','profile','employees','onboarding','offboarding','addEmployee','transfer','resignation','prorate','ptkp','attendance','timeoff','overtime','calendar','shift','approval','recap','payroll','company','settings','inbox','account'];
    setNavDir(urutan.indexOf(v)>=urutan.indexOf(view)?'next':'prev');
    jalankanSkeleton(LABEL_VIEW[v],variantSkeleton(v),()=>{
      setNavFx(n=>n+1);setView(v);
@@ -2659,7 +2659,7 @@ export default function App(){
     {nav.map(([v,ic,label])=><button key={v} className={view===v?'active':''} onClick={()=>go(v)}><span><Icon n={ic} size={19}/></span>{label}</button>)}
     {!isKaryawan&&<>
     <button className={['employees','onboarding','offboarding','addEmployee','transfer','resignation','prorate','ptkp'].includes(view)?'active':''} onClick={()=>setFlyOpen(flyOpen==='karyawan'?'':'karyawan')} aria-expanded={flyOpen==='karyawan'} aria-haspopup="menu"><span><Icon n="users" size={19}/></span>Karyawan<i><Icon n={flyOpen==='karyawan'?'chevD':'chevR'} size={15}/></i></button>
-    <button className={['timeoff','attendance','overtime','calendar','shift','recap','liveness','approval'].includes(view)?'active':''} onClick={()=>setFlyOpen(flyOpen==='waktu'?'':'waktu')} aria-expanded={flyOpen==='waktu'} aria-haspopup="menu"><span><Icon n="clock" size={19}/></span>Waktu<i><Icon n={flyOpen==='waktu'?'chevD':'chevR'} size={15}/></i></button>
+    <button className={['timeoff','attendance','overtime','calendar','shift','recap','approval'].includes(view)?'active':''} onClick={()=>setFlyOpen(flyOpen==='waktu'?'':'waktu')} aria-expanded={flyOpen==='waktu'} aria-haspopup="menu"><span><Icon n="clock" size={19}/></span>Waktu<i><Icon n={flyOpen==='waktu'?'chevD':'chevR'} size={15}/></i></button>
     <button className={view==='payroll'?'active':''} onClick={()=>setFlyOpen(flyOpen==='penggajian'?'':'penggajian')} aria-expanded={flyOpen==='penggajian'} aria-haspopup="menu"><span><Icon n="pay" size={19}/></span>Penggajian<i><Icon n={flyOpen==='penggajian'?'chevD':'chevR'} size={15}/></i></button>
     <button className={view==='company'?'active':''} onClick={()=>go('company')}><span><Icon n="building" size={19}/></span>Perusahaan</button>
     <div className="sideSep"/>
@@ -2678,8 +2678,6 @@ export default function App(){
       {([['timeoff','Cuti'],['attendance','Absensi'],['overtime','Lembur'],['calendar','Kalender'],['shift','Penjadwal'],['recap','Laporan Waktu']] as [View,string][]).map(([v,label])=>
         <button key={v} role="menuitem" className={view===v?'on':''} onClick={()=>go(v)}>{label}{v==='recap'&&<em className="newTag">Baru</em>}</button>)}
       <button role="menuitem" className={view==='approval'?'on':''} onClick={()=>go('approval')}>Persetujuan{pending>0&&<em className="badge">{pending}</em>}</button>
-      <small className="addons">TAMBAHAN</small>
-      <button role="menuitem" className={view==='liveness'?'on':''} onClick={()=>go('liveness')}>Liveness<span className="liveDot"><Icon n="eye" size={14}/></span></button>
     </div>}
     {flyOpen==='penggajian'&&<div className="menuFlyout" style={{'--flyTop':'246px'} as any} role="menu" aria-label="Menu Penggajian">
       <small>PENGGAJIAN</small>
@@ -3286,20 +3284,6 @@ export default function App(){
       {!isKaryawan&&<td><button className="small danger" onClick={async()=>{if(!confirm('Hapus hari libur ini?'))return;if(!await hapusRecordServer('holidays',h.date))return;setHolidays(holidays.filter((x:any)=>x.date!==h.date))}}>Hapus</button></td>}</tr>)}
     </tbody></table></div>}
     </section>})()}
-
-  {view==='liveness'&&<section className="card reveal"><h1 className="pageTitle">Liveness</h1>
-    <p className="muted">Tambahan verifikasi kehadiran: memastikan selfie absensi dari orang sungguhan, bukan foto. <b>Demo</b> — belum ada pengenalan wajah sungguhan dan tidak ada data wajah yang disimpan.</p>
-    <div className="grid3">
-      <div className="stat"><span>Langkah 1</span><b>Hadapkan wajah</b><span>Posisikan wajah di tengah kamera saat absen.</span></div>
-      <div className="stat"><span>Langkah 2</span><b>Kedip / gerak kepala</b><span>Ikuti instruksi acak agar foto tidak bisa dipakai.</span></div>
-      <div className="stat"><span>Langkah 3</span><b>Tercatat</b><span>Hasil lolos/gagal masuk log absensi untuk diaudit.</span></div>
-    </div>
-    <div className="liveDemo">
-      {liveStep===0&&<><div className="liveFace"><Icon n="eye" size={54}/></div><p>Uji alur liveness (simulasi demo).</p><button className="primary big" onClick={()=>setLiveStep(1)}>Mulai cek liveness</button></>}
-      {liveStep===1&&<><div className="liveFace pulse"><Icon n="eye" size={54}/></div><p><b>Instruksi: kedipkan mata</b></p><button className="primary big" onClick={()=>setLiveStep(2)}>Sudah kedip</button></>}
-      {liveStep===2&&<><div className="liveFace pulse"><Icon n="swap" size={54}/></div><p><b>Instruksi: gerakkan kepala ke kiri</b></p><button className="primary big" onClick={()=>{setLiveStep(3);say('Liveness lolos (simulasi demo).')}}>Sudah bergerak</button></>}
-      {liveStep===3&&<><div className="liveFace ok"><Icon n="check" size={54}/></div><p><b>Liveness lolos</b> — simulasi demo, belum verifikasi wajah sungguhan.</p><div className="row wrap centerRow"><button onClick={()=>setLiveStep(0)}>Ulangi</button><button className="primary" onClick={()=>go('attendance')}>Ke Absensi</button></div></>}
-    </div></section>}
 
   {view==='profile'&&(()=>{const orang=isKaryawan?saya:emps.find(e=>e.id===profilEmpId)||emps[0];
     const reqOrang=orang?reqs.filter(r=>r.empId===orang.id):[];
