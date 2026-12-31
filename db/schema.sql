@@ -139,10 +139,11 @@ CREATE INDEX IF NOT EXISTS idx_account_tokens_user
 ALTER TABLE attendance ADD COLUMN IF NOT EXISTS accuracy_m INT;
 ALTER TABLE attendance ADD COLUMN IF NOT EXISTS gps_time TIMESTAMPTZ;
 
--- ID karyawan JWN + nomor urut mulai 0 (JWN0000, JWN0001, …).
--- ID lama/ID sumber impor dipertahankan di source_employee_id agar impor
--- ulang file lama memperbarui orang yang sama dan login ID lama tetap bisa
--- dicocokkan. Counter mencegah nomor karyawan terhapus dipakai ulang.
+-- ID karyawan JWN + angka mulai 0 (JWN0000, JWN0001, …). Form mengisinya
+-- otomatis, tetapi Super Admin/Admin boleh memilih nomor kosong lain.
+-- ID sumber impor dipertahankan di source_employee_id agar impor ulang file
+-- lama memperbarui orang yang sama. Counter memberi saran otomatis berikutnya;
+-- nomor data terhapus boleh dipilih lagi, nomor aktif/resign tetap terkunci.
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS source_employee_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_employees_source_employee_id
   ON employees (upper(source_employee_id));
@@ -271,3 +272,16 @@ ALTER TABLE attendance ADD COLUMN IF NOT EXISTS detail JSONB NOT NULL DEFAULT '{
 ALTER TABLE attendance DROP CONSTRAINT IF EXISTS attendance_status_check;
 ALTER TABLE attendance ADD CONSTRAINT attendance_status_check
   CHECK (status IN ('Tepat waktu','Telat','Di luar radius','Pulang lebih awal'));
+
+-- ID JWN fleksibel: unik hanya untuk data yang masih tersimpan
+-- (active=true, termasuk resign). Baris terhapus (active=false) tetap ada
+-- untuk audit/riwayat internal, tetapi nomornya kosong dan boleh dipakai
+-- karyawan lain. Constraint lama unik semua baris harus dilepas dulu.
+ALTER TABLE employees DROP CONSTRAINT IF EXISTS employees_nik_key;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_employees_nik_tersimpan_unik
+  ON employees (upper(nik)) WHERE active = true;
+ALTER TABLE employees DROP CONSTRAINT IF EXISTS employees_nik_jwn_check;
+ALTER TABLE employees ADD CONSTRAINT employees_nik_jwn_check
+  CHECK (active = false OR nik ~ '^JWN[0-9]+$');
+CREATE INDEX IF NOT EXISTS idx_employees_source_tersimpan
+  ON employees (upper(source_employee_id)) WHERE active = true;

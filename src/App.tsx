@@ -262,12 +262,23 @@ try{if(hostContoh&&localStorage.getItem('lockin-versi-data')!==VERSI_DATA_LOCKIN
   localStorage.setItem('lockin-shifts',JSON.stringify(SHIFT_AWAL));
   localStorage.setItem('lockin-employeeCodeNext',String(KARYAWAN_CONTOH.length));
   localStorage.setItem('lockin-versi-data',VERSI_DATA_LOCKIN);}}catch{}
-// ID karyawan Lockin selalu JWN + nomor urut mulai 0: JWN0000, JWN0001, …
-// Nomor dibuat sistem (bukan diketik) dan tidak dipakai ulang setelah karyawan
-// dihapus. ID lama/ID sumber impor disimpan di sourceId agar impor ulang file
-// yang sama memperbarui orang yang sama, bukan membuat duplikat.
+// ID karyawan Lockin selalu JWN + angka mulai 0: JWN0000, JWN0001, …
+// Form tambah mengisinya otomatis, tetapi Super Admin/Admin boleh mengeditnya
+// sebelum simpan dan saat edit data. Nomor hanya boleh dipakai bila benar-benar
+// kosong: karyawan aktif maupun resign yang datanya masih tersimpan tetap
+// mengunci nomornya. Setelah data dihapus, nomor kosong boleh dipakai lagi.
+// ID sumber impor disimpan di sourceId agar impor ulang file yang sama
+// memperbarui orang yang sama, bukan membuat duplikat.
 const formatIdKaryawan=(n:number)=>'JWN'+String(Math.max(0,Math.floor(n))).padStart(4,'0');
-const nomorIdKaryawan=(v:any)=>{const m=String(v||'').trim().toUpperCase().match(/^JWN(\d+)$/);return m?Number(m[1]):null};
+const nomorIdKaryawan=(v:any)=>{const m=String(v||'').replace(/\s+/g,'').toUpperCase().match(/^JWN(\d+)$/);if(!m)return null;const n=Number(m[1]);return Number.isSafeInteger(n)?n:null};
+const normalisasiIdKaryawan=(v:any)=>{const n=nomorIdKaryawan(v);return n==null?null:formatIdKaryawan(n)};
+const validasiIdKaryawan=(v:any,daftar:any[]=[],abaikanId?:number)=>{
+  const nik=normalisasiIdKaryawan(v);
+  if(!nik)return{error:'Format ID karyawan harus JWN diikuti angka, contoh JWN0007.'};
+  const bentrok=daftar.find((e:any)=>Number(e?.id)!==Number(abaikanId)&&normalisasiIdKaryawan(e?.nik)===nik);
+  if(bentrok)return{error:`ID karyawan ${nik} sudah dipakai oleh ${bentrok.name||'karyawan lain'}${bentrok.status==='Resign'||bentrok.resignDate?' (data resign masih tersimpan)':''}. Pilih nomor JWN yang kosong.`};
+  return{nik};
+};
 const nomorIdBerikutnya=(daftar:any[]=[],mulai=0)=>Math.max(0,Math.floor(mulai)||0,
   ...daftar.map((e:any)=>{const n=nomorIdKaryawan(e?.nik);return n==null?0:n+1}));
 const bacaNomorIdBerikutnya=()=>{try{return Math.max(0,Math.floor(Number(localStorage.getItem('lockin-employeeCodeNext')||0))||0)}catch{return 0}};
@@ -1198,7 +1209,7 @@ export default function App(){
        const akun=akunLogin.find((a:any)=>a.status==='Aktif'&&(loginMode==='email'
          ?a.email===identifier.toLowerCase()
          :loginMode==='employee'
-           ?[emps.find(e=>e.id===a.employee_id)?.nik,emps.find(e=>e.id===a.employee_id)?.sourceId].some(v=>String(v||'').toUpperCase()===identifier.toUpperCase())
+           ?[emps.find(e=>e.id===a.employee_id)?.nik,emps.find(e=>e.id===a.employee_id)?.sourceId].some(v=>(normalisasiIdKaryawan(v)||String(v||'').replace(/\s+/g,'').toUpperCase())===(normalisasiIdKaryawan(identifier)||identifier.replace(/\s+/g,'').toUpperCase()))
            :norm(emps.find(e=>e.id===a.employee_id)?.phone||'')===norm(identifier)));
        if(!akun||akun.passwordHash!==await hashDemo(loginPw))throw new Error('Identitas atau kata sandi salah. Akun yang baru diundang harus diaktifkan dulu lewat tautan aktivasi.');
        setUser({name:akun.name,role:ROLE_LABEL[akun.role],roleKey:akun.role,email:akun.email,employeeId:akun.employee_id});
@@ -1565,20 +1576,26 @@ export default function App(){
      setEmps(emps.map(x=>x.id===emp.id?{...x,leaveBalance:baru}:x));
    }};
  const simpanKaryawan=async(emp:Emp,editId?:number,diam=false)=>{
+   const cekId=validasiIdKaryawan(emp.nik,emps,editId);
+   if(cekId.error){say(cekId.error);window.setTimeout(()=>tandaiSalah('[data-employee-id-field="nik"]',cekId.error),0);return false}
+   const empBersih={...emp,nik:cekId.nik!};
    if(server){ try{
-     const body={...empKeBody(emp)};
-     let tersimpan=emp;
-     if(editId){const j=await api(`/api/employees/${editId}`,token,{method:'PUT',body:JSON.stringify(body)});tersimpan={...emp,...(j?.id?mapEmp(j):{})};}
-     else{const j=await api('/api/employees',token,{method:'POST',body:JSON.stringify(body)});tersimpan=j?.id?mapEmp(j):emp;}
+     const body={...empKeBody(empBersih)};
+     let tersimpan=empBersih;
+     if(editId){const j=await api(`/api/employees/${editId}`,token,{method:'PUT',body:JSON.stringify(body)});tersimpan={...empBersih,...(j?.id?mapEmp(j):{})};}
+     else{const j=await api('/api/employees',token,{method:'POST',body:JSON.stringify(body)});tersimpan=j?.id?mapEmp(j):empBersih;}
      await muatServer(token);
-     setModal(null);if(!diam)say('Data karyawan tersimpan.');return tersimpan;
+     setModal(null);if(!diam)say('Data karyawan tersimpan dengan ID '+tersimpan.nik+'.');return tersimpan;
    }catch(err){gagal(err);return false} }
    else{
-     if(editId){const lama=emps.find(x=>x.id===editId);const tersimpan={...emp,id:editId,nik:lama?.nik||emp.nik,sourceId:lama?.sourceId||emp.sourceId};
-       setEmps(emps.map(x=>x.id===editId?tersimpan:x));setModal(null);if(!diam)say('Data karyawan tersimpan.');return tersimpan}
-     const nomor=nomorIdBerikutnya(emps,bacaNomorIdBerikutnya());
-     const tersimpan={...emp,nik:formatIdKaryawan(nomor)};
-     simpanNomorIdBerikutnya(nomor+1);setEmps([tersimpan,...emps]);
+     if(editId){const lama=emps.find(x=>x.id===editId);const tersimpan={...empBersih,id:editId,sourceId:lama?.sourceId||empBersih.sourceId};
+       setEmps(emps.map(x=>x.id===editId?tersimpan:x));
+       setAkunLogin(akunLogin.map((a:any)=>Number(a.employee_id)===Number(editId)?{...a,employee_code:tersimpan.nik}:a));
+       simpanNomorIdBerikutnya(Math.max(bacaNomorIdBerikutnya(),(nomorIdKaryawan(tersimpan.nik)??-1)+1));
+       setModal(null);if(!diam)say('Data karyawan tersimpan dengan ID '+tersimpan.nik+'.');return tersimpan}
+     const tersimpan={...empBersih};
+     simpanNomorIdBerikutnya(Math.max(bacaNomorIdBerikutnya(),(nomorIdKaryawan(tersimpan.nik)??-1)+1));
+     setEmps([tersimpan,...emps]);
      setModal(null);if(!diam)say('Data karyawan tersimpan dengan ID '+tersimpan.nik+'.');return tersimpan;
    }};
  // Hapus != Resign. Resign: status berubah, data + riwayat tetap ada di
@@ -1795,10 +1812,12 @@ export default function App(){
  // diperbarui (shift & saldo cuti lama dipertahankan); mode 'tambah': yang
  // sudah ada dilewati. Admin: kolom sensitif tidak disimpan.
  const imporKaryawan=async(rows:Record<string,string>[],modeImpor:string)=>{
-   // Employee ID di file adalah ID sumber. Baris baru diberi ID JWN urut;
-   // ID JWN yang masih bebas dipertahankan (ekspor Lockin), ID sumber lama
-   // disimpan agar impor ulang memperbarui orang yang sama. ID kosong boleh:
-   // tetap diberi JWN baru, tetapi impor ulang file tanpa ID bisa duplikat.
+   // Employee ID di file adalah ID sumber. Baris baru diberi ID JWN otomatis;
+   // ID JWN yang benar-benar kosong dipertahankan (ekspor Lockin / nomor data
+   // terhapus), sedangkan ID aktif/resign yang masih tersimpan tidak pernah
+   // diberikan ke orang lain. ID sumber lama disimpan agar impor ulang
+   // memperbarui orang yang sama. ID kosong boleh: tetap diberi JWN baru,
+   // tetapi impor ulang file tanpa ID bisa duplikat.
    const masuk=rows.map(r=>barisKeEmp(r,isSuper)).filter((e:any)=>e.name&&e.dept);
    const dilewati=rows.length-masuk.length;
    if(server){
@@ -1812,23 +1831,23 @@ export default function App(){
    let nextId=Math.max(0,...emps.map(e=>e.id))+1;
    let nomorBerikut=nomorIdBerikutnya(emps,bacaNomorIdBerikutnya());
    let baru=0,diperbarui=0,lewat=dilewati;const hasil=[...emps];
-   const kunci=(v:any)=>String(v||'').trim().toUpperCase();
+   const kunci=(v:any)=>String(v||'').replace(/\s+/g,'').toUpperCase();
    for(const e of masuk){
      const idSumber=String(e.nik||'').trim();
-     const lama=idSumber?hasil.find(x=>kunci(x.nik)===kunci(idSumber))
+     const idSumberJwn=normalisasiIdKaryawan(idSumber);
+     const lama=idSumber?hasil.find(x=>normalisasiIdKaryawan(x.nik)===(idSumberJwn||kunci(idSumber)))
        ||hasil.find(x=>x.sourceId&&kunci(x.sourceId)===kunci(idSumber)):undefined;
      if(lama){
        if(modeImpor!=='perbarui'){lewat++;continue;}
        const i=hasil.findIndex(x=>x.id===lama.id);
-       hasil[i]={...lama,...e,id:lama.id,nik:lama.nik,sourceId:lama.sourceId||(kunci(idSumber)!==kunci(lama.nik)?idSumber:''),
+       hasil[i]={...lama,...e,id:lama.id,nik:lama.nik,sourceId:lama.sourceId||(idSumberJwn!==normalisasiIdKaryawan(lama.nik)?idSumber:''),
          shift:lama.shift,leaveBalance:lama.leaveBalance};
        diperbarui++;
      }else{
-       const nomorSumber=nomorIdKaryawan(idSumber);
-       const nik=nomorSumber!=null&&!hasil.some(x=>kunci(x.nik)===kunci(idSumber))
-         ?formatIdKaryawan(nomorSumber):formatIdKaryawan(nomorBerikut);
+       const nik=idSumberJwn&&!hasil.some(x=>normalisasiIdKaryawan(x.nik)===idSumberJwn)
+         ?idSumberJwn:formatIdKaryawan(nomorBerikut);
        nomorBerikut=Math.max(nomorBerikut,(nomorIdKaryawan(nik)??-1)+1);
-       const emp:Emp={...e,id:nextId++,nik,sourceId:kunci(idSumber)!==kunci(nik)?idSumber:'',shift:'Pagi',leaveBalance:kuotaCutiTahunan(e.join,Number(today().slice(0,4)))&&today()>=tanggalGenapSatuTahun(e.join)?kuotaCutiTahunan(e.join,Number(today().slice(0,4))):0};
+       const emp:Emp={...e,id:nextId++,nik,sourceId:idSumberJwn!==nik?idSumber:'',shift:'Pagi',leaveBalance:kuotaCutiTahunan(e.join,Number(today().slice(0,4)))&&today()>=tanggalGenapSatuTahun(e.join)?kuotaCutiTahunan(e.join,Number(today().slice(0,4))):0};
        hasil.push(emp);baru++;
      }
    }
@@ -3703,10 +3722,10 @@ export default function App(){
       <label>Tanggal selesai<TanggalCustom name="endDate" defaultValue={today()} required/></label></div>
       <label>Alasan<textarea name="reason" required placeholder="Tulis alasan…"/></label>
       <button className="primary big">Kirim pengajuan</button></form>}
-    {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={...(modal.emp||{}),id:modal.emp?.id||Date.now(),nik:modal.emp?.nik||formatIdKaryawan(nomorIdBerikutnya(emps,bacaNomorIdBerikutnya())),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today(),leaveBalance:Number(f.get('leaveBalance')||0)};simpanKaryawan(emp,modal.emp?.id)}}>
+    {modal.type==='emp'&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const emp:Emp={...(modal.emp||{}),id:modal.emp?.id||Date.now(),nik:String(f.get('nik')||''),name:String(f.get('name')),dept:String(f.get('dept')),level:String(f.get('level')),status:String(f.get('status')),gender:String(f.get('gender')),shift:String(f.get('shift')),join:modal.emp?.join||today(),leaveBalance:Number(f.get('leaveBalance')||0)};simpanKaryawan(emp,modal.emp?.id)}}>
       <h2>{modal.emp?'Edit':'Tambah'} karyawan</h2>
       <label>Nama<input name="name" defaultValue={modal.emp?.name||''} required/></label>
-      <label>ID karyawan (otomatis)<input name="nik" value={modal.emp?.nik||formatIdKaryawan(nomorIdBerikutnya(emps,bacaNomorIdBerikutnya()))} readOnly aria-readonly="true"/><small className="muted">Format JWN + nomor urut mulai JWN0000. ID tidak bisa diubah manual.</small></label>
+      <label>ID karyawan<input data-employee-id-field="nik" name="nik" defaultValue={modal.emp?.nik||formatIdKaryawan(nomorIdBerikutnya(emps,bacaNomorIdBerikutnya()))} required autoCapitalize="characters" spellCheck={false}/><small className="muted">Terisi otomatis, boleh diedit Super Admin/Admin. Format JWN + angka. Nomor aktif/resign yang masih tersimpan ditolak; nomor kosong bekas data terhapus boleh dipakai.</small></label>
       <label>Departemen<PilihCustom name="dept" defaultValue={modal.emp?.dept}>{deptOptions.map(d=><option key={d}>{d}</option>)}</PilihCustom></label>
       <label>Jabatan (job position)<PilihCustom name="level" defaultValue={modal.emp?.level}><option>Operator</option><option>Staf</option><option>Pemimpin</option><option>Manajer</option></PilihCustom></label>
       <label>Status<PilihCustom name="status" defaultValue={modal.emp?.status}><option>Tetap</option><option>Percobaan</option><option>Kontrak</option><option>Pelatihan</option><option>Resign</option></PilihCustom></label>
@@ -4506,15 +4525,20 @@ function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:a
    if(!d.religion)return{field:'religion',msg:'Agama wajib dipilih.'};
    return null};
  const lanjut=()=>{
+   const cekId=validasiIdKaryawan(d.nik,emps);
    const salah=step===1?validStep1()
+     :step===2&&cekId.error?{field:'nik',msg:cekId.error}
      :step===2&&!d.join?{field:'join',msg:'Tanggal bergabung wajib diisi.'}
      :step===2&&(d.leaveBalance===''||Number(d.leaveBalance)<0||Number(d.leaveBalance)>365)?{field:'leaveBalance',msg:'Saldo cuti harus 0–365 hari.'}
      :null;
    setErr(salah?.msg||'');
    if(salah){window.setTimeout(()=>tandaiSalah(`[data-wizard-field="${salah.field}"]`,salah.msg),0);return}
+   if(step===2&&cekId.nik)setD({...d,nik:cekId.nik});
    setStep(Math.min(4,step+1));};
  const simpan=async()=>{
-   const emp:Emp={id:Date.now(),nik:d.nik.trim(),name:(d.first+' '+d.last).trim(),dept:d.dept,level:d.level,status:d.status,
+   const cekId=validasiIdKaryawan(d.nik,emps);
+   if(cekId.error){setErr(cekId.error);setStep(2);window.setTimeout(()=>tandaiSalah('[data-wizard-field="nik"]',cekId.error),0);return}
+   const emp:Emp={id:Date.now(),nik:cekId.nik!,name:(d.first+' '+d.last).trim(),dept:d.dept,level:d.level,status:d.status,
      gender:d.gender,shift:d.shift,join:d.join,leaveBalance:infoCutiTahunan({join:d.join},[],[],today()).sisa,
      email:d.email,phone:d.phone,birthPlace:d.birthPlace,birthDate:d.birthDate,marital:d.marital,religion:d.religion,blood:d.blood,
      address:d.sameAddress?d.citizenAddress:d.residential};
@@ -4565,7 +4589,7 @@ function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:a
     {step===2&&<div className="wizardForm">
       <h2>Data kepegawaian</h2><p className="muted">Departemen, jabatan (job position), status, shift, dan saldo cuti.</p>
       <div className="form2">
-        <label>ID karyawan (otomatis)<input data-wizard-field="nik" value={d.nik} readOnly aria-readonly="true"/><small className="muted">JWN + nomor urut mulai JWN0000, dibuat sistem saat disimpan dan tidak dipakai ulang.</small></label>
+        <label>ID karyawan<input data-employee-id-field="nik" data-wizard-field="nik" required value={d.nik} onChange={e=>set('nik',e.target.value)} autoCapitalize="characters" spellCheck={false}/><small className="muted">Terisi otomatis, boleh diedit Super Admin/Admin. Format JWN + angka. Nomor aktif/resign yang masih tersimpan ditolak; nomor kosong bekas data terhapus boleh dipakai.</small></label>
         <label>Tanggal bergabung<TanggalCustom data-wizard-field="join" required value={d.join} onChange={e=>set('join',e.target.value)}/></label>
         <label>Departemen<PilihCustom value={d.dept} onChange={e=>set('dept',e.target.value)}>{DEPTS.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom></label>
         <label>Jabatan (job position)<PilihCustom value={d.level} onChange={e=>set('level',e.target.value)}>{JABATAN.map((x:string)=><option key={x}>{x}</option>)}</PilihCustom>
@@ -4599,7 +4623,7 @@ function WizardTambah({shifts,emps,isSuper,initialRole,say,go,onCancel,onSave}:a
         <div className="stat"><span>Email login</span><b>{d.email||'-'}</b></div>
         <div className="stat"><span>Departemen · Jabatan</span><b>{d.dept} · {d.level}</b></div>
         <div className="stat"><span>Status · Shift</span><b>{d.status} · {d.shift}</b></div>
-        <div className="stat"><span>ID karyawan (otomatis)</span><b>{d.nik}</b></div>
+        <div className="stat"><span>ID karyawan</span><b>{normalisasiIdKaryawan(d.nik)||d.nik}</b></div>
         <div className="stat"><span>Saldo cuti</span><b>{d.leaveBalance} hari</b></div>
       </div>
       <label>Akses yang diberikan<PilihCustom value={d.role} onChange={e=>set('role',e.target.value)}>

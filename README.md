@@ -50,9 +50,14 @@ Di VPS production tidak ada data contoh:
    (Tambah karyawan → akses Admin). Admin membuka tautan aktivasi (72 jam),
    membuat kata sandi sendiri, lalu masuk.
 3. Admin/Super Admin membuat user pertama dengan cara yang sama.
-   ID karyawan dibuat sistem otomatis berurutan mulai **JWN0000** untuk Super
-   Admin, lalu JWN0001, JWN0002, dan seterusnya. ID tidak diketik/diubah manual
-   dan nomor karyawan yang dihapus tidak dipakai ulang.
+   ID karyawan terisi otomatis mulai **JWN0000** untuk Super Admin, lalu
+   JWN0001, JWN0002, dan seterusnya. Saat tambah/edit karyawan, Super Admin
+   dan Admin boleh mengedit nomor JWN sebelum simpan. Format wajib JWN + angka
+   (spasi/huruf kecil dinormalisasi, misalnya `jwn 7` menjadi `JWN0007`).
+   Nomor yang masih dipakai karyawan aktif maupun resign yang datanya masih
+   tersimpan ditolak agar tidak duplikat; nomor yang benar-benar kosong,
+   misalnya bekas data yang sudah dihapus, boleh dipakai lagi. Perubahan ID
+   tercatat di audit log dan login memakai ID baru.
 Di mode lokal/GitHub Pages tautan aktivasi hanya bekerja di browser yang sama
 dan email tidak dikirim; email asli membutuhkan VPS + SMTP.
 
@@ -98,7 +103,8 @@ npm run build && npm start     # http://localhost:3000
   telepon**, **SAML SSO**, dan **Lupa kata sandi**. Footer privasi/ketentuan/
   tentang akun, pilihan Bahasa Indonesia/English, dan branding Lockin terhubung.
 - Login backend menerima `identifierType: email|employee|phone`. ID karyawan
-  JWN dicocokkan ke `employees.nik` (ID lama/ID sumber impor juga dicocokkan);
+  JWN dicocokkan ke `employees.nik` data yang masih tersimpan (ID sumber impor
+  juga dicocokkan; ID JWN lama yang sudah diganti/dihapus tidak lagi dipakai);
   telepon dinormalisasi (`+62` = `0`) ke
   `employees.phone`. Bila ID/telepon duplikat, login ditolak agar tidak menebak akun.
 - **Captcha demo jujur:** tanpa konfigurasi, checkbox “Saya bukan robot” hanya
@@ -207,9 +213,11 @@ Resign Date kosong.
   NIK KTP, data inti kurang, tanggal rusak) → mode tambah+perbarui
   berdasarkan Employee ID/ID sumber (shift & saldo cuti lama dipertahankan)
   atau tambah yang baru saja. Employee ID file lama disimpan sebagai ID sumber
-  dan karyawan baru diberi ID JWN urut berikutnya; ID JWN bebas dari ekspor
-  Lockin dipertahankan. Employee ID boleh kosong (tetap diberi JWN), tetapi
-  impor ulang file tanpa ID tidak bisa dicocokkan dan bisa membuat duplikat.
+  dan karyawan baru diberi ID JWN otomatis berikutnya; ID JWN yang benar-benar
+  kosong dari ekspor Lockin/bekas data terhapus dipertahankan, sedangkan ID
+  aktif/resign yang masih tersimpan tidak diberikan ke orang lain. Employee ID
+  boleh kosong (tetap diberi JWN), tetapi impor ulang file tanpa ID tidak bisa
+  dicocokkan dan bisa membuat duplikat.
   Template .xlsx tersedia di panel Impor.
 - **Kolom sensitif** (NPWP, NIK KTP, bank, BPJS, PTKP/pajak, paspor):
   hanya Super Admin yang mengekspor/mengimpor/melihatnya. Admin mengekspor
