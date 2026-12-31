@@ -2698,7 +2698,6 @@ export default function App(){
     </div>}
   {drawer&&<div className="scrim" onClick={()=>{setDrawer(false);setFlyOpen('')}}/>}
 
-  {navFx>0&&<div className={'navSweep '+navDir} key={'sweep-'+navFx} aria-hidden="true"><i/></div>}
   {navLoading&&<SkeletonHalaman key={navLoading.id} label={navLoading.label} variant={navLoading.variant} leaving={navLoading.leaving}/>}
   <main className={'main pageTransition '+navDir} key={view+'-'+navFx} aria-busy={!!navLoading}>
   {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}

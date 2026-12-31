@@ -2048,7 +2048,7 @@ td .customField{margin:0;min-width:150px}
 @media(prefers-reduced-motion:reduce){.clockOverlay,.mobileHome,.clockSuccessIcon{animation:none}}
 .clockMap .leaflet-top{top:92px}
 
-/* ===== Transisi pindah menu: slide arah navigasi + fade + sapuan cahaya ===== */
+/* ===== Transisi pindah menu: slide arah navigasi + fade ===== */
 .main.pageTransition>*{animation:pageEnterNext .78s var(--easeSoft) backwards!important}
 .main.pageTransition.prev>*{animation-name:pageEnterPrev!important}
 .main.pageTransition>*:nth-child(2){animation-delay:.07s!important}
@@ -2058,15 +2058,6 @@ td .customField{margin:0;min-width:150px}
 .main.pageTransition>*:nth-child(6){animation-delay:.35s!important}
 @keyframes pageEnterNext{from{opacity:0;transform:translate3d(34px,16px,0) scale(.992);filter:blur(4px)}55%{filter:blur(0)}to{opacity:1;transform:none;filter:none}}
 @keyframes pageEnterPrev{from{opacity:0;transform:translate3d(-34px,16px,0) scale(.992);filter:blur(4px)}55%{filter:blur(0)}to{opacity:1;transform:none;filter:none}}
-.navSweep{position:fixed;inset:0;z-index:190;pointer-events:none;overflow:hidden}
-.navSweep::before{content:"";position:absolute;top:0;left:0;height:3px;width:100%;transform-origin:left;background:linear-gradient(90deg,#2196f3,#0d47a1,#35d0ba);animation:navProgress .82s var(--easeSoft) both}
-.navSweep.prev::before{transform-origin:right}
-.navSweep i{position:absolute;top:-12%;bottom:-12%;left:-34%;width:30%;background:linear-gradient(100deg,transparent,rgba(33,150,243,.13),rgba(53,208,186,.08),transparent);transform:skewX(-14deg);animation:navShine .82s var(--easeSoft) both}
-.navSweep.prev i{left:auto;right:-34%;animation-name:navShinePrev}
-@keyframes navProgress{from{transform:scaleX(0);opacity:1}72%{transform:scaleX(1);opacity:1}to{transform:scaleX(1);opacity:0}}
-@keyframes navShine{from{transform:translateX(0) skewX(-14deg);opacity:0}18%{opacity:1}to{transform:translateX(470%) skewX(-14deg);opacity:0}}
-@keyframes navShinePrev{from{transform:translateX(0) skewX(14deg);opacity:0}18%{opacity:1}to{transform:translateX(-470%) skewX(14deg);opacity:0}}
-
 /* Tombol sekunder layar sukses: sejajar penuh dengan tombol utama */
 .clockSuccess .clockListLink{width:100%;min-height:58px;margin-top:-4px;padding:0 20px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #b9d2f5;border-radius:12px;background:#f5f8ff;color:#0b63ce;font-size:17px;font-weight:800;line-height:1;box-shadow:none;transition:background .3s var(--easeSoft),border-color .3s var(--easeSoft),transform .3s var(--easeSoft),box-shadow .3s var(--easeSoft)}
 .clockSuccess .clockListLink span{flex:1;text-align:center}
@@ -2074,7 +2065,7 @@ td .customField{margin:0;min-width:150px}
 .clockSuccess .clockListLink:active{transform:scale(.99);box-shadow:none}
 .clockSuccess .clockListLink:focus-visible{outline:3px solid rgba(33,150,243,.35);outline-offset:3px}
 @media(max-width:760px){.clockSuccess .clockListLink{min-height:56px;font-size:16.5px}}
-@media(prefers-reduced-motion:reduce){.main.pageTransition>*,.navSweep,.navSweep::before,.navSweep i{animation:none!important}.navSweep{display:none}.clockSuccess .clockListLink{transition:none}}
+@media(prefers-reduced-motion:reduce){.main.pageTransition>*{animation:none!important}.clockSuccess .clockListLink{transition:none}}
 
 /* Footer login: link legal dan pilihan bahasa satu garis rapi */
 .loginFooter{gap:20px}
@@ -2458,9 +2449,8 @@ td .customField{margin:0;min-width:150px}
 .skelField{display:grid;gap:8px}
 .skelBottomNav{display:none}
 .skelStatus{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(16,24,40,.88);color:#fff;border-radius:999px;padding:9px 16px 9px 12px;font-size:13px;font-weight:700;box-shadow:0 12px 30px rgba(16,24,40,.24);white-space:nowrap}
-/* Blok abu-abu dengan sapuan cahaya halus */
-.skelBar,.skelLogo,.skelTopRight i,.skelSideRow i,.skelListRow i,.skelHeroArt,.skelAvatar,.skelProfileAvatar{display:block;background:linear-gradient(100deg,#e3e8f0 40%,#f2f5f9 50%,#e3e8f0 60%);background-size:220% 100%;animation:skelShimmer 1.15s linear infinite}
-@keyframes skelShimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+/* Blok skeleton abu-abu statis, tanpa shimmer/sapuan cahaya */
+.skelBar,.skelLogo,.skelTopRight i,.skelSideRow i,.skelListRow i,.skelHeroArt,.skelAvatar,.skelProfileAvatar{display:block;background:#e3e8f0}
 .skelBar{height:13px;border-radius:999px;max-width:100%}
 .skelBar.full{width:100%}
 .skelBar.title{width:260px;height:27px;border-radius:8px}
