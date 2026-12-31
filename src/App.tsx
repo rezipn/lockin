@@ -394,6 +394,65 @@ function PetaRadius({lat,lng,radius,gps,gpsLabel='Posisi GPS',editable,onPick,he
 const ICONS:Record<string,string>={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',user:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z',users:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a4 4 0 1 0-1.5-7.7M2 21v-2c0-3 2.7-5 6-5s6 2 6 5v2M16 14.3c3 .4 6 2.2 6 4.7v2',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13v5l3 2',calendar:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',check:'M4 12l5 5L20 6',report:'M6 3h9l4 4v14H6zM9 13h6M9 17h6M15 3v4h4',wallet:'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',pay:'M4 5h16v14H4zM4 10h16M7 15h4',task:'M5 4h14v17H5zM9 12l2 2 4-4',building:'M5 21V4h10v17M15 10h4v11M3 21h18M8 8h2M8 12h2M8 16h2',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3a7 7 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 0 1-2 1.2L14 21h-4l-.5-2.6a7 7 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A7 7 0 0 1 5 12a7 7 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 0 1 2-1.2L10 3h4l.5 2.6a7 7 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z',plus:'M12 5v14M5 12h14',search:'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm5 11l5 5',bell:'M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6zm-8 4a2.5 2.5 0 0 0 4 0',grid:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',swap:'M7 8h13l-3-3M17 16H4l3 3',mail:'M3 6h18v12H3zM3 7l9 6 9-6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',help:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm-1-6h.01M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',external:'M14 4h6v6M20 4L11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',menu:'M4 7h16M4 12h16M4 17h16',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',form:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',book:'M5 4h13v16H5zM5 4v16M9 8h6',play:'M7 5l12 7-12 7z',info:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-13h.01M12 11v5',warn:'M12 3L2.5 20h19zM12 10v4M12 17.5h.01',dots:'M12 5h.01M12 12h.01M12 19h.01',arrowR:'M4 12h15M13 6l6 6-6 6',x:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',chevL:'M15 6l-6 6 6 6',camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',target:'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0-5a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-3.5h.01',folder:'M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',filter:'M4 5h16l-6 7v5l-4 2v-7z',pin:'M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'};
 const Icon=({n,size=20}:{n:string;size?:number})=>n==='grid'?<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5,12,19].map(y=>[5,12,19].map(x=><circle key={x+'-'+y} cx={x} cy={y} r="1.9"/>))}</svg>:<svg className="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[n]||ICONS.apps}/></svg>;
 
+/* Skeleton transisi menu: bentuk shell Lockin (topbar, sidebar, banner,
+   kartu, tabel) + spinner. Hanya tampil selama pergantian menu singkat. */
+type SkeletonVariant='dashboard'|'table'|'form'|'profile'|'cards';
+const LABEL_VIEW:Record<View,string>={home:'Beranda',profile:'Profil Karyawan',employees:'Daftar Karyawan',onboarding:'Onboarding',offboarding:'Offboarding',addEmployee:'Tambah Karyawan',transfer:'Pindah Karyawan',resignation:'Pengunduran Diri',prorate:'Prorata',ptkp:'Status PTKP',attendance:'Absensi',timeoff:'Cuti',overtime:'Lembur',calendar:'Kalender',liveness:'Liveness',shift:'Penjadwal',approval:'Persetujuan',recap:'Laporan Waktu',payroll:'Penggajian',company:'Info Perusahaan',settings:'Pengaturan',inbox:'Inbox',account:'Pengaturan Akun'};
+const variantSkeleton=(v:View):SkeletonVariant=>v==='home'?'dashboard':v==='profile'?'profile':['settings','account','company','addEmployee'].includes(v)?'form':['calendar','shift','liveness'].includes(v)?'cards':'table';
+function SkeletonHalaman({label,variant,leaving}:{label:string;variant:SkeletonVariant;leaving?:boolean}){
+  const bar=(cls='')=><span className={'skelBar '+cls} aria-hidden="true"/>;
+  const spinner=(cls='')=><span className={'skelSpinner '+cls} aria-hidden="true"/>;
+  return <div className={'pageSkeleton variant-'+variant+(leaving?' leaving':'')} role="status" aria-live="polite" aria-label={'Memuat '+label}>
+    <div className="skelTopbar" aria-hidden="true">
+      <span className="skelLogo"/>{bar('w150')}{bar('w72 hideMobile')}
+      <span className="skelTopRight">{bar('w110 hideMobile')}<i/><i/><i/><i className="wide"/></span>
+    </div>
+    <div className="skelBody" aria-hidden="true">
+      <aside className="skelSidebar">
+        {[62,78,54,84,68,76,58,82,66].map((w,i)=><span className="skelSideRow" key={i}><i/>{bar('w'+w)}</span>)}
+        <span className="skelSideSep"/>
+        {[70,56,80].map((w,i)=><span className="skelSideRow" key={'b'+i}><i/>{bar('w'+w)}</span>)}
+      </aside>
+      <section className="skelContent">
+        <div className="skelBanner">{bar('w58p')}{bar('w72')}</div>
+        <div className="skelTitleRow"><div>{bar('title')}{bar('w220')}</div>{bar('button')}</div>
+        {variant==='dashboard'&&<>
+          <div className="skelHero"><div>{bar('title')}{bar('w240')}<span className="skelPills">{bar('pill')}{bar('pill')}{bar('pill')}</span></div><span className="skelHeroArt"/></div>
+          <div className="skelGrid4">{[0,1,2,3].map(i=><div className="skelCard stat" key={i}>{bar('w62')}{bar('num')}{bar('w84')}</div>)}</div>
+          <div className="skelGrid3">
+            <div className="skelCard">{bar('w110')}{[0,1,2,3].map(i=><span className="skelListRow" key={i}><i/>{bar(i%2?'w68':'w82')}</span>)}</div>
+            <div className="skelCard skelCenter">{bar('w150')}{spinner()}</div>
+            <div className="skelCard skelCenter">{bar('w110')}{spinner('small')}</div>
+          </div>
+        </>}
+        {variant==='table'&&<>
+          <div className="skelGrid4">{[0,1,2,3].map(i=><div className="skelCard stat" key={i}>{bar('w72')}{bar('num')}</div>)}</div>
+          <div className="skelCard skelTableCard">
+            <div className="skelToolbar">{bar('search')}{bar('button')}{bar('button')}</div>
+            <div className="skelTableHead">{[18,14,16,12,18,10].map((w,i)=><span key={i} style={{width:w+'%'}}>{bar('full')}</span>)}</div>
+            {[0,1,2,3,4].map(r=><div className="skelTableRow" key={r}><i className="skelAvatar"/>{[24,16,14,18,12].map((w,i)=><span key={i} style={{width:w+'%'}}>{bar('full')}</span>)}</div>)}
+            {spinner('tableSpinner')}
+          </div>
+        </>}
+        {variant==='form'&&<div className="skelFormGrid">
+          <div className="skelCard">{bar('w150')}{[0,1,2,3].map(i=><span className="skelField" key={i}>{bar('w110')}{bar('input')}</span>)}</div>
+          <div className="skelCard skelCenter">{bar('w130')}{spinner()}{bar('w180')}</div>
+        </div>}
+        {variant==='profile'&&<div className="skelProfileGrid">
+          <div className="skelCard skelProfileSide"><span className="skelProfileAvatar"/>{bar('w150')}{bar('w110')}{[0,1,2,3,4].map(i=><span className="skelListRow" key={i}><i/>{bar(i%2?'w62':'w78')}</span>)}</div>
+          <div className="skelCard">{bar('title')}{[0,1,2,3,4].map(i=><span className="skelField" key={i}>{bar('w130')}{bar('input')}</span>)}{spinner('cornerSpinner')}</div>
+        </div>}
+        {variant==='cards'&&<>
+          <div className="skelGrid3">{[0,1,2].map(i=><div className="skelCard tall" key={i}>{bar('w110')}{bar('num')}{bar('w84')}{bar('w68')}</div>)}</div>
+          <div className="skelCard skelCenter wideCenter">{spinner()}{bar('w220')}</div>
+        </>}
+      </section>
+    </div>
+    <div className="skelBottomNav" aria-hidden="true">{[0,1,2,3,4].map(i=><span key={i}><i/>{bar('w42')}</span>)}</div>
+    <div className="skelStatus" aria-hidden="true">{spinner('statusSpinner')}<span>Memuat {label}…</span></div>
+  </div>;
+}
+
 /* ===== Kontrol custom: dropdown, jam, tanggal, bulan =====
    Menggantikan <PilihCustom> dan input time/date/month native yang kaku.
    API meniru elemen aslinya (name/value/defaultValue/onChange e.target.value)
@@ -933,6 +992,7 @@ export default function App(){
    return lama});
  const [view,setView]=useState<View>(()=>(new URLSearchParams(location.search).get('view') as View)||'home');
  const [navFx,setNavFx]=useState(0); const [navDir,setNavDir]=useState<'next'|'prev'>('next');
+ const [navLoading,setNavLoading]=useState<{id:number;label:string;variant:SkeletonVariant;leaving?:boolean}|null>(null); const navLoadingRef=useRef(0); const navLoadingTimers=useRef<number[]>([]);
  const [emps,setEmps]=useState<Emp[]>(()=>load<Emp[]>('emps',hostContoh?KARYAWAN_CONTOH:[]));
  const [shifts,setShifts]=useState<Shift[]>(()=>pastikanShiftOff(load('shifts',SHIFT_AWAL)));
  const [rosterShifts,setRosterShifts]=useState<any>(()=>load('rosterShifts',{})); const [rosterDate,setRosterDate]=useState(today()); const [rosterSearch,setRosterSearch]=useState('');
@@ -1093,13 +1153,39 @@ export default function App(){
  const say=(m:string)=>{setToast(m);setTimeout(()=>setToast(''),3200)};
  const roleKey=user?.roleKey||'super_admin'; const isSuper=roleKey==='super_admin'; const isAdmin=roleKey==='admin'; const isKaryawan=roleKey==='karyawan'; const bisaInput=isSuper||isAdmin;
  const catatAttLog=(empId:number,date:string,aksi:string,detail:string)=>setAttLog((prev:any[])=>[{id:Date.now()+Math.random(),empId,date,waktu:new Date().toISOString(),oleh:user?.name||roleKey,role:ROLE_LABEL[roleKey]||roleKey,aksi,detail},...prev].slice(0,300));
- const go=(v:View)=>{
+ const jalankanSkeleton=(label:string,variant:SkeletonVariant,aksi:()=>void)=>{
+   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){aksi();return}
+   navLoadingTimers.current.forEach(t=>window.clearTimeout(t));navLoadingTimers.current=[];
+   const id=++navLoadingRef.current;
+   setNavLoading({id,label,variant});
+   // Dua frame: skeleton sempat terlukis, lalu konten tujuan dirender di
+   // belakangnya. Overlay hilang segera setelah konten siap (total <0,3 dtk),
+   // jadi ini penanda transisi nyata, bukan loading palsu yang ditahan lama.
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+     if(navLoadingRef.current!==id)return;
+     aksi();
+     requestAnimationFrame(()=>{
+       if(navLoadingRef.current!==id)return;
+       navLoadingTimers.current.push(window.setTimeout(()=>{
+         if(navLoadingRef.current!==id)return;
+         setNavLoading(cur=>cur&&cur.id===id?{...cur,leaving:true}:cur);
+         navLoadingTimers.current.push(window.setTimeout(()=>{
+           if(navLoadingRef.current===id)setNavLoading(null);
+         },95));
+       },155));
+     });
+   }));
+ };
+ const gantiSubmenu=(label:string,aksi:()=>void)=>jalankanSkeleton(label,variantSkeleton(view),aksi);
+ const go=(v:View,paksa=false)=>{
    setDrawer(false);setPop('');setFlyOpen('');
-   if(v===view){window.scrollTo({top:0,behavior:'smooth'});return}
+   if(v===view&&!paksa){window.scrollTo({top:0,behavior:'smooth'});return}
    const urutan:View[]=['home','profile','employees','onboarding','offboarding','addEmployee','transfer','resignation','prorate','ptkp','attendance','timeoff','overtime','calendar','liveness','shift','approval','recap','payroll','company','settings','inbox','account'];
    setNavDir(urutan.indexOf(v)>=urutan.indexOf(view)?'next':'prev');
-   setNavFx(n=>n+1);setView(v);
-   window.scrollTo({top:0,behavior:'auto'});
+   jalankanSkeleton(LABEL_VIEW[v],variantSkeleton(v),()=>{
+     setNavFx(n=>n+1);setView(v);
+     window.scrollTo({top:0,behavior:'auto'});
+   });
  };
  const gagal=(e:any)=>{const m=e?.message||'Terjadi kesalahan. Coba lagi.';setApiError(m);say(m)};
  const simpanRecordServer=async(domain:string,key:string,empId:any,payload:any)=>{
@@ -1829,7 +1915,7 @@ export default function App(){
  };
  const bukaKalibrasiGps=()=>{
    if(!isSuper)return say('Kalibrasi titik kantor hanya untuk Super Admin.');
-   setClockFlow(null);setSettingsTab('umum');go('settings');
+   setClockFlow(null);setSettingsTab('umum');go('settings',true);
    window.setTimeout(()=>document.getElementById('kalibrasi-gps')?.scrollIntoView({behavior:'smooth',block:'start'}),180);
  };
  const startCam=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});streamRef.current=s;setCamOn(true);setTimeout(()=>{if(videoRef.current)videoRef.current.srcObject=s},50)}catch{say('Kamera tidak bisa dibuka. Pakai tombol upload foto.')}};
@@ -2345,7 +2431,7 @@ export default function App(){
       <div className="lockIcon"><Icon n="eye" size={30}/></div>
       <h1 className="pageTitle">Rincian Gaji Khusus Super Admin</h1>
       <p className="muted">Akses Admin sama seperti Super Admin untuk input data — karyawan baru, saldo cuti, absensi, jadwal, Laporan Absensi dan Lembur — <b>kecuali informasi gaji dan pajak</b>. Gaji pokok, tunjangan, potongan, BPJS, PPh 21, Take Home Pay, dan nomor rekening tidak ditampilkan, tidak diekspor, dan tidak bisa diimpor dari akun Admin.</p>
-      <div className="row wrap"><button className="primary" onClick={()=>setPayrollReport('absensi')}>Buka Laporan Absensi</button><button onClick={()=>setPayrollReport('lembur')}>Buka Laporan Lembur</button><button onClick={()=>go('employees')}>Input data karyawan</button></div>
+      <div className="row wrap"><button className="primary" onClick={()=>gantiSubmenu('Laporan Absensi',()=>setPayrollReport('absensi'))}>Buka Laporan Absensi</button><button onClick={()=>gantiSubmenu('Laporan Lembur',()=>setPayrollReport('lembur'))}>Buka Laporan Lembur</button><button onClick={()=>go('employees')}>Input data karyawan</button></div>
     </section>;
     const orgs=[...new Set(barisGaji.map(r=>r.organization).filter(Boolean))].sort();
     const terfilter=saringGaji(barisGaji);
@@ -2434,10 +2520,10 @@ export default function App(){
      <li className="done"><span><Icon n="check" size={15}/></span><div><b>Super Admin aktif</b><small>{akunLogin.find((a:any)=>a.role==='super_admin')?.email||user.email||''}</small></div></li>
      <li className={akunAdmin?.status==='Aktif'?'done':''}><span>{akunAdmin?.status==='Aktif'?<Icon n="check" size={15}/>:'2'}</span><div><b>{akunAdmin?(akunAdmin.status==='Aktif'?'Admin aktif':'Admin menunggu aktivasi'):'Buat Admin'}</b><small>{akunAdmin?akunAdmin.email+' · '+(akunAdmin.status||'Menunggu aktivasi'):'Super Admin tambah karyawan Admin, lalu undang akun Admin. Admin membuat kata sandi sendiri lewat tautan aktivasi.'}</small></div>
        {!akunAdmin&&isSuper&&<button className="primary small" onClick={()=>{setPeranWizard('admin');go('addEmployee')}}>Buat Admin</button>}
-       {akunAdmin&&akunAdmin.status!=='Aktif'&&<button className="small" onClick={()=>{setSettingsTab('akun');go('settings')}}>Lihat undangan</button>}</li>
+       {akunAdmin&&akunAdmin.status!=='Aktif'&&<button className="small" onClick={()=>{setSettingsTab('akun');go('settings',true)}}>Lihat undangan</button>}</li>
      <li className={akunUser?.status==='Aktif'?'done':''}><span>{akunUser?.status==='Aktif'?<Icon n="check" size={15}/>:'3'}</span><div><b>{akunUser?(akunUser.status==='Aktif'?'User pertama aktif':'User pertama menunggu aktivasi'):'Buat user pertama'}</b><small>{akunUser?akunUser.email+' · '+(akunUser.status||'Menunggu aktivasi'):'Setelah Admin masuk, Admin/Super Admin tambah karyawan user dan undang akun ESS.'}</small></div>
        {!akunUser&&<button className="primary small" onClick={()=>{setPeranWizard('karyawan');go('addEmployee')}}>Buat user</button>}
-       {akunUser&&akunUser.status!=='Aktif'&&<button className="small" onClick={()=>{setSettingsTab('akun');go('settings')}}>Lihat undangan</button>}</li>
+       {akunUser&&akunUser.status!=='Aktif'&&<button className="small" onClick={()=>{setSettingsTab('akun');go('settings',true)}}>Lihat undangan</button>}</li>
    </ol>
    {!server&&<p className="muted">Mode lokal: tautan aktivasi dibuka di browser yang sama. Di VPS, tautan dikirim ke email Admin/user.</p>}
  </section>;
@@ -2558,7 +2644,7 @@ export default function App(){
             <button onClick={()=>go('account')}><Icon n="gear" size={18}/>Pengaturan akun</button>
             <button onClick={()=>go('company')}><Icon n="building" size={18}/>Info perusahaan</button>
             <div className="plusSep"/>
-            <button onClick={()=>{setSettingsTab('akun');go('settings')}}><Icon n="users" size={18}/>Minta kontak PIC</button>
+            <button onClick={()=>{setSettingsTab('akun');go('settings',true)}}><Icon n="users" size={18}/>Minta kontak PIC</button>
             <button onClick={()=>go('attendance')}><Icon n="help" size={18}/>Pusat bantuan<em className="newTag">Baru</em><span className="ext"><Icon n="external" size={15}/></span></button>
             <button onClick={()=>say('Yang baru: panel akun, kotak pesan, dan menu tambah yang lebih rapi.')}><Icon n="sparkle" size={18}/>Yang baru<span className="ext"><Icon n="external" size={15}/></span></button>
             <button onClick={()=>say('Bantuan: hubungi Admin perusahaan untuk kendala akun dan absensi.')}><Icon n="help" size={18}/>Bantuan</button>
@@ -2597,15 +2683,15 @@ export default function App(){
     </div>}
     {flyOpen==='penggajian'&&<div className="menuFlyout" style={{'--flyTop':'246px'} as any} role="menu" aria-label="Menu Penggajian">
       <small>PENGGAJIAN</small>
-      <button role="menuitem" className={view==='payroll'&&payrollTab==='proses'?'on':''} onClick={()=>{setPayrollTab('proses');go('payroll')}}>Proses Penggajian</button>
+      <button role="menuitem" className={view==='payroll'&&payrollTab==='proses'?'on':''} onClick={()=>{setPayrollTab('proses');go('payroll',true)}}>Proses Penggajian</button>
       <small className="addons">LAPORAN</small>
       {([['absensi','Laporan Absensi'],['lembur','Laporan Lembur'],['gaji','Rincian Gaji']] as [string,string][]).map(([r,label])=>
-        <button key={r} role="menuitem" className={view==='payroll'&&payrollTab==='laporan'&&payrollReport===r?'on':''} onClick={()=>{setPayrollReport(r);setPayrollTab('laporan');go('payroll')}}>{label}{r==='gaji'&&<em className="newTag">{isAdmin?'Terkunci':'Baru'}</em>}</button>)}
+        <button key={r} role="menuitem" className={view==='payroll'&&payrollTab==='laporan'&&payrollReport===r?'on':''} onClick={()=>{setPayrollReport(r);setPayrollTab('laporan');go('payroll',true)}}>{label}{r==='gaji'&&<em className="newTag">{isAdmin?'Terkunci':'Baru'}</em>}</button>)}
     </div>}
     {flyOpen==='pengaturan'&&<div className="menuFlyout" style={{'--flyTop':'346px'} as any} role="menu" aria-label="Menu Pengaturan">
       <small>PENGATURAN</small>
       {([['umum','Umum & GPS'],['akun','Akun Login & Aktivasi'],['approval','Jalur Approval'],['akses','3 Akses Lockin']] as [string,string][]).map(([t,label])=>
-        <button key={t} role="menuitem" className={view==='settings'&&settingsTab===t?'on':''} onClick={()=>{setSettingsTab(t);go('settings')}}>{label}{t==='akun'&&<em className="newTag">Baru</em>}</button>)}
+        <button key={t} role="menuitem" className={view==='settings'&&settingsTab===t?'on':''} onClick={()=>{setSettingsTab(t);go('settings',true)}}>{label}{t==='akun'&&<em className="newTag">Baru</em>}</button>)}
       <small className="addons">LAINNYA</small>
       <button role="menuitem" className={view==='account'?'on':''} onClick={()=>go('account')}>Pengaturan Akun Saya</button>
       <button role="menuitem" className={view==='company'?'on':''} onClick={()=>go('company')}>Info Perusahaan</button>
@@ -2613,7 +2699,8 @@ export default function App(){
   {drawer&&<div className="scrim" onClick={()=>{setDrawer(false);setFlyOpen('')}}/>}
 
   {navFx>0&&<div className={'navSweep '+navDir} key={'sweep-'+navFx} aria-hidden="true"><i/></div>}
-  <main className={'main pageTransition '+navDir} key={view+'-'+navFx}>
+  {navLoading&&<SkeletonHalaman key={navLoading.id} label={navLoading.label} variant={navLoading.variant} leaving={navLoading.leaving}/>}
+  <main className={'main pageTransition '+navDir} key={view+'-'+navFx} aria-busy={!!navLoading}>
   {apiError&&<div className="banner error"><Icon n="warn" size={17}/><span>{apiError}</span><button onClick={()=>setApiError('')}>Tutup</button></div>}
   {view==='home'&&mobileHome}
   {view==='home'&&checklistAwal}
@@ -2744,7 +2831,7 @@ export default function App(){
       <span className="modeTag local">{modeLabel}</span></div>
     <div className="attLayout">
       <aside className="card attSide" aria-label="Submenu Absensi">
-        {menuAtt.map(([k,label,ic])=><button key={k} className={attTab===k?'on':''} aria-current={attTab===k?'page':undefined} onClick={()=>setAttTab(k)}><Icon n={ic} size={18}/>{label}</button>)}
+        {menuAtt.map(([k,label,ic])=><button key={k} className={attTab===k?'on':''} aria-current={attTab===k?'page':undefined} onClick={()=>{if(attTab!==k)gantiSubmenu(label,()=>setAttTab(k))}}><Icon n={ic} size={18}/>{label}</button>)}
         <p className="attSideNote">Radius GPS hanya dapat diubah Super Admin di menu Pengaturan/Perusahaan. Di menu Absensi peta hanya untuk dilihat (read-only) semua role.</p>
       </aside>
       <div className="attMain">
@@ -2753,7 +2840,7 @@ export default function App(){
           <div className="attFilter">
             <label>Tanggal<TanggalCustom value={attDate} max={today()} onChange={e=>setAttDate(e.target.value||today())}/></label>
             <label className="attSearch">Cari karyawan<span className="searchBox"><Icon n="search" size={17}/><input value={attQ} onChange={e=>setAttQ(e.target.value)} placeholder="Nama / ID / departemen / shift"/></span></label>
-            {!isKaryawan&&<label className={'fileBtn'+(attLock?' isDisabled':'')} aria-disabled={attLock}><Icon n="form" size={17}/>Impor<input type="file" accept=".xlsx,.csv" hidden disabled={attLock} onChange={async e=>{const f=e.target.files?.[0];if(f){try{const h=await bacaFileAbsensi(f,{periodFallback:attDate.slice(0,7),cutoff:today(),holidays:LIBUR_ABSENSI});setImporAbsensi(h);setPayrollTab('laporan');setPayrollReport('absensi');go('payroll');say('Pratinjau impor absensi siap di Laporan Absensi: '+h.rows.length+' karyawan. Terapkan snapshot dari sana.')}catch(err){gagal(err)}}e.target.value=''}}/></label>}
+            {!isKaryawan&&<label className={'fileBtn'+(attLock?' isDisabled':'')} aria-disabled={attLock}><Icon n="form" size={17}/>Impor<input type="file" accept=".xlsx,.csv" hidden disabled={attLock} onChange={async e=>{const f=e.target.files?.[0];if(f){try{const h=await bacaFileAbsensi(f,{periodFallback:attDate.slice(0,7),cutoff:today(),holidays:LIBUR_ABSENSI});setImporAbsensi(h);setPayrollTab('laporan');setPayrollReport('absensi');go('payroll',true);say('Pratinjau impor absensi siap di Laporan Absensi: '+h.rows.length+' karyawan. Terapkan snapshot dari sana.')}catch(err){gagal(err)}}e.target.value=''}}/></label>}
             {!isKaryawan&&<button className={attLock?'primary':''} onClick={()=>{setAttLock(!attLock);say(attLock?'Data absensi dibuka kuncinya.':'Data absensi dikunci — impor dan aksi dinonaktifkan.')}}><Icon n={attLock?'check':'warn'} size={17}/>{attLock?'Buka kunci':'Kunci data'}</button>}
           </div>
           {attLock&&<div className="banner warn"><Icon n="warn" size={17}/><span>Data tanggal ini terkunci. Impor dan aksi tabel dinonaktifkan sampai dibuka kuncinya.</span></div>}
@@ -2820,7 +2907,7 @@ export default function App(){
           <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('belum');setAttTab('aktivitas')}}><b>{belum}</b><span>Belum clock in · klik daftar</span></button>
           <button type="button" className="stat statBtn" onClick={()=>{setAttStatFilter('');setAttTab('aktivitas')}}><b>{baris.length}</b><span>Total tampil · {offCount} OFF · klik semua</span></button></div>
         <div className="row wrap"><button className="primary" onClick={()=>go('recap')}>Buka Laporan Waktu</button>
-        <button onClick={()=>{setPayrollTab('laporan');setPayrollReport('absensi');go('payroll')}}>Laporan Absensi Penggajian</button></div>
+        <button onClick={()=>{setPayrollTab('laporan');setPayrollReport('absensi');go('payroll',true)}}>Laporan Absensi Penggajian</button></div>
       </section>}
       {attTab==='potongan'&&<section className="card reveal attCard"><h3>Potongan Keterlambatan</h3>
         <p className="muted">Toleransi keterlambatan <b>{toleransiTelatMenit(settings)} menit</b> (Pengaturan → Umum & GPS): masuk dalam toleransi = Tepat waktu tanpa potongan; lewat toleransi = Telat dan <b>menit potongan dihitung dari awal jam masuk shift</b>. Tarif simulasi Rp{(Number(settings.potonganTelatPerMenit)||0).toLocaleString('id-ID')}/menit{isAdmin?' — nominal tidak ditampilkan untuk Admin':''}. Lembur dihitung terpisah sesuai jam clock out user.</p>
@@ -2881,8 +2968,8 @@ export default function App(){
     const mobileInbox=<section className="mobileInbox" aria-label="Inbox mobile">
       <h1>Inbox</h1>
       <div className="mobileInboxTabs" role="tablist">
-        <button role="tab" aria-selected={inboxTab==='notif'} className={inboxTab==='notif'?'on':''} onClick={()=>{setInboxTab('notif');setInboxApprovalCat('')}}>Notifikasi</button>
-        <button role="tab" aria-selected={inboxTab==='approval'} className={inboxTab==='approval'?'on':''} onClick={()=>setInboxTab('approval')}>Perlu Persetujuan</button>
+        <button role="tab" aria-selected={inboxTab==='notif'} className={inboxTab==='notif'?'on':''} onClick={()=>{if(inboxTab!=='notif')gantiSubmenu('Notifikasi',()=>{setInboxTab('notif');setInboxApprovalCat('')})}}>Notifikasi</button>
+        <button role="tab" aria-selected={inboxTab==='approval'} className={inboxTab==='approval'?'on':''} onClick={()=>{if(inboxTab!=='approval')gantiSubmenu('Perlu Persetujuan',()=>setInboxTab('approval'))}}>Perlu Persetujuan</button>
       </div>
       {inboxTab==='notif'&&<div className="mobileNotifList">
         {inboxBanner&&<article className="inboxDataBanner"><span><Icon n="info" size={22}/></span><div><h2>Ketersediaan data</h2><p>Anda hanya dapat mengakses data dari 2 tahun terakhir. Untuk mengakses data yang lebih lama, silakan hubungi kami melalui email.</p><div><button onClick={()=>say('Hubungi Super Admin/Admin perusahaan.')}>Hubungi kami</button><button onClick={()=>setInboxBanner(false)}>Oke, mengerti</button></div></div></article>}
@@ -2920,7 +3007,7 @@ export default function App(){
           <div className="inboxSearch"><input placeholder="CARI" value={inboxQ} onChange={e=>{setInboxQ(e.target.value);setInboxPage(1)}}/><Icon n="search" size={17}/></div>
         </div>
         <div className="inboxBody">
-          <nav className="inboxCats">{cats.map(c=><button key={c} className={inboxCat===c?'on':''} onClick={()=>{setInboxCat(c);setInboxPage(1);setInboxSel([])}}>{c.toUpperCase()}{c==='Kotak Masuk'&&unread>0&&<em>{unread}</em>}</button>)}</nav>
+          <nav className="inboxCats">{cats.map(c=><button key={c} className={inboxCat===c?'on':''} onClick={()=>{if(inboxCat!==c)gantiSubmenu(c,()=>{setInboxCat(c);setInboxPage(1);setInboxSel([])})}}>{c.toUpperCase()}{c==='Kotak Masuk'&&unread>0&&<em>{unread}</em>}</button>)}</nav>
           <div className="inboxList">
             {rows.length===0&&<p className="emptyNote">Tidak ada pesan di kategori ini.</p>}
             {rows.map((m,i)=><div className={'msgRow'+(m.isNew&&!inboxRead.includes(m.id)?' unread':'')} key={m.id} style={{animationDelay:(i*0.06)+'s'}}>
@@ -2948,8 +3035,8 @@ export default function App(){
         const tersimpan=await simpanKaryawan(emp,undefined,true);
         if(tersimpan){
           if(undang){
-            try{const j=await undangAkun(tersimpan,email,role);setSettingsTab('akun');go('settings');say(`Karyawan ${emp.name} tersimpan. ${j.message}`)}
-            catch(err){setSettingsTab('akun');go('settings');gagal(err)}
+            try{const j=await undangAkun(tersimpan,email,role);setSettingsTab('akun');go('settings',true);say(`Karyawan ${emp.name} tersimpan. ${j.message}`)}
+            catch(err){setSettingsTab('akun');go('settings',true);gagal(err)}
           }else{go('employees');say(`Karyawan ${emp.name} tersimpan tanpa undangan.`)}
         }
         return tersimpan;}}/>)}
@@ -2969,8 +3056,8 @@ export default function App(){
   {view==='ptkp'&&!isKaryawan&&<PenyesuaianPtkp key={profilVersi} emps={emps} go={go} say={say} exportExcel={exportExcel} isSuper={isSuper} simpanServer={server?(id:number,v:string)=>simpanRecordServer('ptkp',String(id),id,{empId:id,status:v}):undefined}/>}
 
   {(['onboarding','offboarding'] as View[]).includes(view)&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Checklist Onboarding/Offboarding diatur Super Admin/Admin.</p><button className="primary" onClick={()=>go('home')}>Ke Beranda ESS</button></section>}
-  {view==='onboarding'&&!isKaryawan&&<ChecklistKaryawan kind="onboarding" emps={emps} checks={lifecycleChecks} akunLogin={akunLogin} selectedId={lifecycleEmpId} setSelectedId={setLifecycleEmpId} onSave={simpanChecklist} go={go} goAkun={()=>{setSettingsTab('akun');go('settings')}} server={server} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
-  {view==='offboarding'&&!isKaryawan&&<ChecklistKaryawan kind="offboarding" emps={emps} checks={lifecycleChecks} akunLogin={akunLogin} selectedId={lifecycleEmpId} setSelectedId={setLifecycleEmpId} onSave={simpanChecklist} go={go} goAkun={()=>{setSettingsTab('akun');go('settings')}} server={server} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
+  {view==='onboarding'&&!isKaryawan&&<ChecklistKaryawan kind="onboarding" emps={emps} checks={lifecycleChecks} akunLogin={akunLogin} selectedId={lifecycleEmpId} setSelectedId={setLifecycleEmpId} onSave={simpanChecklist} go={go} goAkun={()=>{setSettingsTab('akun');go('settings',true)}} server={server} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
+  {view==='offboarding'&&!isKaryawan&&<ChecklistKaryawan kind="offboarding" emps={emps} checks={lifecycleChecks} akunLogin={akunLogin} selectedId={lifecycleEmpId} setSelectedId={setLifecycleEmpId} onSave={simpanChecklist} go={go} goAkun={()=>{setSettingsTab('akun');go('settings',true)}} server={server} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}}/>}
   {view==='employees'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Khusus Super Admin & Admin</h1><p className="muted">Data semua karyawan hanya untuk Super Admin/Admin. Sebagai User (Employee), data dirimu ada di Profil Saya (ESS).</p><button className="primary" onClick={()=>go('profile')}>Ke Profil Saya</button></section>}
   {view==='employees'&&!isKaryawan&&<Employees emps={emps.map(e=>({...e,leaveBalance:saldoCuti(e).sisa}))} onDelete={hapusKaryawan} onResign={(e:Emp)=>setModal({type:'resign',emp:e})} onReactivate={aktifkanKembali} server={server} query={query} setQuery={setQuery} say={say} setModal={setModal} go={go} isSuper={isSuper} buatEkspor={buatEksporKaryawan} imporKaryawan={imporKaryawan} hitungEkspor={hitungEkspor} bukaProfil={(id:number)=>{setProfilEmpId(id);setProfileTab('umum');setUmumTab('pribadi');setProfileOpenGroup('umum');go('profile')}} onLifecycle={(kind:JenisChecklist,id:number)=>{setLifecycleEmpId(id);go(kind)}}/>}
   {view==='shift'&&isKaryawan&&<section className="card reveal lockCard"><h1 className="pageTitle">Shift Saya</h1><p className="muted">{saya?<>{ownOff?<b className="offText">OFF — Libur / ganti hari</b>:<>Shift {ownShiftName} · {jamShift(ownShift)}</>} · {saya.dept} · {saya.level}</>:'Shift belum terhubung.'} Perubahan jadwal diajukan lewat pengajuan, diatur Admin/Super Admin.</p><button className="primary" onClick={()=>setReqForm('Perubahan shift')}>Ajukan perubahan shift</button></section>}
@@ -3010,7 +3097,7 @@ export default function App(){
     const sub:[string,string][]=[['pengajuan','Pengajuan cuti'],['transaksi','Transaksi cuti'],['saldo','Riwayat saldo'],['roster','Cuti roster'],['pengaturan','Pengaturan']];
     return <div className="dirLayout">
     <aside className="dirNav card reveal"><small>CUTI</small>
-      {sub.map(([k,l])=><button key={k} className={cutiTab===k?'on':''} onClick={()=>setCutiTab(k)}>{l}{k==='pengaturan'&&<span className="ext"><Icon n="external" size={14}/></span>}</button>)}
+      {sub.map(([k,l])=><button key={k} className={cutiTab===k?'on':''} onClick={()=>{if(cutiTab!==k)gantiSubmenu(l,()=>setCutiTab(k))}}>{l}{k==='pengaturan'&&<span className="ext"><Icon n="external" size={14}/></span>}</button>)}
     </aside>
     <section className="card reveal dirMain">
     {cutiTab==='pengajuan'&&<>
@@ -3222,7 +3309,7 @@ export default function App(){
     const attOrang=orang?atts.filter(a=>a.empId===orang.id):[];
     const shiftOrang=orang?shiftEfektif(orang,today()):undefined;
     const resignOrang=!!orang?.resignDate||orang?.status==='Resign';
-    const keUmum=(sub:string)=>{setProfileTab('umum');setUmumTab(sub);setProfileOpenGroup('umum')};
+    const keUmum=(sub:string,label='Profil Karyawan')=>{if(profileTab==='umum'&&umumTab===sub){setProfileOpenGroup('umum');return}gantiSubmenu(label,()=>{setProfileTab('umum');setUmumTab(sub);setProfileOpenGroup('umum')})};
     const toggleProfileGroup=(group:string)=>setProfileOpenGroup(g=>g===group?'':group);
     const profileGroupClass=(group:string)=>'profileNavMain '+(profileTab===group?'on ':'')+(profileOpenGroup===group?'open':'');
     const profileSubClass=(group:string)=>'profileSub '+(profileOpenGroup===group?'open':'closed');
@@ -3272,26 +3359,26 @@ export default function App(){
         <button type="button" className={profileGroupClass('umum')} aria-expanded={profileOpenGroup==='umum'} aria-controls="profile-sub-umum" onClick={()=>toggleProfileGroup('umum')}>Umum <i><Icon n="chevD" size={15}/></i></button>
         <div id="profile-sub-umum" className={profileSubClass('umum')} hidden={profileOpenGroup!=='umum'}>
           {[['pribadi','Pribadi'],['kepegawaian','Kepegawaian'],['pendidikan','Pendidikan & pengalaman'],['tambahan','Info tambahan']].map(([k,l])=>
-            <button type="button" key={k} className={profileTab==='umum'&&umumTab===k?'on':''} aria-current={profileTab==='umum'&&umumTab===k?'page':undefined} onClick={()=>keUmum(k)}>{l}</button>)}
+            <button type="button" key={k} className={profileTab==='umum'&&umumTab===k?'on':''} aria-current={profileTab==='umum'&&umumTab===k?'page':undefined} onClick={()=>keUmum(k,l)}>{l}</button>)}
         </div>
         <button type="button" className={profileGroupClass('waktu')} aria-expanded={profileOpenGroup==='waktu'} aria-controls="profile-sub-waktu" onClick={()=>toggleProfileGroup('waktu')}>Manajemen waktu <i><Icon n="chevD" size={15}/></i></button>
         <div id="profile-sub-waktu" className={profileSubClass('waktu')} hidden={profileOpenGroup!=='waktu'}>
           {[['absensi','Absensi'],['cuti','Cuti'],['lembur','Lembur'],['shift','Shift']].map(([k,l])=>
-            <button type="button" key={k} className={profileTab==='waktu'&&waktuTab===k?'on':''} aria-current={profileTab==='waktu'&&waktuTab===k?'page':undefined} onClick={()=>{setProfileTab('waktu');setWaktuTab(k);setProfileOpenGroup('waktu')}}>{l}</button>)}
+            <button type="button" key={k} className={profileTab==='waktu'&&waktuTab===k?'on':''} aria-current={profileTab==='waktu'&&waktuTab===k?'page':undefined} onClick={()=>{if(profileTab!=='waktu'||waktuTab!==k)gantiSubmenu(l,()=>{setProfileTab('waktu');setWaktuTab(k);setProfileOpenGroup('waktu')})}}>{l}</button>)}
         </div>
         <button type="button" className={profileGroupClass('penggajian')} aria-expanded={profileOpenGroup==='penggajian'} aria-controls="profile-sub-penggajian" onClick={()=>toggleProfileGroup('penggajian')}>Penggajian <i><Icon n="chevD" size={15}/></i></button>
-        <div id="profile-sub-penggajian" className={profileSubClass('penggajian')} hidden={profileOpenGroup!=='penggajian'}><button type="button" className={profileTab==='penggajian'?'on':''} aria-current={profileTab==='penggajian'?'page':undefined} onClick={()=>{setProfileTab('penggajian');setProfileOpenGroup('penggajian')}}>Info penggajian{isAdmin?' (terkunci)':''}</button></div>
+        <div id="profile-sub-penggajian" className={profileSubClass('penggajian')} hidden={profileOpenGroup!=='penggajian'}><button type="button" className={profileTab==='penggajian'?'on':''} aria-current={profileTab==='penggajian'?'page':undefined} onClick={()=>{if(profileTab!=='penggajian')gantiSubmenu('Info Penggajian',()=>{setProfileTab('penggajian');setProfileOpenGroup('penggajian')})}}>Info penggajian{isAdmin?' (terkunci)':''}</button></div>
         <button type="button" className={profileGroupClass('keuangan')} aria-expanded={profileOpenGroup==='keuangan'} aria-controls="profile-sub-keuangan" onClick={()=>toggleProfileGroup('keuangan')}>Keuangan <i><Icon n="chevD" size={15}/></i></button>
         <div id="profile-sub-keuangan" className={profileSubClass('keuangan')} hidden={profileOpenGroup!=='keuangan'}>
           {[['penggantian','Penggantian biaya'],['pinjaman','Pinjaman']].map(([k,l])=>
-            <button type="button" key={k} className={profileTab==='keuangan'&&umumTab===k?'on':''} aria-current={profileTab==='keuangan'&&umumTab===k?'page':undefined} onClick={()=>{setProfileTab('keuangan');setUmumTab(k);setProfileOpenGroup('keuangan')}}>{l}</button>)}
+            <button type="button" key={k} className={profileTab==='keuangan'&&umumTab===k?'on':''} aria-current={profileTab==='keuangan'&&umumTab===k?'page':undefined} onClick={()=>{if(profileTab!=='keuangan'||umumTab!==k)gantiSubmenu(l,()=>{setProfileTab('keuangan');setUmumTab(k);setProfileOpenGroup('keuangan')})}}>{l}</button>)}
         </div>
-        <button type="button" className={'profileNavMain profileNavSingle '+(profileTab==='lainnya'&&umumTab==='berkas'?'on':'')} aria-current={profileTab==='lainnya'&&umumTab==='berkas'?'page':undefined} onClick={()=>{setProfileTab('lainnya');setUmumTab('berkas');setProfileOpenGroup('')}}>Berkas</button>
-        <button type="button" className={'profileNavMain profileNavSingle '+(profileTab==='lainnya'&&umumTab==='aset'?'on':'')} aria-current={profileTab==='lainnya'&&umumTab==='aset'?'page':undefined} onClick={()=>{setProfileTab('lainnya');setUmumTab('aset');setProfileOpenGroup('')}}>Aset</button>
+        <button type="button" className={'profileNavMain profileNavSingle '+(profileTab==='lainnya'&&umumTab==='berkas'?'on':'')} aria-current={profileTab==='lainnya'&&umumTab==='berkas'?'page':undefined} onClick={()=>{if(profileTab!=='lainnya'||umumTab!=='berkas')gantiSubmenu('Berkas',()=>{setProfileTab('lainnya');setUmumTab('berkas');setProfileOpenGroup('')})}}>Berkas</button>
+        <button type="button" className={'profileNavMain profileNavSingle '+(profileTab==='lainnya'&&umumTab==='aset'?'on':'')} aria-current={profileTab==='lainnya'&&umumTab==='aset'?'page':undefined} onClick={()=>{if(profileTab!=='lainnya'||umumTab!=='aset')gantiSubmenu('Aset',()=>{setProfileTab('lainnya');setUmumTab('aset');setProfileOpenGroup('')})}}>Aset</button>
         <button type="button" className={profileGroupClass('riwayat')} aria-expanded={profileOpenGroup==='riwayat'} aria-controls="profile-sub-riwayat" onClick={()=>toggleProfileGroup('riwayat')}>Riwayat <i><Icon n="chevD" size={15}/></i></button>
         <div id="profile-sub-riwayat" className={profileSubClass('riwayat')} hidden={profileOpenGroup!=='riwayat'}>
           {[['penyesuaian','Penyesuaian'],['pindah','Pindah'],['npp','NPP'],['teguran','Teguran']].map(([k,l])=>
-            <button type="button" key={k} className={profileTab==='riwayat'&&umumTab===k?'on':''} aria-current={profileTab==='riwayat'&&umumTab===k?'page':undefined} onClick={()=>{setProfileTab('riwayat');setUmumTab(k);setProfileOpenGroup('riwayat')}}>{l}</button>)}
+            <button type="button" key={k} className={profileTab==='riwayat'&&umumTab===k?'on':''} aria-current={profileTab==='riwayat'&&umumTab===k?'page':undefined} onClick={()=>{if(profileTab!=='riwayat'||umumTab!==k)gantiSubmenu(l,()=>{setProfileTab('riwayat');setUmumTab(k);setProfileOpenGroup('riwayat')})}}>{l}</button>)}
         </div>
       </nav>
       {!isKaryawan&&<label className="profilePick">Lihat profil karyawan
@@ -3382,7 +3469,7 @@ export default function App(){
         <button className="outlineBtn" onClick={()=>request('Izin')}>AJUKAN DELEGASI</button></div>
         <div className="cutiBalance"><small>SAKIT DENGAN SURAT DOKTER</small><b>{orang?saldoCuti(orang).sisa:0}<span> hari</span></b>
         <small className="muted">Sisa saldo cuti</small><div className="cutiDots"><i className="on"/><i/><i/></div></div>
-        <div className="cutiTabs"><button className="on">PENGAJUAN CUTI</button><button onClick={()=>request('Izin')}>DELEGASI</button><button onClick={()=>{setCutiTab('riwayat');go('timeoff')}}>CUTI TERPAKAI</button></div>
+        <div className="cutiTabs"><button className="on">PENGAJUAN CUTI</button><button onClick={()=>request('Izin')}>DELEGASI</button><button onClick={()=>{setCutiTab('riwayat');go('timeoff',true)}}>CUTI TERPAKAI</button></div>
         <div className="filterRow">
           <label>Status<PilihCustom onChange={e=>say('Saringan status: '+e.target.value)}><option>-- Semua Status --</option><option>Menunggu</option><option>Disetujui</option><option>Ditolak</option></PilihCustom></label>
           <label>Bulan<PilihCustom onChange={e=>say('Saringan bulan: '+e.target.value)}><option>-- Semua --</option>{['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'].map(m=><option key={m}>{m}</option>)}</PilihCustom></label>
@@ -3515,13 +3602,13 @@ export default function App(){
       <div className="headRow"><div><h1 className="pageTitle">{isKaryawan?'Penggajian Saya':'Proses Penggajian'}</h1>
       <p className="muted">{isAdmin?'Admin dapat membuka Laporan Absensi dan Lembur untuk input dan pengecekan jam. Rincian Gaji, nominal gaji, pembayaran lembur, rekening, pajak, dan BPJS tetap terkunci.':isKaryawan?'Slip gaji, laporan absensi, lembur, dan rincian gaji dirimu sendiri (ESS).':'Proses penggajian, lalu Laporan → Absensi (60 kolom), Lembur (41 kolom), atau Rincian Gaji (21 kolom).'}</p></div></div>
       <div className="payrollTabs" role="tablist" aria-label="Menu proses penggajian">
-        <button role="tab" aria-selected={payrollTab==='proses'} className={payrollTab==='proses'?'on':''} onClick={()=>setPayrollTab('proses')}><Icon n="pay" size={17}/>{isKaryawan?'Slip Gaji':'Proses Penggajian'}</button>
-        <button role="tab" aria-selected={payrollTab==='laporan'} className={payrollTab==='laporan'?'on':''} onClick={()=>setPayrollTab('laporan')}><Icon n="report" size={17}/>Laporan</button>
+        <button role="tab" aria-selected={payrollTab==='proses'} className={payrollTab==='proses'?'on':''} onClick={()=>{if(payrollTab!=='proses')gantiSubmenu(isKaryawan?'Slip Gaji':'Proses Penggajian',()=>setPayrollTab('proses'))}}><Icon n="pay" size={17}/>{isKaryawan?'Slip Gaji':'Proses Penggajian'}</button>
+        <button role="tab" aria-selected={payrollTab==='laporan'} className={payrollTab==='laporan'?'on':''} onClick={()=>{if(payrollTab!=='laporan')gantiSubmenu('Laporan Penggajian',()=>setPayrollTab('laporan'))}}><Icon n="report" size={17}/>Laporan</button>
       </div>
       {payrollTab==='laporan'&&<div className="reportMenu" aria-label="Pilihan laporan">
-        <button className={payrollReport==='absensi'?'on':''} onClick={()=>setPayrollReport('absensi')}><Icon n="clock" size={18}/><span><b>Absensi</b><small>Attendance Simplify · 60 kolom · ekspor ke Inbox</small></span></button>
-        <button className={payrollReport==='lembur'?'on':''} onClick={()=>setPayrollReport('lembur')}><Icon n="chart" size={18}/><span><b>Lembur</b><small>Overtime Report · 41 kolom · ekspor ke Inbox</small></span></button>
-        <button className={payrollReport==='gaji'?'on':''} onClick={()=>setPayrollReport('gaji')}><Icon n="pay" size={18}/><span><b>Rincian Gaji</b><small>{isAdmin?'Salary Detail · 21 kolom · terkunci untuk Admin':isKaryawan?'Salary Detail · 21 kolom · baris sendiri':'Salary Detail · 21 kolom · ekspor ke Inbox'}</small></span><em className="newTag">{isAdmin?'Terkunci':'Baru'}</em></button>
+        <button className={payrollReport==='absensi'?'on':''} onClick={()=>{if(payrollReport!=='absensi')gantiSubmenu('Laporan Absensi',()=>setPayrollReport('absensi'))}}><Icon n="clock" size={18}/><span><b>Absensi</b><small>Attendance Simplify · 60 kolom · ekspor ke Inbox</small></span></button>
+        <button className={payrollReport==='lembur'?'on':''} onClick={()=>{if(payrollReport!=='lembur')gantiSubmenu('Laporan Lembur',()=>setPayrollReport('lembur'))}}><Icon n="chart" size={18}/><span><b>Lembur</b><small>Overtime Report · 41 kolom · ekspor ke Inbox</small></span></button>
+        <button className={payrollReport==='gaji'?'on':''} onClick={()=>{if(payrollReport!=='gaji')gantiSubmenu('Rincian Gaji',()=>setPayrollReport('gaji'))}}><Icon n="pay" size={18}/><span><b>Rincian Gaji</b><small>{isAdmin?'Salary Detail · 21 kolom · terkunci untuk Admin':isKaryawan?'Salary Detail · 21 kolom · baris sendiri':'Salary Detail · 21 kolom · ekspor ke Inbox'}</small></span><em className="newTag">{isAdmin?'Terkunci':'Baru'}</em></button>
         <button onClick={()=>go('timeoff')}><Icon n="calendar" size={18}/><span><b>Cuti</b><small>Pengajuan, transaksi, dan saldo cuti</small></span></button>
       </div>}
     </section>
@@ -3529,7 +3616,7 @@ export default function App(){
     {payrollTab==='proses'&&isAdmin&&<section className="card reveal lockCard"><div className="lockIcon"><Icon n="eye" size={30}/></div>
       <h1 className="pageTitle">Gaji & Pajak Khusus Super Admin</h1>
       <p className="muted">Akses Admin sama seperti Super Admin untuk input data — karyawan baru, saldo cuti, absensi, jadwal — <b>kecuali informasi gaji dan pajak</b>. Nominal, potongan, dan PPh tidak ditampilkan untuk akun Admin.</p>
-      <div className="row wrap"><button className="primary" onClick={()=>{setPayrollReport('absensi');setPayrollTab('laporan')}}>Buka Laporan Absensi</button><button onClick={()=>{setPayrollReport('lembur');setPayrollTab('laporan')}}>Buka Laporan Lembur</button><button onClick={()=>{setPayrollReport('gaji');setPayrollTab('laporan')}}>Rincian Gaji (terkunci)</button><button onClick={()=>go('employees')}>Input data karyawan</button></div></section>}
+      <div className="row wrap"><button className="primary" onClick={()=>gantiSubmenu('Laporan Absensi',()=>{setPayrollReport('absensi');setPayrollTab('laporan')})}>Buka Laporan Absensi</button><button onClick={()=>gantiSubmenu('Laporan Lembur',()=>{setPayrollReport('lembur');setPayrollTab('laporan')})}>Buka Laporan Lembur</button><button onClick={()=>gantiSubmenu('Rincian Gaji',()=>{setPayrollReport('gaji');setPayrollTab('laporan')})}>Rincian Gaji (terkunci)</button><button onClick={()=>go('employees')}>Input data karyawan</button></div></section>}
     {payrollTab==='proses'&&!isAdmin&&(()=>{const rows=barisGaji.map(r=>({id:r.employeeId,name:r.name,pokok:r.basicSalary,
         tunjanganProfesi:r.allowances[0]||0,tunjanganPosisi:r.allowances[1]||0,
         tunjangan:r.totalAllowance,lembur:r.allowances[2]||0,potonganTelat:r.deductions[0]||0,
